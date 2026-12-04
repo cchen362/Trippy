@@ -1,0 +1,15 @@
+#!/bin/sh
+# Blocks a commit that stages a secret. Enable once per clone:
+#   git config core.hooksPath .githooks
+# Install gitleaks: winget install Gitleaks.Gitleaks (Windows) or see
+# https://github.com/gitleaks/gitleaks#installing
+# Rules and test-fixture allowlist: .gitleaks.toml
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-commit: gitleaks is not installed, so this commit cannot be scanned for secrets." >&2
+  echo "pre-commit: install it (winget install Gitleaks.Gitleaks) and open a new shell." >&2
+  exit 1
+fi
+
+exec gitleaks git --pre-commit --staged --redact --no-banner \
+  --config "$(git rev-parse --show-toplevel)/.gitleaks.toml"

@@ -60,6 +60,9 @@ Before adding a new utility, component, or helper — grep for existing ones. Be
 **Fail loudly in development, gracefully in production.**
 Never swallow errors silently. `console.error` at minimum; throw where appropriate in dev. User-facing errors get a clean message, not a stack trace.
 
+**Secrets never enter git.**
+Keys live only in the ignored `.env` files (production: the server's `~/Trippy/.env`). Every clone runs the gitleaks pre-commit hook — enable it once with `git config core.hooksPath .githooks` (needs `gitleaks` installed). Never bypass it with `--no-verify`; a false positive on a fixed test fake is fixed by narrowing the allowlist in `.gitleaks.toml`, never by skipping the scan. Google keys and their restrictions: `docs/ops/google-cloud.md`.
+
 **SQLite discipline.**
 Always use parameterised queries (never string interpolation). Run migrations in order. Never modify existing migration files — add new ones.
 

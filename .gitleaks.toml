@@ -1,0 +1,15 @@
+# Gitleaks configuration for Trippy — used by .githooks/pre-commit.
+# Extends the built-in rule set; the only additions are allowlists for
+# fixed fake values in test files. A hit is allowed only when BOTH the path is
+# a test file AND the secret is one of these exact fakes, so a real key pasted
+# into a test is still blocked.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Fixed fake MCP token prefixes and draft idempotency keys in tests"
+condition = "AND"
+regexTarget = "secret"
+paths = ['''(^|/)tests/''', '''\.test\.jsx?$''']
+regexes = ['''^trp_ab12cd34$''', '''^newtrip-[a-z]+-[0-9]+$''']
