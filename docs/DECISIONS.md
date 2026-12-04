@@ -155,7 +155,7 @@ Public ingress (verified 2026-09-16, connector moved 2026-10-27): `https://tripp
 
 ### Google Cloud — Trippy's own project (2026-12-05)
 
-Trippy's Google key moves out of the compromised, billing-disabled `rag-comparison-app` into its own project `trippy-prod`, with **Places API (New) as the only enabled API**. Two keys: `trippy-prod-server` (IP-locked to the server's public IPv4) and `trippy-dev` (no application restriction, API-restricted). Spend is bounded by **per-day quota caps plus budget alerts**; a budget → Pub/Sub → disable-billing kill switch was considered and not adopted. No service-account JSON keys for Trippy. Never re-enable billing on `rag-comparison-app`. Runbook, audit and status: `docs/ops/google-cloud.md`.
+Trippy's Google key moves out of the compromised, billing-disabled `rag-comparison-app` into its own project `trippy-zyroi-prod` ("Trippy"), with **Places API (New) as the only enabled API**. Two keys: `trippy-prod-server` (IP-locked to the server's public IPv4) and `trippy-dev` (no application restriction, API-restricted). Spend is bounded by **per-day quota caps** (300/day on the three methods Trippy calls, 0 on the rest) **plus a SGD 20 budget alert**; a budget → Pub/Sub → disable-billing kill switch was considered and not adopted. No service-account JSON keys for Trippy. Never re-enable billing on `rag-comparison-app`. Runbook, audit and status: `docs/ops/google-cloud.md`.
 
 ### `main` branch ruleset — direct push allowed
 

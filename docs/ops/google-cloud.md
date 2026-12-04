@@ -1,58 +1,66 @@
 # Google Cloud — Trippy's own project and keys
 
-**Status (2026-12-05):** audit done, repo hardened; console steps 1–6 waiting for the owner; key swap, verification and retirement follow.
+**Status (2026-12-05):** new project live; production and dev run on the new keys; verified end to end. Open: the owner's in-app check, then retiring the old key and the `rag-comparison-app` project (owner's go-ahead).
 
 ## Why this exists
 
-Until December 2026 Trippy's Google key ("Trippy", created 2026-04-24) lived in the unrelated project `rag-comparison-app`. That project was abused on 1–4 Dec 2026 through a service-account key leaked from a different public repo (`RAG-Indexing-Comparison`). Trippy's key was not the vector, but sharing a project meant sharing its blast radius and its billing state. Trippy now gets an isolated project.
+Until December 2026 Trippy's Google key ("Trippy", created 2026-04-24) lived in the unrelated project `rag-comparison-app`. That project was abused on 1–4 Dec 2026 through a service-account key leaked from a different public repo (`RAG-Indexing-Comparison`). Trippy's key was not the vector: Google only lets a key reach Vertex AI or Gemini when it is bound to a service account, and the Trippy key never was. But sharing a project meant sharing its blast radius and its billing state, so Trippy now has an isolated project.
 
 ## Audit (2026-12-05)
 
 | Question | Answer |
 |---|---|
 | Where is the key read? | One env var, `GOOGLE_PLACES_API_KEY`, required at boot by `backend/src/config.js`. Server-side only: sent as the `X-Goog-Api-Key` header. No `VITE_*` variable carries it, so it never reaches the browser bundle. |
-| Where is it set? | Production: `/home/chee/Trippy/.env` (loaded by `docker-compose.yml` `env_file`). Dev: the repo-root `.env` and `backend/.env`. All three held the same key. No CI, no Vercel/Netlify/Cloud Run. |
-| Which Google APIs does the code call? | **Places API (New) only** — `places:autocomplete` (`lookups.js`), `places/{id}` details (`lookups.js`), `places:searchText` (`placeResolver.js`). Google Fonts and the `google.com/maps` deep links need no key. |
+| Where is it set? | Production: `/home/chee/Trippy/.env` (loaded by `docker-compose.yml` `env_file`). Dev: the repo-root `.env` and `backend/.env`. No CI, no Vercel/Netlify/Cloud Run. |
+| Which Google APIs does the code call? | **Places API (New) only**, three methods: `places:autocomplete` and `places/{id}` details (`lookups.js`), `places:searchText` (`placeResolver.js`). Google Fonts and the `google.com/maps` deep links need no key. |
 | Secrets in git history? | **None.** gitleaks over all history: the only hits were fixed fake test values (`trp_ab12cd34`, `newtrip-*` idempotency keys), now allowlisted in `.gitleaks.toml`. No `.env` other than `.env.example` was ever committed. No history scrub is needed. |
 | GitHub | Repo is public. Secret scanning and push protection were already enabled. |
 | Server egress | One public IPv4, no IPv6 egress. Not written here: the repo is public and the origin sits behind a Cloudflare Tunnel. Read it on the server with `curl -s -4 https://api.ipify.org`. |
+| Real usage | 1,140 Places (New) requests in the 30 days to 2026-12-05 (~38 a day). |
 
-## Console steps (owner)
+## What exists now
 
-Do these signed in as the account that owns the billing account. Order matters: restrict the keys before pasting them anywhere.
+| Item | Setting |
+|---|---|
+| Project | Name **Trippy**, ID **`trippy-zyroi-prod`** (`trippy-prod` was taken globally), number 607035057775, no organisation. Linked to "My Billing Account 1" — the only project linked to it. |
+| Enabled APIs | **Places API (New)** only, plus the services Google enables on every new project (BigQuery, Logging, Monitoring, Storage…), left on: an API key cannot reach them and they cost nothing unused. |
+| Key `trippy-prod-server` | API restriction: Places API (New). Application restriction: **IP address** of the server. Used by production. |
+| Key `trippy-dev` | API restriction: Places API (New). Application restriction: **none** (the laptop's public IP changes as the owner travels). Used by local dev. |
+| Daily quota caps | `SearchTextRequest`, `GetPlaceRequest`, `AutocompletePlacesRequest`: **300/day** each (~8× a normal day). The seven methods Trippy never calls (photo media, nearby search, media lookup/search, review posts lookup/search, user-content summary): **0/day**. A key's API restriction covers all of Places, so the zero caps are what keep a leaked key off those methods. |
+| Budget "Trippy monthly" | SGD 20/month, all services, alerts at 50 / 90 / 100 % of actual spend, emailed to billing admins. |
 
-1. **Project.** Create `trippy-prod` (no organisation needed). Link it to the billing account and re-enable billing on *this project only*. Never re-enable billing on `rag-comparison-app`.
-2. **APIs.** APIs & Services → Library → enable **Places API (New)** (`places.googleapis.com`). Nothing else. (Do not enable the legacy "Places API" — Trippy does not call it.)
-3. **Server key** — APIs & Services → Credentials → Create credentials → API key. Name it `trippy-prod-server`.
-   - Application restriction: **IP addresses** → the server's public IPv4 (run `curl -s -4 https://api.ipify.org` on the server).
-   - API restriction: **Restrict key** → Places API (New) only.
-4. **Dev key** — a second key, `trippy-dev`.
-   - Application restriction: **None** (the laptop's public IP changes as you travel; an IP lock would break dev).
-   - API restriction: Places API (New) only.
-   - It shares the project's daily caps (step 5), which is what bounds it.
-5. **Hard caps** — APIs & Services → Places API (New) → Quotas & System Limits. Before setting them, open the *old* project's Places API (New) → Metrics page and note the busiest day of the last 30 days. Set each **per-day** request limit (autocomplete, get place, search text) to about **3× that peak**, or to 300/day if the old metrics are empty. A quota cap is a hard stop: once hit, Google refuses further calls that day, Trippy logs `Google Places … failed`, and Nominatim-first discovery carries on.
-6. **Budget** — Billing → Budgets & alerts → scope to `trippy-prod`, amount SGD 20/month, alerts at 50 / 90 / 100 % of actual spend, email to billing admins.
+**What a hit cap does.** Google refuses that method until the quota resets (midnight Pacific). Trippy logs `Google Places … failed` with Google's reason. Place verification falls back to Nominatim (Nominatim-first by design). Hotel autocomplete has no fallback: the hotel suggestion field shows an error for the rest of that day.
 
-**Kill switch not adopted.** A budget → Pub/Sub → disable-billing function was considered and not built: the per-day quota caps in step 5 already stop runaway spend per API, without deploying a Cloud Function (one more service with billing-admin rights to secure) and without the all-or-nothing outage of unlinking billing from the whole project.
+**Budget caveat, December 2026 only.** The console will not scope a budget to one project while only one project is linked, and an all-projects budget counts the whole billing account. So in December it reads SGD 624 / 20 (the fraud) and fires all three alerts once. It cannot warn about new Trippy spend until it resets on 1 January; the daily caps carry that protection meanwhile.
 
-## Key swap (agent, after the owner shares the keys)
+**Spend-cap enforcement.** Budgets can now hard-stop spending, but only for Gemini API, Vertex AI, Cloud Run and Cloud Run Functions — not Places. For any future project on Vertex or Gemini, use it: it would have stopped this incident.
 
-The owner pastes the two keys into chat or straight into the files — never into a committed file.
+**Kill switch not adopted.** A budget → Pub/Sub → disable-billing function was considered and not built: the per-day quota caps already stop runaway spend per method, without deploying a Cloud Function (one more service with billing-admin rights to secure) and without the all-or-nothing outage of unlinking billing from the whole project.
 
-- Production: replace the `GOOGLE_PLACES_API_KEY=` line in `/home/chee/Trippy/.env` with the `trippy-prod-server` key, then `docker compose up -d trippy`. **`docker compose restart` does not re-read `env_file`** — the container must be recreated.
-- Dev: same line in the repo-root `.env` and `backend/.env` with the `trippy-dev` key; restart the backend (backend/.env wins over root — both must match).
+## Console traps met while setting this up
 
-## Verification
+- **Enabling a Maps API auto-creates an unrestricted key** ("Maps Platform API Key", 32 APIs, no application restriction) through the Maps onboarding flow. Restrict or delete it at once; here it was renamed and restricted into `trippy-prod-server`.
+- **The Maps console's "current project" drifts.** Its billing prompt once asked to *set the billing account for "RAG-Comparison-App"*. Read the project name on every billing screen before clicking.
+- **Escape cancels the API-restriction picker.** Confirm a selection with its OK button.
+- **The "key rotation completed" banner** on the old "Trippy" key was a display artefact: the admin-activity log for `apikeys.googleapis.com` in `rag-comparison-app` had no events in 30 days.
 
-1. From the server: one request to each of the three methods with the new key returns 200.
-2. From the laptop with the **server** key: refused with `API_KEY_IP_ADDRESS_BLOCKED` (proves the IP lock is live).
-3. Server container log shows no `Google Places … failed` after a real lookup.
-4. Owner, in the app (full app restart first): Logistics → add a hotel → type a hotel name → suggestions appear → pick one → the address and map pin fill in. That exercises autocomplete and details on the production key.
+## Key swap (done 2026-12-05)
 
-## Retirement (after verification, owner's go-ahead)
+- Production: `GOOGLE_PLACES_API_KEY` in `/home/chee/Trippy/.env` replaced with `trippy-prod-server`, then `docker compose up -d trippy`. **`docker compose restart` does not re-read `env_file`** — the container must be recreated. The old line is kept in `~/.trippy-google-key-backup-20261205` (mode 600) on the server for rollback until retirement.
+- Dev: the repo-root `.env` and `backend/.env` both hold `trippy-dev` (backend/.env wins over root — both must match). Old line backed up in `~/.trippy-google-key-backup-20261205` on the laptop. Restart a running backend to pick it up.
+
+## Verification (2026-12-05)
+
+1. `trippy-prod-server` from the server: autocomplete 200. From the laptop: **403 `ACCESS_DENIED`** — the IP lock is live.
+2. `trippy-dev` from the laptop: 200.
+3. Inside the recreated production container, Trippy's own `lookupHotelPredictions` and `lookupHotelDetails` returned "Park Hyatt Tokyo" with address and coordinates; `places:searchText` with the container's key returned 200. The container's key fingerprint matched `trippy-prod-server`; `/api/health` 200; no `Google Places … failed` in the log.
+4. **Open — owner, in the app (full app restart first):** Logistics → add a hotel → type a hotel name → suggestions appear → pick one → the address and map pin fill in.
+
+## Retirement (after the owner's check and go-ahead)
 
 1. In `rag-comparison-app`: delete the "Trippy" API key.
-2. Shut down `rag-comparison-app` (IAM & Admin → Settings → Shut down). Google holds it 30 days before deletion.
+2. Shut down `rag-comparison-app` (IAM & Admin → Settings → Shut down). Google holds it 30 days before deletion. This also ends the ongoing, failing Vertex AI attempts against it.
+3. Delete both `~/.trippy-google-key-backup-20261205` files.
 
 ## Repo guardrails added
 
