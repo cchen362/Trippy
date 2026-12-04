@@ -1,6 +1,6 @@
 # Google Cloud — Trippy's own project and keys
 
-**Status (2026-12-05):** new project live; production and dev run on the new keys; verified end to end. Open: the owner's in-app check, then retiring the old key and the `rag-comparison-app` project (owner's go-ahead).
+**Status (2026-12-05): complete.** New project live; production and dev run on the new keys, verified end to end. The old key is deleted and `rag-comparison-app` is shut down (permanently deleted on or after 2027-01-04). Open only: the owner's in-app hotel check.
 
 ## Why this exists
 
@@ -46,8 +46,8 @@ Until December 2026 Trippy's Google key ("Trippy", created 2026-04-24) lived in 
 
 ## Key swap (done 2026-12-05)
 
-- Production: `GOOGLE_PLACES_API_KEY` in `/home/chee/Trippy/.env` replaced with `trippy-prod-server`, then `docker compose up -d trippy`. **`docker compose restart` does not re-read `env_file`** — the container must be recreated. The old line is kept in `~/.trippy-google-key-backup-20261205` (mode 600) on the server for rollback until retirement.
-- Dev: the repo-root `.env` and `backend/.env` both hold `trippy-dev` (backend/.env wins over root — both must match). Old line backed up in `~/.trippy-google-key-backup-20261205` on the laptop. Restart a running backend to pick it up.
+- Production: `GOOGLE_PLACES_API_KEY` in `/home/chee/Trippy/.env` replaced with `trippy-prod-server`, then `docker compose up -d trippy`. **`docker compose restart` does not re-read `env_file`** — the container must be recreated. The old line was kept in a mode-600 backup file until retirement, then deleted.
+- Dev: the repo-root `.env` and `backend/.env` both hold `trippy-dev` (backend/.env wins over root — both must match). Restart a running backend to pick it up.
 
 ## Verification (2026-12-05)
 
@@ -56,11 +56,11 @@ Until December 2026 Trippy's Google key ("Trippy", created 2026-04-24) lived in 
 3. Inside the recreated production container, Trippy's own `lookupHotelPredictions` and `lookupHotelDetails` returned "Park Hyatt Tokyo" with address and coordinates; `places:searchText` with the container's key returned 200. The container's key fingerprint matched `trippy-prod-server`; `/api/health` 200; no `Google Places … failed` in the log.
 4. **Open — owner, in the app (full app restart first):** Logistics → add a hotel → type a hotel name → suggestions appear → pick one → the address and map pin fill in.
 
-## Retirement (after the owner's check and go-ahead)
+## Retirement (done 2026-12-05, owner's go-ahead)
 
-1. In `rag-comparison-app`: delete the "Trippy" API key.
-2. Shut down `rag-comparison-app` (IAM & Admin → Settings → Shut down). Google holds it 30 days before deletion. This also ends the ongoing, failing Vertex AI attempts against it.
-3. Delete both `~/.trippy-google-key-backup-20261205` files.
+1. Deleted the "Trippy" API key in `rag-comparison-app`. The console asks twice: a Delete button, then a second dialog where you must type `DELETE` — the first attempt silently did nothing because that second dialog was missed. The old key now returns `API_KEY_INVALID`; it stays restorable from "deleted credentials" for 30 days.
+2. Shut down `rag-comparison-app` (IAM & Admin → Settings → Shut down, type the project ID). It is listed under "Resources pending deletion"; serving stopped, and the owner can still undo it within 30 days. This also ends the failing Vertex AI attempts against it.
+3. Deleted both key backup files (laptop and server). Production re-checked afterwards: `/api/health` 200, hotel autocomplete returns results, no `Google Places … failed` in the log.
 
 ## Repo guardrails added
 
