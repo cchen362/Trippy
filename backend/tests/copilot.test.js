@@ -1110,3 +1110,81 @@ describe('DELETE /trips/:tripId/copilot/exchanges/:messageId (Plan 32)', () => {
     expect(byId['a-a'].userId).toBeNull();
   });
 });
+
+describe("POST /trips/:tripId/copilot - the co-pilot's clock (Sent line)", () => {
+  const SENT_TOKYO = /^\[Sent: \w+ \d{1,2} \w+ \d{4}, \d{2}:\d{2}, traveller's local time \(Asia\/Tokyo\)\]\n/;
+
+  async function send(body) {
+    mockStreamCopilotResponse.mockImplementation(async () => 'ok');
+    await callHandler('post', `/${tripId}/copilot`, makeReq({ body }), makeRes());
+    const [messages] = mockStreamCopilotResponse.mock.calls[0];
+    const stored = getDb().prepare(`
+      SELECT client_tz FROM copilot_messages WHERE trip_id = ? AND role = 'user' AND content = ?
+    `).get(tripId, body.message);
+    return { messages, stored };
+  }
+
+  function seedUser(content, createdAt, clientTz) {
+    getDb().prepare(`
+      INSERT INTO copilot_messages (id, trip_id, user_id, role, content, client_tz, created_at)
+      VALUES (lower(hex(randomblob(16))), ?, ?, 'user', ?, ?, ?)
+    `).run(tripId, userId, content, clientTz, createdAt);
+  }
+
+  beforeEach(() => {
+    getDb().prepare('DELETE FROM copilot_messages WHERE trip_id = ?').run(tripId);
+  });
+
+  it('stores the zone and prefixes the message the model sees with a Sent line', async () => {
+    const { messages, stored } = await send({ message: 'tonight?', timeZone: 'Asia/Tokyo' });
+    expect(stored.client_tz).toBe('Asia/Tokyo');
+    const content = messages.at(-1).content;
+    expect(content).toMatch(SENT_TOKYO);
+    expect(content.endsWith('\n\ntonight?')).toBe(true);
+  });
+
+  it('orders the Sent line, the Viewing line, a blank line, then the content', async () => {
+    const stopId = insertStop('West Lake', 2);
+    const { messages } = await send({
+      message: 'fits?',
+      timeZone: 'Asia/Tokyo',
+      context: { tab: 'plan', dayId, stopId },
+    });
+    const content = messages.at(-1).content;
+    const [sent, viewing, blank, ...rest] = content.split('\n');
+    expect(sent).toMatch(/^\[Sent: .*\(Asia\/Tokyo\)\]$/);
+    expect(viewing).toBe('[Viewing: Plan tab, Day 1 (Test City), stop "West Lake"]');
+    expect(blank).toBe('');
+    expect(rest.join('\n')).toBe('fits?');
+  });
+
+  it.each([['Mars/Olympus'], [42]])('drops an invalid zone (%s): NULL stored, no Sent line', async (timeZone) => {
+    const { messages, stored } = await send({ message: 'bad zone', timeZone });
+    expect(stored.client_tz).toBeNull();
+    expect(messages.at(-1).content).toBe('bad zone');
+  });
+
+  it('with no timeZone stores NULL and sends the content bare', async () => {
+    const { messages, stored } = await send({ message: 'no zone' });
+    expect(stored.client_tz).toBeNull();
+    expect(messages.at(-1).content).toBe('no zone');
+  });
+
+  it('renders created_at (UTC) in the sender zone', async () => {
+    seedUser('earlier', '2026-12-10 12:40:00', 'Asia/Tokyo');
+    const { messages } = await send({ message: 'later' });
+    const earlier = messages.find((m) => m.content.endsWith('earlier'));
+    expect(earlier.content.startsWith(
+      "[Sent: Thursday 10 December 2026, 21:40, traveller's local time (Asia/Tokyo)]",
+    )).toBe(true);
+  });
+
+  it('rolls the date over when the zone is ahead of UTC', async () => {
+    seedUser('late', '2026-12-10 16:30:00', 'Asia/Tokyo');
+    const { messages } = await send({ message: 'later' });
+    const late = messages.find((m) => m.content.endsWith('late'));
+    expect(late.content.startsWith(
+      "[Sent: Friday 11 December 2026, 01:30, traveller's local time (Asia/Tokyo)]",
+    )).toBe(true);
+  });
+});

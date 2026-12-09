@@ -45,6 +45,42 @@ function dropContext(reason) {
   return null;
 }
 
+function resolveClientTimeZone(raw) {
+  if (raw == null) return null;
+  if (typeof raw === 'string' && raw.length >= 1 && raw.length <= 64) {
+    try {
+      new Intl.DateTimeFormat('en-GB', { timeZone: raw });
+      return raw;
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error;
+    }
+  }
+  console.warn('[copilot] Dropping invalid client time zone');
+  return null;
+}
+
+// The co-pilot learns "now" from the newest user message's Sent line, stamped by the server and
+// rendered in the sender's zone. It lives on the message and never in the system prompt: the system
+// block is the cached prefix and a date there would break the cache every day. Ruling recorded in
+// docs/DECISIONS.md under "Co-pilot's clock".
+function sentLine(createdAt, timeZone) {
+  const date = new Date(`${String(createdAt).replace(' ', 'T')}Z`);
+  if (Number.isNaN(date.getTime())) return null;
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-GB', {
+      timeZone,
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(date).map((part) => [part.type, part.value]),
+  );
+  return `[Sent: ${parts.weekday} ${parts.day} ${parts.month} ${parts.year}, ${parts.hour}:${parts.minute}, traveller's local time (${timeZone})]`;
+}
+
 function resolveMessageContext(rawContext, tripDetail) {
   if (rawContext == null) return null;
   if (typeof rawContext !== 'object' || Array.isArray(rawContext)) {
@@ -206,20 +242,21 @@ router.post('/:tripId/copilot', requireTripAccess, async (req, res, next) => {
   }
 
   const messageContext = resolveMessageContext(req.body.context, tripDetail);
+  const clientTz = resolveClientTimeZone(req.body.timeZone);
 
   // Now save the user message (trip access confirmed above)
   const userMessage = db.prepare(`
-    INSERT INTO copilot_messages (id, trip_id, user_id, role, content, context_json, created_at)
-    VALUES (lower(hex(randomblob(16))), ?, ?, 'user', ?, ?, datetime('now'))
+    INSERT INTO copilot_messages (id, trip_id, user_id, role, content, context_json, client_tz, created_at)
+    VALUES (lower(hex(randomblob(16))), ?, ?, 'user', ?, ?, ?, datetime('now'))
     RETURNING id
-  `).get(tripId, userId, req.body.message, messageContext ? JSON.stringify(messageContext) : null);
+  `).get(tripId, userId, req.body.message, messageContext ? JSON.stringify(messageContext) : null, clientTz);
 
   // Load the most recent COPILOT_MESSAGE_WINDOW messages for conversation context,
   // re-ordered chronologically. This must match the history endpoint's display limit (Plan 15 D4).
   // rowid breaks same-second created_at ties in insertion order.
   const contextRows = db.prepare(`
-    SELECT role, content, context_json, notice FROM (
-      SELECT role, content, context_json, notice, created_at, rowid AS seq FROM copilot_messages
+    SELECT role, content, context_json, notice, created_at, client_tz FROM (
+      SELECT role, content, context_json, notice, client_tz, created_at, rowid AS seq FROM copilot_messages
       WHERE trip_id = ?
       ORDER BY created_at DESC, rowid DESC
       LIMIT ${COPILOT_MESSAGE_WINDOW}
@@ -229,9 +266,13 @@ router.post('/:tripId/copilot', requireTripAccess, async (req, res, next) => {
   const conversationMessages = contextRows.map((r) => {
     if (r.role === 'assistant') return { role: r.role, content: assistantContextContent(r) };
     const storedContext = parseStoredContext(r.context_json);
+    const prefixLines = [];
+    const sent = r.client_tz ? sentLine(r.created_at, r.client_tz) : null;
+    if (sent) prefixLines.push(sent);
+    if (storedContext) prefixLines.push(contextLine(storedContext));
     return {
       role: r.role,
-      content: storedContext ? `${contextLine(storedContext)}\n\n${r.content}` : r.content,
+      content: prefixLines.length ? `${prefixLines.join('\n')}\n\n${r.content}` : r.content,
     };
   });
 

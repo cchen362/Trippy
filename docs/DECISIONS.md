@@ -179,6 +179,16 @@ The census when the guard landed: one external caller, `importer.test.js` (a liv
 
 **Trip-scope pre-warm is stubbed suite-wide (Plan 35 W4, 2026-10-20).** `createTrip` and the chip save now start background Discovery generations (D-35-3), and most test files create trips with country-coded destinations to test something else. Unstubbed, that fired about 300 detached generations across the suite. `backend/tests/setup/noDiscoveryPrewarm.js` loads for the `unit` project beside the network guard and replaces only `prewarmTripScopes` with a no-op; the kick that the co-pilot's search uses stays real. A test of the pre-warm opts back in with `vi.unmock('../src/services/discoveryPrewarm.js')`, as `tests/discoveryPrewarm.test.js` does.
 
+### Co-pilot's clock
+
+**2026-12-10, owner go-ahead after a harness audit (no plan; one small change).** The co-pilot was never told the current date or time, so "what should I do tonight?" had nothing to stand on. Every user message the model sees now begins with a line such as `[Sent: Thursday 10 December 2026, 05:30, traveller's local time (Asia/Singapore)]`, ahead of the `[Viewing: …]` line when there is one. Three choices are settled:
+
+- **The line rides the message, never the system prompt.** The system block is the cached prefix; a date there would break the cache every day. Do not move it.
+- **The server stamps the time; the client supplies only its zone.** `sentLine` in `backend/src/routes/copilot.js` renders the row's own `created_at` in the IANA zone the app sent with that message (`copilot_messages.client_tz`, migration 039). A client clock is never trusted, and an unknown zone is dropped, not guessed.
+- **The zone is the device's, not the destination's.** A phone on a trip keeps local time, and before the trip "today" is the traveller's own day. The model is told which zone it is and can reason about the difference (it did so unprompted in the live check: Singapore clock, Kyoto trip).
+
+A row with no zone (written before migration 039, or by a cached bundle that sends none) carries no Sent line; there is no backfill. The system prompt is unchanged. Verified live on Sonnet 5.5 against a throwaway database on 2026-12-10.
+
 ### Living dossier direction — owner rulings (2026-10-20)
 
 **2026-10-20, owner, after reviewing `docs/superpowers/reviews/2026-10-20-model-55-exploration-assessment.md`.** A discovery direction, not a plan: nothing is implemented and no plan exists yet. Recorded here because each ruling narrows or confirms a standing exclusion that another agent would otherwise re-derive.
