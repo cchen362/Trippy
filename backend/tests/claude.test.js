@@ -872,10 +872,14 @@ describe('streamCopilotResponse — agentic tool loop (Plan 12 Wave 1)', () => {
     const proposalEvent = events.find((e) => e.type === 'proposal');
     expect(proposalEvent).toBeDefined();
     expect(proposalEvent.operations).toEqual(operations);
-    // Exactly one tool_result goes back - for the propose block; the ignored query use gets none.
+    // Every tool_use needs a tool_result or the API rejects the request: the propose block is
+    // acknowledged and the ignored query use is answered as not run.
     const ack = mockStream.mock.calls[1][0].messages.at(-1);
-    expect(ack.content).toHaveLength(1);
+    expect(ack.content).toHaveLength(2);
     expect(ack.content[0].tool_use_id).toBe('tu_term');
+    expect(JSON.parse(ack.content[0].content)).toEqual({ status: 'received', operationCount: 1 });
+    expect(ack.content[1]).toMatchObject({ type: 'tool_result', tool_use_id: 'tu_x', is_error: true });
+    expect(ack.content[1].content).toMatch(/^Not run/);
   });
 
   it('aborts the live stream when the client drops the SSE connection mid-iteration', async () => {
@@ -1593,7 +1597,9 @@ describe('default request bodies are byte-identical (Plan 30 W0)', () => {
     // Plan 30 W5: the fifth deliberate move off the W0 pin - Sonnet 5.5 at effort 'low' under the
     // D-30-9 explain-after-proposal protocol, with the system prompt's second "How to propose
     // changes" bullet saying "call the tool first, explain after the acknowledgement". Structure
-    // first, then the re-captured sha256.
+    // first, then the re-captured sha256. The hash moved again for docs/DECISIONS.md "Co-pilot's
+    // proposal memory": a fourth "How to propose changes" bullet (a not-accepted proposal) and the
+    // "Reading the conversation so far" section.
     expect(Object.keys(body)).toEqual(['model', 'max_tokens', 'output_config', 'system', 'messages', 'tools']);
     expect(body.model).toBe('claude-sonnet-5-5');
     expect(body.max_tokens).toBe(16000);
@@ -1602,7 +1608,7 @@ describe('default request bodies are byte-identical (Plan 30 W0)', () => {
     expect(body).not.toHaveProperty('tool_choice');
     expect(body.system[0].text).toContain('- Call the tool first. Once Trippy has acknowledged the call, explain the proposed changes to the traveller in prose: what changes and why, in your own words. If you are not proposing changes, do not call the tool.');
     expect(body.system[0].text).not.toContain('First explain your reasoning in prose');
-    expect(sha256(body)).toBe('3a751ac74b7d3291a76ba904792cf214b85d46289b9e883f4fff15eaf528c712');
+    expect(sha256(body)).toBe('c68f6c92fcb578a2d5f3d7f529909c5de89cf63894acd9c0f65b3398427615fd');
   });
 
   it('streamCopilotResponse rolled back to Sonnet 4.6 sends the exact D-30-9 Sonnet 4.6 body (Plan 30 W5 rollback)', async () => {
@@ -1610,7 +1616,7 @@ describe('default request bodies are byte-identical (Plan 30 W0)', () => {
     expect(Object.keys(body)).toEqual(['model', 'max_tokens', 'system', 'messages', 'tools']);
     expect(body.model).toBe('claude-sonnet-4-6');
     expect(body.max_tokens).toBe(8192);
-    expect(sha256(body)).toBe('739c12cf99a9690e999297e29dbff080b461c129ad96de48e2f97f2a1cb43c4c');
+    expect(sha256(body)).toBe('abc1d1573c26d12ff4f8dae4c0d16cf58bdbdcfc8d1f4a2f4c89e985dd7fc1ca');
   });
 
   describe('an explicit profile changes the request as intended', () => {
@@ -3462,6 +3468,190 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
     expect(mockStream).toHaveBeenCalledTimes(2);
   });
 
+  // docs/DECISIONS.md "Co-pilot's proposal memory": when the route supplies a checker, Trippy's
+  // verdict on a propose call comes BEFORE the explain step, so a proposal Trippy cannot accept is
+  // never explained as though it had been made.
+  describe('Trippy checks the proposal before the model explains it', () => {
+    const BAD_OPS = [{ action: 'remove_stop', stopId: 'ghost' }];
+    const GOOD_OPS = [{ action: 'remove_stop', stopId: 'real' }];
+    const REASON = 'Operation 1 (remove_stop) targets a stop that is not part of this trip.';
+    const verdictFor = (operations) => (
+      operations === GOOD_OPS ? { ok: true } : { ok: false, reason: REASON }
+    );
+    const turnInfoWith = (checkProposal) => ({ messageId: 'm1', checkProposal });
+    const run = (res, persistTurn, checkProposal, extras = {}) => streamCopilotResponse(
+      [{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, extras.toolExecutors ?? {},
+      extras.reportTurnMetrics, turnInfoWith(checkProposal),
+    );
+    const resultOf = (callIndex) => mockStream.mock.calls[callIndex][0].messages.at(-1).content;
+
+    it('accepted: the same two calls as before, no tool_choice on the first and none-choice on the explain call', async () => {
+      const checkProposal = vi.fn(verdictFor);
+      mockStream
+        .mockReturnValueOnce(makeMockStream([], undefined, [proposeBlock(GOOD_OPS)]))
+        .mockReturnValueOnce(makeMockStream(['Done.'], undefined, [{ type: 'text', text: 'Done.' }], 'end_turn'));
+      const persistTurn = vi.fn().mockResolvedValue({ proposalId: 'p1', operations: GOOD_OPS });
+
+      const res = makeMockRes();
+      await run(res, persistTurn, checkProposal);
+
+      expect(checkProposal).toHaveBeenCalledOnce();
+      expect(checkProposal).toHaveBeenCalledWith(GOOD_OPS);
+      expect(mockStream).toHaveBeenCalledTimes(2);
+      expect(Object.hasOwn(mockStream.mock.calls[0][0], 'tool_choice')).toBe(false);
+      expect(mockStream.mock.calls[1][0].tool_choice).toEqual({ type: 'none' });
+      expect(JSON.parse(resultOf(1)[0].content)).toEqual({ status: 'received', operationCount: 1 });
+      expect(resultOf(1)[0]).not.toHaveProperty('is_error');
+      expect(persistTurn).toHaveBeenCalledWith({ assistantText: 'Done.', operations: GOOD_OPS, notice: null });
+    });
+
+    it('not accepted then corrected: one retry with tools enabled, then the explain step; only the corrected proposal is stored', async () => {
+      const checkProposal = vi.fn(verdictFor);
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const first = [THINKING_BLOCK, proposeBlock(BAD_OPS, 'tu_bad')];
+      mockStream
+        .mockReturnValueOnce(makeMockStream([], undefined, first))
+        .mockReturnValueOnce(makeMockStream([], undefined, [proposeBlock(GOOD_OPS, 'tu_good')]))
+        .mockReturnValueOnce(makeMockStream(['Fixed it.'], undefined, [{ type: 'text', text: 'Fixed it.' }], 'end_turn'));
+      const persistTurn = vi.fn().mockResolvedValue({ proposalId: 'p1', operations: GOOD_OPS });
+      const reportTurnMetrics = vi.fn().mockResolvedValue(undefined);
+
+      const res = makeMockRes();
+      await run(res, persistTurn, checkProposal, { reportTurnMetrics });
+
+      expect(mockStream).toHaveBeenCalledTimes(3);
+      const bodies = mockStream.mock.calls.map((c) => c[0]);
+      expect(bodies.map((b) => Object.hasOwn(b, 'tool_choice'))).toEqual([false, false, true]);
+      expect(bodies[2].tool_choice).toEqual({ type: 'none' });
+      expect(bodies[1].tools).toEqual(bodies[0].tools);
+      // The not-accepted answer: replayed content unchanged, an is_error result with the reason.
+      expect(bodies[1].messages[1]).toEqual({ role: 'assistant', content: first });
+      expect(resultOf(1)).toHaveLength(1);
+      expect(resultOf(1)[0]).toMatchObject({ type: 'tool_result', tool_use_id: 'tu_bad', is_error: true });
+      expect(JSON.parse(resultOf(1)[0].content)).toEqual({ status: 'not_accepted', reason: REASON, attemptsLeft: 1 });
+      expect(JSON.parse(resultOf(2)[0].content)).toEqual({ status: 'received', operationCount: 1 });
+      expect(warnSpy).toHaveBeenCalledWith('[copilot] proposal not accepted attempt=%d reason=%s', 1, REASON);
+
+      expect(persistTurn).toHaveBeenCalledOnce();
+      expect(persistTurn).toHaveBeenCalledWith({ assistantText: 'Fixed it.', operations: GOOD_OPS, notice: null });
+      expect(parseEvents(res).filter((e) => e.type === 'tool')).toEqual([PROPOSE_STARTED, PROPOSE_DONE]);
+      expect(reportTurnMetrics.mock.calls[0][0]).toMatchObject({ iterations: 3, proposalOps: 1 });
+      warnSpy.mockRestore();
+    });
+
+    it('not accepted twice: the second answer ends tool use with the explain step, the last attempt is stored, never a third attempt', async () => {
+      const second = [{ action: 'remove_stop', stopId: 'also-ghost' }];
+      const checkProposal = vi.fn(verdictFor);
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      mockStream
+        .mockReturnValueOnce(makeMockStream([], undefined, [proposeBlock(BAD_OPS, 'tu_1')]))
+        .mockReturnValueOnce(makeMockStream([], undefined, [proposeBlock(second, 'tu_2')]))
+        .mockReturnValueOnce(makeMockStream(['Sorry, I could not prepare that.'], undefined,
+          [{ type: 'text', text: 'Sorry, I could not prepare that.' }, proposeBlock(GOOD_OPS, 'tu_3')], 'end_turn'));
+      const persistTurn = vi.fn().mockResolvedValue({ proposalId: 'p1', operations: second, status: 'invalid' });
+
+      const res = makeMockRes();
+      await run(res, persistTurn, checkProposal);
+
+      expect(mockStream).toHaveBeenCalledTimes(3);
+      expect(checkProposal).toHaveBeenCalledTimes(2);
+      expect(JSON.parse(resultOf(1)[0].content).attemptsLeft).toBe(1);
+      expect(JSON.parse(resultOf(2)[0].content)).toEqual({ status: 'not_accepted', reason: REASON, attemptsLeft: 0 });
+      expect(resultOf(2)[0].is_error).toBe(true);
+      const bodies = mockStream.mock.calls.map((c) => c[0]);
+      expect(bodies.map((b) => Object.hasOwn(b, 'tool_choice'))).toEqual([false, false, true]);
+      expect(persistTurn).toHaveBeenCalledWith({ assistantText: 'Sorry, I could not prepare that.', operations: second, notice: null });
+      expect(parseEvents(res).filter((e) => e.type === 'tool')).toEqual([PROPOSE_STARTED, PROPOSE_DONE]);
+      warnSpy.mockRestore();
+    });
+
+    it('not accepted, then the model answers in text: the turn ends, the rejected operations are stored, the activity closes', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      mockStream
+        .mockReturnValueOnce(makeMockStream([], undefined, [proposeBlock(BAD_OPS)]))
+        .mockReturnValueOnce(makeMockStream(['I could not prepare that change.'], undefined,
+          [{ type: 'text', text: 'I could not prepare that change.' }], 'end_turn'));
+      const persistTurn = vi.fn().mockResolvedValue({ proposalId: 'p1', operations: BAD_OPS, status: 'invalid' });
+
+      const res = makeMockRes();
+      await run(res, persistTurn, vi.fn(verdictFor));
+
+      expect(mockStream).toHaveBeenCalledTimes(2);
+      expect(Object.hasOwn(mockStream.mock.calls[1][0], 'tool_choice')).toBe(false);
+      expect(persistTurn).toHaveBeenCalledWith({ assistantText: 'I could not prepare that change.', operations: BAD_OPS, notice: null });
+      expect(parseEvents(res).filter((e) => e.type === 'tool')).toEqual([PROPOSE_STARTED, PROPOSE_DONE]);
+      const types = typesOf(res).filter((t) => t !== 'ping');
+      expect(types.at(-1)).toBe('done');
+      expect(types.indexOf('tool', 1)).toBeLessThan(types.indexOf('proposal'));
+      warnSpy.mockRestore();
+    });
+
+    it('a propose call with no operations is not accepted with the validator reason, and stores nothing', async () => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const checkProposal = vi.fn(() => ({ ok: false, reason: 'A proposal must contain at least one operation.' }));
+      mockStream
+        .mockReturnValueOnce(makeMockStream([], undefined, [{ type: 'tool_use', id: 'tu_e', name: 'propose_itinerary_changes', input: {} }]))
+        .mockReturnValueOnce(makeMockStream(['Nothing to change.'], undefined, [{ type: 'text', text: 'Nothing to change.' }], 'end_turn'));
+      const persistTurn = vi.fn().mockResolvedValue(null);
+
+      await run(makeMockRes(), persistTurn, checkProposal);
+
+      expect(checkProposal).toHaveBeenCalledWith(undefined);
+      expect(JSON.parse(resultOf(1)[0].content).reason).toBe('A proposal must contain at least one operation.');
+      expect(persistTurn).toHaveBeenCalledWith({ assistantText: 'Nothing to change.', operations: null, notice: null });
+      warnSpy.mockRestore();
+    });
+
+    it('answers every tool_use of a not-accepted response, so the API never sees an unanswered call', async () => {
+      const executor = vi.fn();
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      mockStream
+        .mockReturnValueOnce(makeMockStream([], undefined, [
+          toolUseBlock('search_discovery_catalogue', { destination: 'Kyoto' }, 'tu_q'),
+          proposeBlock(BAD_OPS, 'tu_bad'),
+        ]))
+        .mockReturnValueOnce(makeMockStream(['Ok.'], undefined, [{ type: 'text', text: 'Ok.' }], 'end_turn'));
+
+      await run(makeMockRes(), undefined, vi.fn(verdictFor), { toolExecutors: { search_discovery_catalogue: executor } });
+
+      expect(executor).not.toHaveBeenCalled();
+      const results = resultOf(1);
+      expect(results.map((r) => r.tool_use_id).sort()).toEqual(['tu_bad', 'tu_q']);
+      expect(results.every((r) => r.is_error === true)).toBe(true);
+      warnSpy.mockRestore();
+    });
+
+    it('a query round-trip is still allowed between a not-accepted attempt and its correction', async () => {
+      const executor = vi.fn().mockResolvedValue({ places: [] });
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      mockStream
+        .mockReturnValueOnce(makeMockStream([], undefined, [proposeBlock(BAD_OPS, 'tu_bad')]))
+        .mockReturnValueOnce(makeMockStream([], undefined, [toolUseBlock('search_discovery_catalogue', { destination: 'Kyoto' }, 'tu_q')]))
+        .mockReturnValueOnce(makeMockStream([], undefined, [proposeBlock(GOOD_OPS, 'tu_good')]))
+        .mockReturnValueOnce(makeMockStream(['Ok.'], undefined, [{ type: 'text', text: 'Ok.' }], 'end_turn'));
+      const persistTurn = vi.fn().mockResolvedValue({ proposalId: 'p1', operations: GOOD_OPS });
+
+      await run(makeMockRes(), persistTurn, vi.fn(verdictFor), { toolExecutors: { search_discovery_catalogue: executor } });
+
+      expect(executor).toHaveBeenCalledOnce();
+      expect(mockStream).toHaveBeenCalledTimes(4);
+      expect(persistTurn).toHaveBeenCalledWith({ assistantText: 'Ok.', operations: GOOD_OPS, notice: null });
+    });
+
+    it('without a checker every propose call is acknowledged exactly as before', async () => {
+      mockStream
+        .mockReturnValueOnce(makeMockStream([], undefined, [proposeBlock(BAD_OPS)]))
+        .mockReturnValueOnce(makeMockStream(['Done.'], undefined, [{ type: 'text', text: 'Done.' }], 'end_turn'));
+      const persistTurn = vi.fn().mockResolvedValue({ proposalId: 'p1', operations: BAD_OPS });
+
+      await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, makeMockRes(), {}, persistTurn, {}, undefined, { messageId: 'm1' });
+
+      expect(mockStream).toHaveBeenCalledTimes(2);
+      expect(JSON.parse(resultOf(1)[0].content)).toEqual({ status: 'received', operationCount: 1 });
+      expect(persistTurn).toHaveBeenCalledWith({ assistantText: 'Done.', operations: BAD_OPS, notice: null });
+    });
+  });
+
   it('pins the co-pilot system prompt text (D-30-9 bullet in place, other bullets byte-identical)', async () => {
     mockStream.mockReturnValueOnce(makeMockStream(['Hi'], 'Hi'));
     await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, makeMockRes());
@@ -3471,10 +3661,20 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
       '## How to propose changes',
       '- The ONLY way to change the itinerary is to call the propose_itinerary_changes tool. Never write changes as prose, JSON, or code blocks.',
       '- Call the tool first. Once Trippy has acknowledged the call, explain the proposed changes to the traveller in prose: what changes and why, in your own words. If you are not proposing changes, do not call the tool.',
+      '- If Trippy answers a call in this turn with "not_accepted", it gives the reason. Correct the proposal and call the tool again if you can; if you cannot, tell the traveller plainly that the change could not be prepared and why. Never describe a proposal that was not accepted as if it had been made.',
+      '- The reason Trippy gives for not accepting a proposal is written for you, not for the traveller. Put it in plain travel terms; never mention operations, fields, positions, or ids to the traveller.',
       '- Use real dayId and stopId values from the itinerary above.',
+      '',
+      '## Reading the conversation so far',
+      '- Your earlier replies appear as text only. The tool calls you made in earlier turns are not replayed.',
+      '- Lines that start with "[Trippy record:" were added by Trippy, not written by you or the traveller. One after a reply of yours states what that reply proposed and whether Trippy could accept it. One at the top of a traveller message states what the traveller did with a proposal before sending that message. On the newest message one may also list the proposals still waiting for the traveller. Treat them as the authoritative record, over the wording of the replies themselves.',
+      '- A proposal changes nothing until the traveller applies it. Never say a change has been made unless a Trippy record says the traveller applied it or the itinerary above already shows it.',
+      '- An earlier proposal that was not accepted, was rejected, or is still waiting is history. Do not send it again unless the traveller asks for that change now.',
+      '- Use the records to stay accurate. Do not bring up earlier proposals unless the traveller\'s message is about them or you need them to answer it.',
+      '- Never write a "[Trippy record:" line yourself.',
     ].join('\n'));
     // The itinerary context is `{}` here, so the whole prompt is deterministic.
-    expect(createHash('sha256').update(text).digest('hex')).toBe('801426643725841661899e1f71b2dc10fef551b0340d560583dc5b90b0ecd365');
+    expect(createHash('sha256').update(text).digest('hex')).toBe('529cd3cde3195181fbd3bfa35baf48d8b7f122ac103a6abbcc83900dc1f61ea7');
   });
 });
 

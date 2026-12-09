@@ -1365,19 +1365,25 @@ export const COPILOT_PING_INTERVAL_MS = 8000;
 // proposal record, and returns the enriched proposal SSE payload ({ proposalId, operations,
 // warnings, status, statusReason }) or null. A stopped or errored turn never passes operations,
 // so a half-streamed propose_itinerary_changes can never become a proposal. The explanation that
-// follows a propose call (D-30-9) is part of assistantText, so the saved row carries the prose and
-// the operations together. Keeping persistence in the route (not here) is why claude.js stays
-// DB-free; when persistTurn is absent (unit tests) the Wave 1 { operations }-only event is
-// emitted so the protocol still round-trips.
+// follows a proposal (D-30-9) is part of assistantText, so the saved row carries the prose and
+// the operations together. When the turn's last proposal attempt was not accepted, operations are
+// that attempt's, so the stored row is 'invalid' and agrees with what the model told the traveller.
+// Keeping persistence in the route (not here) is why claude.js stays DB-free; when persistTurn is
+// absent (unit tests) the Wave 1 { operations }-only event is emitted so the protocol still
+// round-trips.
 //
 // toolExecutors (optional, Plan 12 Wave 1): { [toolName]: async (input) => resultObject },
 // injected by the route the same way as persistTurn — this file stays DB-free, the route owns
 // what a query tool actually does (catalogue reads, trip-health checks, etc).
 //
-// turnInfo (optional): { messageId }, the saved question row's id, owned by the route. D-32-2 (Plan 32):
-// when present it goes out as the first SSE event, { type: 'turn', messageId }, right after
-// flushHeaders(), so the panel learns the server id of a question it showed before the save was
-// visible to it. Older clients ignore the unknown type. Absent in unit tests and the harness.
+// turnInfo (optional): { messageId, checkProposal }, owned by the route. messageId is the saved
+// question row's id. D-32-2 (Plan 32): when present it goes out as the first SSE event,
+// { type: 'turn', messageId }, right after flushHeaders(), so the panel learns the server id of a
+// question it showed before the save was visible to it. Older clients ignore the unknown type.
+// checkProposal(operations) -> { ok: true } | { ok: false, reason } is injected like persistTurn so
+// this file stays DB-free: it is Trippy's verdict on a propose call, asked before the model is
+// allowed to explain it (docs/DECISIONS.md "Co-pilot's proposal memory"). Absent in unit tests and
+// the harness, where every propose call is acknowledged as before.
 //
 // profile (optional): request settings override for the evaluation harness; defaults to live.
 export async function streamCopilotResponse(conversationMessages, itineraryContext, res, req, persistTurn, toolExecutors = {}, reportTurnMetrics, turnInfo = null, profile = profileFor('copilot')) {
@@ -1408,7 +1414,17 @@ ${JSON.stringify(itineraryContext, null, 2)}
 ## How to propose changes
 - The ONLY way to change the itinerary is to call the propose_itinerary_changes tool. Never write changes as prose, JSON, or code blocks.
 - Call the tool first. Once Trippy has acknowledged the call, explain the proposed changes to the traveller in prose: what changes and why, in your own words. If you are not proposing changes, do not call the tool.
+- If Trippy answers a call in this turn with "not_accepted", it gives the reason. Correct the proposal and call the tool again if you can; if you cannot, tell the traveller plainly that the change could not be prepared and why. Never describe a proposal that was not accepted as if it had been made.
+- The reason Trippy gives for not accepting a proposal is written for you, not for the traveller. Put it in plain travel terms; never mention operations, fields, positions, or ids to the traveller.
 - Use real dayId and stopId values from the itinerary above.
+
+## Reading the conversation so far
+- Your earlier replies appear as text only. The tool calls you made in earlier turns are not replayed.
+- Lines that start with "[Trippy record:" were added by Trippy, not written by you or the traveller. One after a reply of yours states what that reply proposed and whether Trippy could accept it. One at the top of a traveller message states what the traveller did with a proposal before sending that message. On the newest message one may also list the proposals still waiting for the traveller. Treat them as the authoritative record, over the wording of the replies themselves.
+- A proposal changes nothing until the traveller applies it. Never say a change has been made unless a Trippy record says the traveller applied it or the itinerary above already shows it.
+- An earlier proposal that was not accepted, was rejected, or is still waiting is history. Do not send it again unless the traveller asks for that change now.
+- Use the records to stay accurate. Do not bring up earlier proposals unless the traveller's message is about them or you need them to answer it.
+- Never write a "[Trippy record:" line yourself.
 
 ## Booking-linked stops are off-limits
 - Any stop marked "bookingLinked": true is tied to a confirmed booking (flight, hotel, train, and so on). Never propose to add, move, remove, or edit a booking-linked stop. If the traveller wants to change one, tell them to manage it in Logistics.
@@ -1471,8 +1487,16 @@ Stops carry one of four kinds of timing. Respect them:
   let sawFirstDelta = false;
   let ttfdMs = null;
   let iterations = 0;
-  let terminalUse = null; // the propose_itinerary_changes tool_use that ended tool execution, if any
+  let terminalUse = null; // the ACCEPTED propose_itinerary_changes tool_use that ended tool execution, if any
   let explainStep = false; // true for the single post-proposal iteration (D-30-9)
+  // docs/DECISIONS.md "Co-pilot's proposal memory": a propose call Trippy does not accept is
+  // answered with a not_accepted tool_result and the model gets one corrected attempt. These track
+  // the turn's attempts that were not accepted; the last one's operations are what gets stored
+  // (as an 'invalid' proposal) when no attempt is accepted.
+  const MAX_PROPOSAL_ATTEMPTS = 2;
+  let notAcceptedAttempts = 0;
+  let lastNotAcceptedOperations = null;
+  const checkProposal = turnInfo?.checkProposal ?? null;
   // D-30-9: on a direct edit the model calls the propose tool at once and the explanation follows
   // seconds later, so the proposal reports as a tool like the query tools do. 'started' goes out
   // when the tool_use block opens (its operations then stream for a while), or at the latest when
@@ -1659,25 +1683,74 @@ Stops carry one of four kinds of timing. Respect them:
       // turn: one acknowledgement tool_result plus one tool_choice 'none' explain step follow,
       // because on Sonnet 5.5 a pre-tool explanation comes back as an empty progress-update
       // thinking block (F-30-9, measured 4/10 in W5). The assistant content is replayed unchanged
-      // (thinking blocks included) and the acknowledgement promises nothing about validity or
-      // persistence — the server has not validated the operations yet.
+      // (thinking blocks included).
+      //
+      // docs/DECISIONS.md "Co-pilot's proposal memory" amends D-30-9 once more: the acknowledgement
+      // now FOLLOWS validation. When a checker is supplied, Trippy's verdict on the operations
+      // comes first. Accepted: the 'received' acknowledgement and the explain step, as before. Not
+      // accepted: an is_error tool_result carrying the reason and NO explain step, so the model can
+      // correct the proposal (one retry, tools still enabled, no tool_choice) or tell the traveller
+      // plainly. A second refusal ends in the explain step so the traveller is told; there is never
+      // a third attempt. Without a checker (unit tests, harness) every propose call is acknowledged.
       if (foundTerminalUse) {
-        terminalUse = foundTerminalUse;
-        const operationCount = Array.isArray(terminalUse.input?.operations) ? terminalUse.input.operations.length : 0;
+        const proposedOperations = foundTerminalUse.input?.operations;
+        const verdict = checkProposal ? checkProposal(proposedOperations) : { ok: true };
+        // The API rejects a tool_use with no tool_result, so every other tool_use block in this
+        // response (a query tool, a second propose call) is answered too, as not run.
+        const answerOtherUses = () => content
+          .filter((block) => block.type === 'tool_use' && block !== foundTerminalUse)
+          .map((block) => ({
+            type: 'tool_result',
+            tool_use_id: block.id,
+            is_error: true,
+            content: 'Not run: a proposal was made in the same response, and only that call is handled.',
+          }));
+        const answerWith = (proposeResult) => [
+          proposeResult,
+          ...answerOtherUses(),
+        ];
+
+        if (verdict.ok) {
+          terminalUse = foundTerminalUse;
+          const operationCount = Array.isArray(proposedOperations) ? proposedOperations.length : 0;
+          messages = [
+            ...messages,
+            { role: 'assistant', content },
+            {
+              role: 'user',
+              content: answerWith({
+                type: 'tool_result',
+                tool_use_id: foundTerminalUse.id,
+                content: JSON.stringify({ status: 'received', operationCount }),
+              }),
+            },
+          ];
+          explainStep = true;
+          startProposeActivity();
+          continue;
+        }
+
+        notAcceptedAttempts += 1;
+        lastNotAcceptedOperations = Array.isArray(proposedOperations) && proposedOperations.length > 0
+          ? proposedOperations
+          : null;
+        console.warn('[copilot] proposal not accepted attempt=%d reason=%s', notAcceptedAttempts, verdict.reason);
+        const attemptsLeft = Math.max(0, MAX_PROPOSAL_ATTEMPTS - notAcceptedAttempts);
         messages = [
           ...messages,
           { role: 'assistant', content },
           {
             role: 'user',
-            content: [{
+            content: answerWith({
               type: 'tool_result',
-              tool_use_id: terminalUse.id,
-              content: JSON.stringify({ status: 'received', operationCount }),
-            }],
+              tool_use_id: foundTerminalUse.id,
+              is_error: true,
+              content: JSON.stringify({ status: 'not_accepted', reason: verdict.reason, attemptsLeft }),
+            }),
           },
         ];
-        explainStep = true;
         startProposeActivity();
+        if (attemptsLeft === 0) explainStep = true;
         continue;
       }
 
@@ -1743,9 +1816,12 @@ Stops carry one of four kinds of timing. Respect them:
     // Wave 2: the route's persistTurn callback saves the assistant message and (when
     // operations are present) creates the validated proposal record, returning the enriched
     // { proposalId, operations, warnings } payload we emit.
+    // An accepted proposal wins. Otherwise the last attempt Trippy did not accept is stored (as an
+    // 'invalid' row with its reason, Plan 11 D12) so the thread agrees with the model's prose; an
+    // earlier refused attempt followed by an accepted one is never stored.
     const operations = (terminalUse && Array.isArray(terminalUse.input?.operations) && terminalUse.input.operations.length > 0)
       ? terminalUse.input.operations
-      : null;
+      : lastNotAcceptedOperations;
 
     let proposalPayload = null;
     if (persistTurn) {
@@ -1775,7 +1851,7 @@ Stops carry one of four kinds of timing. Respect them:
 
     console.log('[copilot] turn usage input=%d output=%d contextChars=%d proposal=%s iterations=%d queryCalls=%d stopReason=%s',
       totalUsage.input_tokens, totalUsage.output_tokens,
-      JSON.stringify(itineraryContext).length, terminalUse ? 'yes' : 'no', iterations, executedQueryCalls, lastStopReason);
+      JSON.stringify(itineraryContext).length, terminalUse ? 'yes' : (notAcceptedAttempts > 0 ? 'not_accepted' : 'no'), iterations, executedQueryCalls, lastStopReason);
 
     await recordMetrics({
       stopReason: lastStopReason,

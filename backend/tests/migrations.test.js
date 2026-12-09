@@ -93,8 +93,9 @@ describe('migrations', () => {
     // (discovery_verification_attempts), 033 (integration_tokens), 034
     // (mcp_drafts), 035 (mcp_upload_tickets), 036
     // (copilot_message_notice), 037 (copilot_message_reply_to), 038
-    // (document_facts), and 039 (copilot_message_client_tz).
-    expect(count.c).toBe(39);
+    // (document_facts), 039 (copilot_message_client_tz), and 040
+    // (copilot_proposal_summary).
+    expect(count.c).toBe(40);
   });
 
   it('adds nullable co-pilot message context storage', () => {

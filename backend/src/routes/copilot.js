@@ -10,6 +10,11 @@ import { searchDiscoveryCatalogue } from '../services/copilotGrounding.js';
 import { runTripHealthChecks } from '../services/tripHealth.js';
 import {
   createProposal,
+  checkProposalOperations,
+  proposalContextLine,
+  proposalWaitingLine,
+  proposalEventLine,
+  listResolvedProposalsSince,
   applyProposal,
   rejectProposal,
   listProposalsForTrip,
@@ -34,10 +39,24 @@ const NOTICE_CONTEXT_LINES = {
 // 'truncated') still takes a turn in the conversation, so a blank one is never sent to the model.
 const NO_REPLY_CONTEXT_LINE = '[No reply was given to this message.]';
 
-function assistantContextContent(row) {
-  const line = NOTICE_CONTEXT_LINES[row.notice] ?? (row.content === '' && row.notice ? NO_REPLY_CONTEXT_LINE : null);
-  if (!line) return row.content;
-  return row.content ? `${row.content}\n\n${line}` : line;
+// What the model is shown for an assistant row: the stored reply, then Trippy's record of the
+// proposal that reply carried and what became of it (docs/DECISIONS.md "Co-pilot's proposal
+// memory"), then the notice line. Tool calls from earlier turns are never replayed, so without the
+// record the model cannot know it proposed anything. A proposal-only row (no text, no notice) is
+// just the record, never an empty string.
+function assistantContextContent(row, tripId) {
+  const noticeLine = NOTICE_CONTEXT_LINES[row.notice] ?? (row.content === '' && row.notice ? NO_REPLY_CONTEXT_LINE : null);
+  const proposalLine = row.proposal_status
+    ? proposalContextLine({
+      id: row.proposal_id,
+      status: row.proposal_status,
+      status_reason: row.proposal_status_reason,
+      resolved_at: row.proposal_resolved_at,
+      summary: row.proposal_summary,
+      operations_json: row.proposal_operations_json,
+    }, tripId)
+    : null;
+  return [row.content, proposalLine, noticeLine].filter(Boolean).join('\n\n');
 }
 
 function dropContext(reason) {
@@ -254,27 +273,79 @@ router.post('/:tripId/copilot', requireTripAccess, async (req, res, next) => {
   // Load the most recent COPILOT_MESSAGE_WINDOW messages for conversation context,
   // re-ordered chronologically. This must match the history endpoint's display limit (Plan 15 D4).
   // rowid breaks same-second created_at ties in insertion order.
-  const contextRows = db.prepare(`
-    SELECT role, content, context_json, notice, created_at, client_tz FROM (
-      SELECT role, content, context_json, notice, client_tz, created_at, rowid AS seq FROM copilot_messages
-      WHERE trip_id = ?
-      ORDER BY created_at DESC, rowid DESC
-      LIMIT ${COPILOT_MESSAGE_WINDOW}
-    ) ORDER BY created_at ASC, seq ASC
-  `).all(tripId);
+  // Each assistant row also carries its proposal (at most one per message by construction; the
+  // subselect takes the most recent so a hypothetical second row can never duplicate a message).
+  // The status is read here, live: it changes after the turn when the traveller taps Apply/Reject.
+  let conversationMessages;
+  try {
+    const contextRows = db.prepare(`
+      SELECT w.role, w.content, w.context_json, w.notice, w.created_at, w.client_tz,
+        p.id AS proposal_id, p.status AS proposal_status, p.status_reason AS proposal_status_reason,
+        p.resolved_at AS proposal_resolved_at,
+        p.summary AS proposal_summary, p.operations_json AS proposal_operations_json
+      FROM (
+        SELECT id, role, content, context_json, notice, client_tz, created_at, rowid AS seq FROM copilot_messages
+        WHERE trip_id = ?
+        ORDER BY created_at DESC, rowid DESC
+        LIMIT ${COPILOT_MESSAGE_WINDOW}
+      ) w
+      LEFT JOIN copilot_proposals p ON p.id = (
+        SELECT cp.id FROM copilot_proposals cp WHERE cp.message_id = w.id
+        ORDER BY cp.created_at DESC, cp.rowid DESC LIMIT 1
+      )
+      ORDER BY w.created_at ASC, w.seq ASC
+    `).all(tripId);
 
-  const conversationMessages = contextRows.map((r) => {
-    if (r.role === 'assistant') return { role: r.role, content: assistantContextContent(r) };
-    const storedContext = parseStoredContext(r.context_json);
-    const prefixLines = [];
-    const sent = r.client_tz ? sentLine(r.created_at, r.client_tz) : null;
-    if (sent) prefixLines.push(sent);
-    if (storedContext) prefixLines.push(contextLine(storedContext));
-    return {
-      role: r.role,
-      content: prefixLines.length ? `${prefixLines.join('\n')}\n\n${r.content}` : r.content,
-    };
-  });
+    // Outcome events: each proposal the traveller resolved inside this window is announced at the
+    // top of the first traveller message sent at or after the resolution, so the model can tell
+    // WHEN they acted. One query for the window, not one per message; a proposal resolved before
+    // the window's first row is older than everything the model sees and gets no line. Context
+    // only: stored rows are never changed.
+    const eventLinesByRow = new Map();
+    if (contextRows.length > 0) {
+      for (const proposal of listResolvedProposalsSince(tripId, contextRows[0].created_at)) {
+        const target = contextRows.find((r) => r.role === 'user' && r.created_at >= proposal.resolved_at);
+        if (!target) continue;
+        const lines = eventLinesByRow.get(target) ?? [];
+        lines.push(proposalEventLine(proposal, tripId));
+        eventLinesByRow.set(target, lines);
+      }
+    }
+
+    // The newest traveller message (the one just saved) also lists the proposals still waiting for
+    // them whose reply is inside this window, oldest first. The rows already carry each message's
+    // proposal, so no extra query.
+    const newestUserRow = contextRows.findLast((r) => r.role === 'user');
+    const waitingLine = proposalWaitingLine(
+      contextRows.filter((r) => r.proposal_status === 'pending').map((r) => ({
+        id: r.proposal_id,
+        summary: r.proposal_summary,
+        operations_json: r.proposal_operations_json,
+      })),
+      tripId,
+    );
+
+    conversationMessages = contextRows.map((r) => {
+      if (r.role === 'assistant') return { role: r.role, content: assistantContextContent(r, tripId) };
+      const storedContext = parseStoredContext(r.context_json);
+      const prefixLines = [...(eventLinesByRow.get(r) ?? [])];
+      if (r === newestUserRow && waitingLine) prefixLines.push(waitingLine);
+      const sent = r.client_tz ? sentLine(r.created_at, r.client_tz) : null;
+      if (sent) prefixLines.push(sent);
+      if (storedContext) prefixLines.push(contextLine(storedContext));
+      return {
+        role: r.role,
+        content: prefixLines.length ? `${prefixLines.join('\n')}\n\n${r.content}` : r.content,
+      };
+    });
+  } catch (error) {
+    // Express 4 does not route a rejected async handler to the error middleware; a record that
+    // cannot be rendered truthfully (an unknown proposal status) must surface, not hang the request.
+    // No turn ran, so the question saved above goes too: a question with no reply row would put
+    // two user turns in a row in the next turn's context (D-30-8, Plan 30).
+    db.prepare('DELETE FROM copilot_messages WHERE id = ?').run(userMessage.id);
+    return next(error);
+  }
 
   // persistTurn — invoked once when the model turn ends, however it ends (D-30-8, Plan 30), before
   // the proposal/done SSE events. Saves exactly one assistant message carrying the turn's notice,
@@ -333,7 +404,12 @@ router.post('/:tripId/copilot', requireTripAccess, async (req, res, next) => {
 
   // Stream response — SSE headers are set inside streamCopilotResponse. Errors during
   // streaming (and inside persistTurn) are handled there; nothing to persist afterwards.
-  await streamCopilotResponse(conversationMessages, copilotTripContext(tripDetail), res, req, persistTurn, toolExecutors, reportTurnMetrics, { messageId: userMessage.id });
+  await streamCopilotResponse(conversationMessages, copilotTripContext(tripDetail), res, req, persistTurn, toolExecutors, reportTurnMetrics, {
+    messageId: userMessage.id,
+    // The model hears whether Trippy accepted a proposal in the same turn (docs/DECISIONS.md
+    // "Co-pilot's proposal memory"): the same check createProposal runs, without writing a row.
+    checkProposal: (operations) => checkProposalOperations(operations, tripId),
+  });
 });
 
 // POST /trips/:tripId/copilot/apply — applies a persisted proposal by id (never raw ops)

@@ -33,6 +33,11 @@ const {
   computeTripFingerprint,
   computeLossWarnings,
   listProposalsForTrip,
+  describeProposalOperations,
+  proposalContextLine,
+  proposalEventLine,
+  proposalWaitingLine,
+  checkProposalOperations,
 } = await import('../src/services/copilotProposals.js');
 
 let tmpDir;
@@ -654,5 +659,191 @@ describe('G5 grounded add_stop (placeId)', () => {
       await expect(applyProposal({ tripId: groundedTripId, userId, proposalId })).rejects.toMatchObject({ status: 422 });
       expect(getDb().prepare('SELECT status FROM copilot_proposals WHERE id = ?').get(proposalId).status).toBe('invalid');
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// docs/DECISIONS.md "Co-pilot's proposal memory": plain-English summaries, the history line the
+// model is shown, and the pre-persist check.
+// ---------------------------------------------------------------------------
+
+describe('describeProposalOperations', () => {
+  it('describes every action with current titles and 1-based day numbers with dates', () => {
+    const moveId = insertStop({ title: 'The Bund (evening walk)' });
+    const removeId = insertStop({ title: 'Café Stop' });
+    const updateId = insertStop({ title: "Fu's Restaurant" });
+    const text = describeProposalOperations([
+      { action: 'move_stop', stopId: moveId, toDayId: day2Id, position: 0 },
+      { action: 'remove_stop', stopId: removeId },
+      { action: 'add_stop', dayId, stop: { title: 'Yu Garden', type: 'experience', time: null } },
+      { action: 'update_stop', stopId: updateId, fields: { time: '19:00', note: 'book ahead' } },
+    ], tripId);
+    expect(text).toBe(
+      'move "The Bund (evening walk)" to Day 2 (2 May); remove "Café Stop"; add "Yu Garden" to Day 1 (1 May); update "Fu\'s Restaurant" (time, note)',
+    );
+  });
+
+  it('names what it cannot resolve instead of throwing', () => {
+    const otherStop = insertStop({ dayId: otherDayId, title: 'Other trip stop' });
+    const text = describeProposalOperations([
+      { action: 'remove_stop', stopId: 'no-such-stop' },
+      { action: 'remove_stop', stopId: otherStop },
+      { action: 'move_stop', stopId: 'no-such-stop', toDayId: otherDayId },
+      { action: 'add_stop', dayId: 'no-such-day', stop: { title: 'Ghost', type: 'food' } },
+      'not an object',
+      null,
+    ], tripId);
+    expect(text).toBe([
+      'remove a stop that is not on this trip',
+      'remove a stop that is not on this trip',
+      'move a stop that is not on this trip to a day that is not on this trip',
+      'add "Ghost" to a day that is not on this trip',
+      'an unreadable operation',
+      'an unreadable operation',
+    ].join('; '));
+  });
+
+  it('never throws on garbage and always returns a single line', () => {
+    const garbage = [
+      undefined, null, 5, 'x', [], {}, [null], [[]], [{}], [{ action: 5 }], [{ action: 'update_stop', stopId: {}, fields: [] }],
+      [{ action: 'add_stop', dayId: 7, stop: 'nope' }], [{ action: 'move_stop', stopId: null, toDayId: {} }],
+      [{ action: 'update_stop', stopId: 'x', fields: { 'a\nb': 1 } }],
+    ];
+    for (const operations of garbage) {
+      const text = describeProposalOperations(operations, tripId);
+      expect(typeof text).toBe('string');
+      expect(text).not.toMatch(/[\n\r\t]/);
+      expect(text.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('strips control characters from titles and caps each title at 120 characters', () => {
+    const stopId = insertStop({ title: `Line one\nLine\ttwo\u0007${'x'.repeat(200)}` });
+    const text = describeProposalOperations([{ action: 'remove_stop', stopId }], tripId);
+    expect(text).not.toMatch(/[\u0000-\u001f]/);
+    expect(text.startsWith('remove "Line one Line two')).toBe(true);
+    const title = /^remove "(.*)"$/.exec(text)[1];
+    expect(title.length).toBeLessThanOrEqual(120);
+    const added = describeProposalOperations(
+      [{ action: 'add_stop', dayId, stop: { title: `a\nb${'y'.repeat(300)}`, type: 'food' } }], tripId,
+    );
+    expect(added).not.toMatch(/[\n\r]/);
+    expect(/^add "(.*)" to /.exec(added)[1].length).toBeLessThanOrEqual(120);
+  });
+
+  it('bounds a very long proposal', () => {
+    const ops = Array.from({ length: 30 }, () => ({ action: 'remove_stop', stopId: 'x' }));
+    const text = describeProposalOperations(ops, tripId);
+    expect(text.endsWith('and 10 more')).toBe(true);
+  });
+});
+
+describe('createProposal summary', () => {
+  it('stores the summary at creation and it survives the stop being deleted', async () => {
+    const stopId = insertStop({ title: 'Doomed Dumpling House' });
+    const { proposalId } = createProposal({
+      tripId, userId, messageId: null, operations: [{ action: 'remove_stop', stopId }],
+    });
+    expect(getDb().prepare('SELECT summary FROM copilot_proposals WHERE id = ?').get(proposalId).summary)
+      .toBe('remove "Doomed Dumpling House"');
+
+    await applyProposal({ tripId, userId, proposalId });
+    expect(getDb().prepare('SELECT id FROM stops WHERE id = ?').get(stopId)).toBeUndefined();
+
+    const row = getDb().prepare('SELECT * FROM copilot_proposals WHERE id = ?').get(proposalId);
+    expect(proposalContextLine(row, tripId)).toBe(
+      '[Trippy record: this reply sent a proposal: remove "Doomed Dumpling House". The traveller was shown it to apply or reject.]',
+    );
+    // The outcome is announced separately, with the same description even though the stop is gone.
+    expect(proposalEventLine({ ...row, status: 'applied' }, tripId)).toBe(
+      '[Trippy record: before this message, the traveller applied the proposal: remove "Doomed Dumpling House".]',
+    );
+  });
+
+  it('stores a summary for an invalid proposal too', () => {
+    const { proposalId, status } = createProposal({
+      tripId, userId, messageId: null, operations: [{ action: 'remove_stop', stopId: 'hallucinated' }],
+    });
+    expect(status).toBe('invalid');
+    expect(getDb().prepare('SELECT summary FROM copilot_proposals WHERE id = ?').get(proposalId).summary)
+      .toBe('remove a stop that is not on this trip');
+  });
+});
+
+describe('proposalContextLine (immutable: states only what was true when the reply was sent)', () => {
+  const HEAD = '[Trippy record: this reply sent a proposal: remove "Line Stop". ';
+  const SHOWN = `${HEAD}The traveller was shown it to apply or reject.]`;
+  const row = (status, statusReason = null, extra = {}) => ({
+    id: 'p1', status, status_reason: statusReason, resolved_at: null, summary: 'remove "Line Stop"', operations_json: '[]', ...extra,
+  });
+
+  it('is the same line whatever the traveller later did with a proposal Trippy accepted', () => {
+    expect(proposalContextLine(row('pending'), tripId)).toBe(SHOWN);
+    expect(proposalContextLine(row('applied', null, { resolved_at: '2026-07-01 10:00:05' }), tripId)).toBe(SHOWN);
+    expect(proposalContextLine(row('rejected', null, { resolved_at: '2026-07-01 10:00:05' }), tripId)).toBe(SHOWN);
+    expect(proposalContextLine(row('stale', 'The trip changed.', { resolved_at: '2026-07-01 10:00:05' }), tripId)).toBe(SHOWN);
+  });
+
+  it('says Trippy could not accept a proposal that was refused at creation', () => {
+    expect(proposalContextLine(row('invalid', 'Operation 1 (remove_stop) targets a stop that is not part of this trip.'), tripId))
+      .toBe(`${HEAD}Trippy could not accept it (Operation 1 (remove_stop) targets a stop that is not part of this trip). Nothing changed.]`);
+  });
+
+  it('treats an invalid row with resolved_at as accepted at creation and refused only at apply time', () => {
+    expect(proposalContextLine(row('invalid', 'A stop was removed.', { resolved_at: '2026-07-01 10:00:05' }), tripId)).toBe(SHOWN);
+  });
+
+  it('keeps a creation-time invalid reason on one line', () => {
+    expect(proposalContextLine(row('invalid', 'first\nsecond.'), tripId))
+      .toBe(`${HEAD}Trippy could not accept it (first second). Nothing changed.]`);
+  });
+
+  it('falls back to describing the stored operations for a legacy row with no summary', () => {
+    const stopId = insertStop({ title: 'Legacy Stop' });
+    const legacy = row('applied', null, {
+      summary: null, operations_json: JSON.stringify([{ action: 'remove_stop', stopId }]),
+    });
+    expect(proposalContextLine(legacy, tripId))
+      .toBe('[Trippy record: this reply sent a proposal: remove "Legacy Stop". The traveller was shown it to apply or reject.]');
+  });
+
+  it('throws on an unknown status instead of dropping the record', () => {
+    expect(() => proposalContextLine(row('teleported'), tripId)).toThrow(/Unknown co-pilot proposal status/);
+  });
+});
+
+describe('proposalWaitingLine', () => {
+  it('lists descriptions oldest first, joined by semicolons, and is null when nothing waits', () => {
+    expect(proposalWaitingLine([], tripId)).toBeNull();
+    expect(proposalWaitingLine([{ id: 'a', summary: 'remove "One"' }, { id: 'b', summary: 'add "Two" to Day 1 (1 May)' }], tripId))
+      .toBe('[Trippy record: still waiting for the traveller to apply or reject: remove "One"; add "Two" to Day 1 (1 May).]');
+  });
+});
+
+describe('checkProposalOperations', () => {
+  it('returns the same verdict createProposal reaches, and writes nothing', () => {
+    const stopId = insertStop({ title: 'Check Stop' });
+    const before = getDb().prepare('SELECT COUNT(*) AS n FROM copilot_proposals').get().n;
+    const cases = [
+      [{ action: 'remove_stop', stopId }],
+      [{ action: 'remove_stop', stopId: 'nope' }],
+      [{ action: 'move_stop', stopId, toDayId: day2Id }],
+      [],
+      'not an array',
+      [{ action: 'add_stop', dayId: otherDayId, stop: { title: 'x', type: 'food' } }],
+    ];
+    const verdicts = cases.map((operations) => checkProposalOperations(operations, tripId));
+    expect(getDb().prepare('SELECT COUNT(*) AS n FROM copilot_proposals').get().n).toBe(before);
+
+    cases.forEach((operations, i) => {
+      const created = createProposal({ tripId, userId, messageId: null, operations });
+      expect(verdicts[i].ok).toBe(created.status === 'pending');
+      if (!verdicts[i].ok) expect(verdicts[i].reason).toBe(created.statusReason);
+    });
+    expect(verdicts[0]).toEqual({ ok: true });
+    expect(verdicts[2]).toEqual({ ok: true });
+    // A propose call with no operations at all is judged by the validator's own reason.
+    expect(checkProposalOperations(undefined, tripId))
+      .toEqual({ ok: false, reason: 'A proposal must contain at least one operation.' });
   });
 });

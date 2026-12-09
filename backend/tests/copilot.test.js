@@ -18,7 +18,7 @@ vi.mock('../src/services/claude.js', () => ({
 
 // Import route handlers after mocks are set up
 const { default: copilotRouter } = await import('../src/routes/copilot.js');
-const { createProposal } = await import('../src/services/copilotProposals.js');
+const { createProposal, applyProposal, rejectProposal } = await import('../src/services/copilotProposals.js');
 
 // ---------------------------------------------------------------------------
 // Test setup helpers
@@ -719,6 +719,13 @@ describe('POST /trips/:tripId/copilot — one persisted assistant row per turn (
   const STOPPED_LINE = '[The traveller stopped this reply. Treat their next message as a new request; resume only if they ask.]';
   const INTERRUPTED_LINE = '[This reply was cut off by an error before it finished.]';
   const NO_REPLY_LINE = '[No reply was given to this message.]';
+  // The line after a reply is immutable (docs/DECISIONS.md "Co-pilot's proposal memory"): it states
+  // only what was true when the reply was sent. Later outcomes arrive as event lines on the next
+  // traveller message, and proposals still pending are listed on the newest traveller message.
+  const recordHead = (description) => `[Trippy record: this reply sent a proposal: ${description}. `;
+  const SHOWN = 'The traveller was shown it to apply or reject.]';
+  const waitingLine = (...descriptions) => `[Trippy record: still waiting for the traveller to apply or reject: ${descriptions.join('; ')}.]`;
+  const appliedEvent = (description) => `[Trippy record: before this message, the traveller applied the proposal: ${description}.]`;
 
   // Isolated trip so rows seeded here can never collide with the other describes' fixtures.
   const turnReq = (message) => makeReq({
@@ -817,8 +824,13 @@ describe('POST /trips/:tripId/copilot — one persisted assistant row per turn (
     const messages = await runTurn('Q3', { assistantText: 'ok', operations: null, notice: null });
 
     expect(messages[1]).toEqual({ role: 'assistant', content: 'cut off mid' });
-    // Proposal-only rows keep their empty content (out of scope for D-30-8).
-    expect(messages[3]).toEqual({ role: 'assistant', content: '' });
+    // A proposal-only row is never an empty turn: the model is shown Trippy's record of the proposal.
+    expect(messages[3]).toEqual({
+      role: 'assistant',
+      content: `${recordHead('remove "Proposal Target"')}${SHOWN}`,
+    });
+    // The newest question also lists the proposal as still waiting.
+    expect(messages[4]).toEqual({ role: 'user', content: `${waitingLine('remove "Proposal Target"')}\n\nQ3` });
     expect(db.prepare('SELECT COUNT(*) AS n FROM copilot_proposals WHERE trip_id = ? AND message_id IS NOT NULL')
       .get(otherTripId).n).toBe(1);
 
@@ -869,6 +881,373 @@ describe('POST /trips/:tripId/copilot — one persisted assistant row per turn (
     expect(rows()).toEqual([]);
     expect(db.prepare('SELECT COUNT(*) AS n FROM copilot_proposals WHERE trip_id = ?').get(otherTripId).n).toBe(0);
     db.prepare('DELETE FROM stops WHERE id = ?').run(stopId);
+  });
+
+  // docs/DECISIONS.md "Co-pilot's proposal memory": the history the model sees carries Trippy's
+  // record of every past proposal and its live outcome.
+  describe('proposal memory in the model context', () => {
+    const PENDING_TAIL = 'waiting for the traveller to apply or reject it. Nothing has changed yet.]';
+    const dbh = () => getDb();
+
+    beforeEach(() => {
+      dbh().prepare('DELETE FROM copilot_proposals WHERE trip_id = ?').run(otherTripId);
+      dbh().prepare('DELETE FROM stops WHERE day_id = ?').run(otherDayId);
+    });
+
+    const addStop = (title) => dbh().prepare(`
+      INSERT INTO stops (day_id, title, type, sort_order) VALUES (?, ?, 'experience', 1) RETURNING id
+    `).get(otherDayId, title).id;
+    const proposalFor = () => dbh().prepare('SELECT * FROM copilot_proposals WHERE trip_id = ?').get(otherTripId);
+
+    // Moves every stored message an hour into the past so a resolution made "now" falls after them.
+    const backdate = () => dbh().prepare(
+      "UPDATE copilot_messages SET created_at = datetime(created_at, '-1 hour') WHERE trip_id = ?",
+    ).run(otherTripId);
+
+    it('keeps the reply line fixed; Apply is announced once, on the next traveller message', async () => {
+      const stopId = addStop('Harbour Noodles');
+      await runTurn('Drop the noodles', { assistantText: 'Removing it.', operations: [{ action: 'remove_stop', stopId }], notice: null });
+
+      const pending = await runTurn('Anything else?', { assistantText: 'No.', operations: null, notice: null });
+      expect(pending[1]).toEqual({
+        role: 'assistant',
+        content: `Removing it.\n\n${recordHead('remove "Harbour Noodles"')}${SHOWN}`,
+      });
+      expect(pending[2]).toEqual({ role: 'user', content: `${waitingLine('remove "Harbour Noodles"')}\n\nAnything else?` });
+
+      backdate();
+      await applyProposal({ tripId: otherTripId, userId, proposalId: proposalFor().id });
+      expect(dbh().prepare('SELECT id FROM stops WHERE id = ?').get(stopId)).toBeUndefined();
+
+      const applied = await runTurn('And now?', { assistantText: 'Fine.', operations: null, notice: null });
+      // The reply line is exactly what it was while the proposal waited, and the stop is gone.
+      expect(applied[1].content).toBe(pending[1].content);
+      // The older question carries nothing; the outcome lands on the newest, with no waiting line left.
+      expect(applied[2]).toEqual({ role: 'user', content: 'Anything else?' });
+      expect(applied.at(-1)).toEqual({ role: 'user', content: `${appliedEvent('remove "Harbour Noodles"')}\n\nAnd now?` });
+    });
+
+    it('keeps reply lines fixed for stale and apply-time-invalid proposals and announces each outcome; a creation-time invalid proposal says Trippy could not accept it', async () => {
+      const staleId = addStop('Stale Me');
+      const lateId = addStop('Refused Late');
+      await runTurn('Q1', { assistantText: 'A1', operations: [{ action: 'remove_stop', stopId: staleId }], notice: null });
+      await runTurn('Q2', { assistantText: 'A2', operations: [{ action: 'remove_stop', stopId: lateId }], notice: null });
+      await runTurn('Q3', { assistantText: 'A3', operations: [{ action: 'remove_stop', stopId: 'hallucinated' }], notice: null });
+      backdate();
+      dbh().prepare(
+        "UPDATE copilot_proposals SET status = 'stale', status_reason = 'The trip changed.', resolved_at = datetime('now') WHERE summary = 'remove \"Stale Me\"'",
+      ).run();
+      dbh().prepare(
+        "UPDATE copilot_proposals SET status = 'invalid', status_reason = 'Operation 1 (remove_stop) targets a stop that is not part of this trip.', resolved_at = datetime('now') WHERE summary = 'remove \"Refused Late\"'",
+      ).run();
+      const messages = await runTurn('Q4', { assistantText: 'A4', operations: null, notice: null });
+      const assistantStarting = (prefix) => messages.find((m) => m.role === 'assistant' && m.content.startsWith(prefix)).content;
+
+      expect(assistantStarting('A1')).toBe(`A1\n\n${recordHead('remove "Stale Me"')}${SHOWN}`);
+      expect(assistantStarting('A2')).toBe(`A2\n\n${recordHead('remove "Refused Late"')}${SHOWN}`);
+      expect(assistantStarting('A3')).toBe(
+        `A3\n\n${recordHead('remove a stop that is not on this trip')}Trippy could not accept it (Operation 1 (remove_stop) targets a stop that is not part of this trip). Nothing changed.]`,
+      );
+      expect(messages.at(-1).content).toBe([
+        '[Trippy record: before this message, the traveller tried to apply the proposal: remove "Stale Me". It could not be applied because the trip had changed. Nothing changed.]',
+        '[Trippy record: before this message, the traveller tried to apply the proposal: remove "Refused Late". Trippy could not accept it (Operation 1 (remove_stop) targets a stop that is not part of this trip). Nothing changed.]',
+        '',
+        'Q4',
+      ].join('\n'));
+    });
+
+    it('keeps the reply line fixed for a rejected proposal and announces the rejection', async () => {
+      const stopId = addStop('Reject Me');
+      await runTurn('Q1', { assistantText: 'A1', operations: [{ action: 'remove_stop', stopId }], notice: null });
+      backdate();
+      rejectProposal({ tripId: otherTripId, userId, proposalId: proposalFor().id });
+      const messages = await runTurn('Q2', { assistantText: 'A2', operations: null, notice: null });
+      expect(messages[1].content).toBe(`A1\n\n${recordHead('remove "Reject Me"')}${SHOWN}`);
+      expect(messages.at(-1).content).toBe(
+        '[Trippy record: before this message, the traveller rejected the proposal: remove "Reject Me". Nothing changed.]\n\nQ2',
+      );
+    });
+
+    it('falls back to the stored operations for a legacy row with no summary', async () => {
+      const stopId = addStop('Legacy Noodles');
+      await runTurn('Q1', { assistantText: 'A1', operations: [{ action: 'remove_stop', stopId }], notice: null });
+      dbh().prepare('UPDATE copilot_proposals SET summary = NULL WHERE trip_id = ?').run(otherTripId);
+      dbh().prepare('UPDATE stops SET title = ? WHERE id = ?').run('Renamed Noodles', stopId);
+      const messages = await runTurn('Q2', { assistantText: 'A2', operations: null, notice: null });
+      expect(messages[1].content).toBe(`A1\n\n${recordHead('remove "Renamed Noodles"')}${SHOWN}`);
+      expect(messages[2].content).toBe(`${waitingLine('remove "Renamed Noodles"')}\n\nQ2`);
+    });
+
+    it('puts the proposal line before the notice line', async () => {
+      const stopId = addStop('Order Check');
+      await runTurn('Q1', { assistantText: 'Partial', operations: [{ action: 'remove_stop', stopId }], notice: 'truncated' });
+      const messages = await runTurn('Q2', { assistantText: 'ok', operations: null, notice: null });
+      // 'truncated' with text has no notice line of its own, so the proposal line follows the text;
+      // a stopped notice (which never carries operations in production) still orders after it.
+      expect(messages[1].content).toBe(`Partial\n\n${recordHead('remove "Order Check"')}${SHOWN}`);
+      dbh().prepare("UPDATE copilot_messages SET notice = 'stopped' WHERE trip_id = ? AND role = 'assistant' AND content = 'Partial'").run(otherTripId);
+      const withNotice = await runTurn('Q3', { assistantText: 'ok', operations: null, notice: null });
+      expect(withNotice[1].content).toBe(`Partial\n\n${recordHead('remove "Order Check"')}${SHOWN}\n\n${STOPPED_LINE}`);
+    });
+
+    describe('the still-waiting line on the newest traveller message', () => {
+      const at = (second) => new Date(Date.UTC(2026, 6, 1, 10, 0, second)).toISOString().slice(0, 19).replace('T', ' ');
+      const seed = (id, role, second) => dbh().prepare(`
+        INSERT INTO copilot_messages (id, trip_id, user_id, role, content, created_at) VALUES (?, ?, ?, ?, ?, ?)
+      `).run(id, otherTripId, role === 'user' ? userId : null, role, id, at(second));
+      const propose = (messageId, title) => createProposal({
+        tripId: otherTripId, userId, messageId, operations: [{ action: 'remove_stop', stopId: addStop(title) }],
+      }).proposalId;
+      const resolve = (proposalId, status, second) => dbh().prepare(
+        'UPDATE copilot_proposals SET status = ?, resolved_at = ? WHERE id = ?',
+      ).run(status, at(second), proposalId);
+
+      it('is on the newest message only, lists every pending proposal oldest first, and none on older messages', async () => {
+        seed('u1', 'user', 0);
+        seed('a1', 'assistant', 1);
+        seed('u2', 'user', 10);
+        seed('a2', 'assistant', 11);
+        seed('u3', 'user', 20);
+        seed('a3', 'assistant', 21);
+        propose('a1', 'First Waiting');
+        propose('a3', 'Second Waiting');
+        const messages = await runTurn('Latest', { assistantText: 'ok', operations: null, notice: null });
+        const users = messages.filter((m) => m.role === 'user').map((m) => m.content);
+        expect(users).toEqual([
+          'u1', 'u2', 'u3',
+          `${waitingLine('remove "First Waiting"', 'remove "Second Waiting"')}\n\nLatest`,
+        ]);
+      });
+
+      it('is omitted when nothing is pending, including when a proposal was resolved', async () => {
+        seed('u1', 'user', 0);
+        seed('a1', 'assistant', 1);
+        const none = await runTurn('Plain', { assistantText: 'ok', operations: null, notice: null });
+        expect(none.at(-1).content).toBe('Plain');
+
+        resolve(propose('a1', 'Done Already'), 'rejected', 5);
+        const resolved = await runTurn('After', { assistantText: 'ok', operations: null, notice: null });
+        expect(resolved.at(-1).content).not.toContain('still waiting');
+      });
+
+      it('does not list a pending proposal whose reply is outside the window', async () => {
+        for (let i = 0; i < 60; i += 1) seed(`w-${i}`, i % 2 === 0 ? 'user' : 'assistant', i);
+        propose('w-1', 'Out Of Window');
+        propose('w-59', 'In Window');
+        const messages = await runTurn('Latest', { assistantText: 'ok', operations: null, notice: null });
+        expect(messages.at(-1).content).toBe(`${waitingLine('remove "In Window"')}\n\nLatest`);
+      });
+
+      it('orders event lines, then the waiting line, then Sent, then Viewing, then the content', async () => {
+        seed('u1', 'user', 0);
+        seed('a1', 'assistant', 1);
+        seed('a1b', 'assistant', 2);
+        resolve(propose('a1', 'Applied Earlier'), 'applied', 5);
+        propose('a1b', 'Still Open');
+        mockStreamCopilotResponse.mockImplementationOnce(async () => '');
+        await callHandler('post', `/${otherTripId}/copilot`, makeReq({
+          params: { tripId: otherTripId },
+          trip: { id: otherTripId, owner_id: userId },
+          body: { message: 'Latest', timeZone: 'Asia/Tokyo', context: { tab: 'plan' } },
+        }), makeRes());
+        const newest = mockStreamCopilotResponse.mock.calls.at(-1)[0].at(-1).content;
+        const lines = newest.split('\n');
+        expect(lines[0]).toBe(appliedEvent('remove "Applied Earlier"'));
+        expect(lines[1]).toBe(waitingLine('remove "Still Open"'));
+        expect(lines[2]).toMatch(/^\[Sent: .*\(Asia\/Tokyo\)\]$/);
+        expect(lines[3]).toBe('[Viewing: Plan tab]');
+        expect(lines.slice(4)).toEqual(['', 'Latest']);
+      });
+    });
+
+    it('keeps the window at 50 messages with no duplicates even if a message has two proposal rows', async () => {
+      const stopId = addStop('Window Stop');
+      const insert = dbh().prepare(`
+        INSERT INTO copilot_messages (id, trip_id, user_id, role, content, created_at)
+        VALUES (?, ?, ?, ?, ?, datetime('now', ?))
+      `);
+      for (let i = 0; i < 60; i += 1) {
+        insert.run(`win-${i}`, otherTripId, i % 2 === 0 ? userId : null, i % 2 === 0 ? 'user' : 'assistant', `m${i}`, `-${600 - i} seconds`);
+      }
+      const first = createProposal({ tripId: otherTripId, userId, messageId: 'win-59', operations: [{ action: 'remove_stop', stopId }] });
+      const second = createProposal({ tripId: otherTripId, userId, messageId: 'win-59', operations: [{ action: 'remove_stop', stopId: 'gone' }] });
+      expect(first.proposalId).not.toBe(second.proposalId);
+
+      const messages = await runTurn('Latest question', { assistantText: 'ok', operations: null, notice: null });
+      expect(messages).toHaveLength(50);
+      expect(messages.map((m) => m.content).filter((c) => c.startsWith('m59'))).toHaveLength(1);
+      const carrying = messages.filter((m) => m.content.startsWith('m59'));
+      // Exactly one record, and it is the most recent proposal row's.
+      expect(carrying[0].content.match(/\[Trippy record:/g)).toHaveLength(1);
+      expect(carrying[0].content).toContain('remove a stop that is not on this trip');
+      expect(messages.at(-1).content).toBe('Latest question');
+      expect(messages[0].content).toBe('m11');
+    });
+
+    it('fails loudly when a stored proposal has an unknown status', async () => {
+      const stopId = addStop('Weird Status');
+      await runTurn('Q1', { assistantText: 'A1', operations: [{ action: 'remove_stop', stopId }], notice: null });
+      dbh().prepare("UPDATE copilot_proposals SET status = 'teleported' WHERE trip_id = ?").run(otherTripId);
+      mockStreamCopilotResponse.mockClear();
+      await expect(callHandler('post', `/${otherTripId}/copilot`, turnReq('Q2'), makeRes()))
+        .rejects.toThrow(/Unknown co-pilot proposal status/);
+      expect(mockStreamCopilotResponse).not.toHaveBeenCalled();
+      // No turn ran, so the question is not left behind without a reply (D-30-8).
+      expect(dbh().prepare("SELECT COUNT(*) AS n FROM copilot_messages WHERE trip_id = ? AND content = 'Q2'").get(otherTripId).n).toBe(0);
+    });
+
+    // Outcome events: the line on a reply shows where a proposal stands NOW; these lines on the
+    // traveller's next message show WHEN they acted.
+    describe('outcome event lines on traveller messages', () => {
+      const at = (second) => new Date(Date.UTC(2026, 6, 1, 10, 0, second)).toISOString().slice(0, 19).replace('T', ' ');
+      const seed = (id, role, second, extra = {}) => dbh().prepare(`
+        INSERT INTO copilot_messages (id, trip_id, user_id, role, content, context_json, client_tz, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(id, otherTripId, role === 'user' ? userId : null, role, extra.content ?? id, extra.context ?? null, extra.tz ?? null, at(second));
+      const propose = (messageId, title) => {
+        const stopId = addStop(title);
+        return createProposal({ tripId: otherTripId, userId, messageId, operations: [{ action: 'remove_stop', stopId }] }).proposalId;
+      };
+      const resolve = (proposalId, status, second, reason = null) => dbh().prepare(
+        'UPDATE copilot_proposals SET status = ?, status_reason = ?, resolved_at = ? WHERE id = ?',
+      ).run(status, reason, at(second), proposalId);
+      const eventHead = 'before this message, the traveller';
+
+      it('words applied, rejected, stale and apply-time-invalid outcomes exactly', async () => {
+        const REASON = 'Operation 1 (remove_stop) targets a stop that is not part of this trip.';
+        const cases = [
+          ['applied', null, `[Trippy record: ${eventHead} applied the proposal: remove "Case Stop".]`],
+          ['rejected', null, `[Trippy record: ${eventHead} rejected the proposal: remove "Case Stop". Nothing changed.]`],
+          ['stale', 'The trip changed.', `[Trippy record: ${eventHead} tried to apply the proposal: remove "Case Stop". It could not be applied because the trip had changed. Nothing changed.]`],
+          ['invalid', REASON, `[Trippy record: ${eventHead} tried to apply the proposal: remove "Case Stop". Trippy could not accept it (Operation 1 (remove_stop) targets a stop that is not part of this trip). Nothing changed.]`],
+        ];
+        for (const [status, reason, line] of cases) {
+          dbh().prepare('DELETE FROM copilot_proposals WHERE trip_id = ?').run(otherTripId);
+          dbh().prepare('DELETE FROM copilot_messages WHERE trip_id = ?').run(otherTripId);
+          dbh().prepare('DELETE FROM stops WHERE day_id = ?').run(otherDayId);
+          seed('u1', 'user', 0);
+          seed('a1', 'assistant', 1);
+          resolve(propose('a1', 'Case Stop'), status, 5, reason);
+          const messages = await runTurn('Next', { assistantText: 'ok', operations: null, notice: null });
+          expect(messages.at(-1)).toEqual({ role: 'user', content: `${line}\n\nNext` });
+        }
+      });
+
+      it('lands on the first traveller message at or after the resolution, and not on later ones', async () => {
+        seed('u1', 'user', 0);
+        seed('a1', 'assistant', 1);
+        seed('u2', 'user', 10);
+        seed('a2', 'assistant', 11);
+        seed('u3', 'user', 20);
+        seed('a3', 'assistant', 21);
+        resolve(propose('a1', 'Placed Stop'), 'applied', 5);
+        const messages = await runTurn('Latest', { assistantText: 'ok', operations: null, notice: null });
+        const users = messages.filter((m) => m.role === 'user').map((m) => m.content);
+        expect(users[0]).toBe('u1');
+        expect(users[1]).toBe(`[Trippy record: ${eventHead} applied the proposal: remove "Placed Stop".]\n\nu2`);
+        expect(users[2]).toBe('u3');
+        expect(users[3]).toBe('Latest');
+      });
+
+      it('puts event lines before the Sent and Viewing lines', async () => {
+        seed('u1', 'user', 0);
+        seed('a1', 'assistant', 1);
+        seed('u2', 'user', 10, { tz: 'Asia/Tokyo', context: JSON.stringify({ tab: 'plan' }) });
+        resolve(propose('a1', 'Order Stop'), 'rejected', 5);
+        const messages = await runTurn('Latest', { assistantText: 'ok', operations: null, notice: null });
+        const u2 = messages.find((m) => m.role === 'user' && m.content.endsWith('u2')).content;
+        const lines = u2.split('\n');
+        expect(lines[0]).toBe(`[Trippy record: ${eventHead} rejected the proposal: remove "Order Stop". Nothing changed.]`);
+        expect(lines[1]).toMatch(/^\[Sent: Wednesday 1 July 2026, 19:00, traveller's local time \(Asia\/Tokyo\)\]$/);
+        expect(lines[2]).toBe('[Viewing: Plan tab]');
+        expect(lines.slice(3)).toEqual(['', 'u2']);
+      });
+
+      it('handles a legacy proposal with no message and no summary', async () => {
+        seed('u1', 'user', 0);
+        seed('a1', 'assistant', 1);
+        const id = propose(null, 'Legacy Event Stop');
+        dbh().prepare('UPDATE copilot_proposals SET summary = NULL WHERE id = ?').run(id);
+        resolve(id, 'rejected', 5);
+        const messages = await runTurn('Latest', { assistantText: 'ok', operations: null, notice: null });
+        expect(messages.at(-1).content).toBe(
+          `[Trippy record: ${eventHead} rejected the proposal: remove "Legacy Event Stop". Nothing changed.]\n\nLatest`,
+        );
+      });
+
+      it('gives no line to a proposal resolved before the window starts', async () => {
+        for (let i = 0; i < 60; i += 1) seed(`w-${i}`, i % 2 === 0 ? 'user' : 'assistant', i);
+        // 60 seeded rows + the new question = 61; the model sees the last 50, from w-11 on.
+        resolve(propose('w-1', 'Too Old Stop'), 'applied', 5);
+        resolve(propose('w-1', 'In Window Stop'), 'applied', 20);
+        const messages = await runTurn('Latest', { assistantText: 'ok', operations: null, notice: null });
+        expect(messages).toHaveLength(50);
+        const withEvents = messages.filter((m) => m.content.includes(eventHead));
+        expect(withEvents).toHaveLength(1);
+        expect(withEvents[0].content).toBe(`[Trippy record: ${eventHead} applied the proposal: remove "In Window Stop".]\n\nw-20`);
+        expect(messages.some((m) => m.content.includes('Too Old Stop') && m.content.includes(eventHead))).toBe(false);
+      });
+
+      it('gives two lines, oldest resolution first, to a message after two resolutions', async () => {
+        seed('u1', 'user', 0);
+        seed('a1', 'assistant', 1);
+        seed('a1b', 'assistant', 2);
+        seed('u2', 'user', 10);
+        const first = propose('a1', 'First Stop');
+        const second = propose('a1b', 'Second Stop');
+        resolve(second, 'rejected', 7);
+        resolve(first, 'applied', 5);
+        const messages = await runTurn('Latest', { assistantText: 'ok', operations: null, notice: null });
+        const u2 = messages.find((m) => m.role === 'user' && m.content.endsWith('u2')).content;
+        expect(u2).toBe([
+          `[Trippy record: ${eventHead} applied the proposal: remove "First Stop".]`,
+          `[Trippy record: ${eventHead} rejected the proposal: remove "Second Stop". Nothing changed.]`,
+          '',
+          'u2',
+        ].join('\n'));
+      });
+
+      it('lands a same-second resolution on the message with an equal timestamp', async () => {
+        seed('u1', 'user', 0);
+        seed('a1', 'assistant', 1);
+        seed('u2', 'user', 5);
+        resolve(propose('a1', 'Same Second Stop'), 'applied', 5);
+        const messages = await runTurn('Latest', { assistantText: 'ok', operations: null, notice: null });
+        const users = messages.filter((m) => m.role === 'user').map((m) => m.content);
+        expect(users[1]).toBe(`[Trippy record: ${eventHead} applied the proposal: remove "Same Second Stop".]\n\nu2`);
+        expect(users[2]).toBe('Latest');
+      });
+
+      it('the assistant reply line does not change when the proposal is resolved', async () => {
+        seed('u1', 'user', 0, { content: 'u1' });
+        seed('a1', 'assistant', 1, { content: 'Waiting on you.' });
+        resolve(propose('a1', 'Live Stop'), 'rejected', 5);
+        const messages = await runTurn('Latest', { assistantText: 'ok', operations: null, notice: null });
+        expect(messages.find((m) => m.role === 'assistant' && m.content.startsWith('Waiting')).content).toBe(
+          `Waiting on you.\n\n${recordHead('remove "Live Stop"')}${SHOWN}`,
+        );
+      });
+    });
+
+    it('leaves the history endpoint response unchanged', async () => {
+      const stopId = addStop('History Stop');
+      await runTurn('Q1', { assistantText: '', operations: [{ action: 'remove_stop', stopId }], notice: null });
+      const res = makeRes();
+      await callHandler('get', `/${otherTripId}/copilot/history`, historyReq(), res);
+      expect(res._body.messages.map((m) => [m.role, m.content])).toEqual([['user', 'Q1'], ['assistant', '']]);
+      expect(res._body.proposals).toHaveLength(1);
+    });
+
+    it('hands the stream a checker that gives createProposal\'s verdict', async () => {
+      const stopId = addStop('Checked Stop');
+      let turnInfo;
+      mockStreamCopilotResponse.mockImplementationOnce(async (...args) => { turnInfo = args[7]; return ''; });
+      await callHandler('post', `/${otherTripId}/copilot`, turnReq('check'), makeRes());
+      expect(turnInfo.checkProposal([{ action: 'remove_stop', stopId }])).toEqual({ ok: true });
+      expect(turnInfo.checkProposal([{ action: 'remove_stop', stopId: 'nope' }]))
+        .toEqual({ ok: false, reason: 'Operation 1 (remove_stop) targets a stop that is not part of this trip.' });
+      expect(turnInfo.checkProposal(undefined).ok).toBe(false);
+    });
   });
 });
 
@@ -1034,7 +1413,7 @@ describe('DELETE /trips/:tripId/copilot/exchanges/:messageId (Plan 32)', () => {
     const saved = getDb().prepare(
       "SELECT id FROM copilot_messages WHERE trip_id = ? AND role = 'user'",
     ).get(removeTripId);
-    expect(capturedTurnInfo).toEqual({ messageId: saved.id });
+    expect(capturedTurnInfo).toEqual({ messageId: saved.id, checkProposal: expect.any(Function) });
 
     expect(await removeWithBody(userId, saved.id)).toEqual({ removed: 1 });
     expect(await capturedPersistTurn({ assistantText: 'late partial', operations: null, notice: 'stopped' })).toBeNull();
@@ -1133,6 +1512,9 @@ describe("POST /trips/:tripId/copilot - the co-pilot's clock (Sent line)", () =>
 
   beforeEach(() => {
     getDb().prepare('DELETE FROM copilot_messages WHERE trip_id = ?').run(tripId);
+    // Proposals resolved by the apply/reject tests above would announce themselves on the first
+    // message these tests send; they are not what these tests are about.
+    getDb().prepare('DELETE FROM copilot_proposals WHERE trip_id = ?').run(tripId);
   });
 
   it('stores the zone and prefixes the message the model sees with a Sent line', async () => {
