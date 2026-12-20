@@ -1,6 +1,6 @@
 # Implementation Plan 39 — MCP Native Itinerary Stops
 
-**Status:** 2026-12-21 — **W2 and W3 COMPLETE and merged into `main` (2026-12-21; W2 `b1b337f`, W3 `da2ee55`; not pushed, not deployed; migration 041 proven on the 2026-12-20 production backup; §5 W2 and W3 record what shipped). The owner's real-phone pass on W3 is open. Deploy A (W1 + W2 + W3, migration 041) is next, then W4.** W1 COMPLETE and merged into `main` at `a1656d2` (2026-12-21) together with the native-transit fix `25564e5`. APPROVED (owner, 2026-12-21). W0 COMPLETE (§4: all four open items answered; D-39-10's test accepts the seven London sightseeing bookings and rejects every flight and the hotel). **Q-39-7 ruled 2026-12-21 (D-39-15), with two further rulings the same day (D-39-12 revised, D-39-16); nothing is open.** Owner rulings are recorded as D-39-1 … D-39-6, D-39-12, D-39-15 and D-39-16 (§2) and in `docs/DECISIONS.md`. No code changed. Production access was read-only (two listings of the London trip, nothing written). W0's answers to O-39-2, O-39-3 and O-39-4 come from reading the code, which is unambiguous on each; nothing was run against a database copy. W1 is next.
+**Status:** 2026-12-21 — **W2 and W3 COMPLETE and merged into `main` (2026-12-21; W2 `b1b337f`, W3 `da2ee55`; not pushed, not deployed; migration 041 proven on the 2026-12-20 production backup; §5 W2 and W3 record what shipped). The owner's real-phone pass on W3 is open. **W3b (edit a stop's time in the app, D-39-18, owner ruling 2026-12-21) is next and must ship in Deploy A.** Deploy A is now W1 + W2 + W3 + W3b with migration 041; then W4.** W1 COMPLETE and merged into `main` at `a1656d2` (2026-12-21) together with the native-transit fix `25564e5`. APPROVED (owner, 2026-12-21). W0 COMPLETE (§4: all four open items answered; D-39-10's test accepts the seven London sightseeing bookings and rejects every flight and the hotel). **Q-39-7 ruled 2026-12-21 (D-39-15), with two further rulings the same day (D-39-12 revised, D-39-16); nothing is open.** Owner rulings are recorded as D-39-1 … D-39-6, D-39-12, D-39-15 and D-39-16 (§2) and in `docs/DECISIONS.md`. No code changed. Production access was read-only (two listings of the London trip, nothing written). W0's answers to O-39-2, O-39-3 and O-39-4 come from reading the code, which is unambiguous on each; nothing was run against a database copy. W1 is next.
 
 **Origin.** The hosted MCP (Plans 28 and 29) can read trips and write bookings, and nothing else. An external assistant asked to plan a day therefore had one way to put something on the itinerary: create a booking of type `other`. The production trip "London Business Trip" (2027-01-23 → 2027-01-29) carries seven such sightseeing entries for the 24 January Citywalk. They sit in Logistics as if they were reservations, and their itinerary stops are booking-linked, so the co-pilot refuses to touch them and their notes are overwritten whenever the booking is saved.
 
@@ -73,6 +73,8 @@
 - **D-39-4 — The assistant supplies the photo search phrase.** `photoQuery` is an optional field on an added stop. A stop grounded in a catalogue row uses the row's stored phrase. With neither, Trippy searches Unsplash with the place name and city, the fallback that already exists (F-39-24), and the stop has no photo when that finds nothing. Trippy never calls a model on this path, and a missing phrase is never a failure. The MCP caller passes an explicit switch that skips the Haiku descriptor; every other caller keeps it.
 - **D-39-5 — A booking-linked stop may change position, never content.** A day-order operation may place native stops around a flight or hotel stop. Its title, time, note, day and existence are untouchable, which matches drag-reorder in the app.
 - **D-39-6 — Notes are capped at 4,000 characters, and the assistant is told up front.** The cap and the per-draft operation limit are declared in the tool's JSON schema and description. A preview reports every violation in one pass with the actual lengths, and writes nothing. The reason for the cap is a readable card on a phone and the size of every later `get_trip`, not storage or latency.
+
+- **D-39-18 — A stop's time can be changed and cleared in the app, by tapping it (owner ruling, 2026-12-21).** Until now a time could be set only in the Add Place form and never edited afterwards. With assistants adding many stops at once, an unwanted or wrong time would cost a delete and re-add, losing a long note. On an open card the time is tappable: the owner can pick another time or choose Flexible, and nothing else on the stop changes. The smaller option, a clear-only control, was rejected as half a fix. A booking-linked stop's time stays fixed, because it comes from the booking and the next booking sync would overwrite it. An assistant can make a stop flexible too, as a previewed change. This ships before any production deploy of the MCP stop tools.
 
 ### Design decisions (approved with this plan)
 
@@ -279,6 +281,18 @@ No pin, and the result says so (D-39-15). The owner's condition is that this sta
 - **Share page.** `ShareViewPage` renders the note with `NoteText` (4 lines, More to expand). What the share response exposes is unchanged.
 - **Verified.** Frontend 533 tests and the build green. Browser pass in the Browser pane at 375px and 1280px on a throwaway dev trip (removed afterwards): a 2,974-character note with line breaks and four links reads collapsed and expanded with no horizontal overflow; both Tower Bridge links attempt a new tab and do not toggle the card; `Edit note` → type → blur saved the note (checked in the database) and returned to the read view; Navigate pointed at the stop’s own coordinates on the three pinned stops and was absent on the unpinned one; the share page keeps 32 line breaks in the long note. Not verified: a real phone (the owner’s pass) and the link opening in an actual new tab, which the pane blocks for agent clicks.
 
+### W3b — Edit a stop's time in the app (D-39-18)
+
+- **Root cause first.** `writeUpdateStop` (`backend/src/services/stops.js`) uses `input.time ?? existing.time`, so the update path cannot tell "leave the time alone" from "remove the time". Give it one clear rule: a field that is absent is left alone, and `time: null` clears it. Then audit every caller that updates a stop (`frontend/src` services and hooks, `itineraryOps.js`, the co-pilot apply path, booking sync) and prove with tests that none sends `time: null` without meaning it. This is the Plan 11 bug class, where a partial update wiped map pins.
+- **Stored value.** A cleared time is `NULL`, never an empty string.
+- **App.** On an open `StopCard` and `TransitStop` the time is a tappable control that opens a time input with a Flexible choice. A Flexible stop can be given a time the same way. A booking-linked stop shows its time as it does today, not tappable. Design rules from `docs/ENGINEERING.md` apply; 375px first; the control must be reachable with the software keyboard open; no uninitiated motion.
+- **MCP.** `update_stop` accepts an explicit value meaning "no time", distinct from `null` and from leaving the field out, both of which still mean "unchanged" (D-29-3). Proposed shape: `time: "flexible"`. The preview states the change as `14:00 → Flexible`. The fingerprint already covers `time`, so stale detection needs no change.
+- **Co-pilot.** Its own `update_stop` already accepts `time: null`; confirm it now clears, and that its tests say so.
+
+**Orchestrator:** Opus 5.5 at high effort. Two Sonnet subagents, one on backend and one on frontend, since the files do not overlap. The update-path change touches every stop edit in the app, which is why this is not a medium-effort wave.
+
+**Done when:** backend and frontend suites and the build are green; in a real browser at 375px and desktop a timed stop is made Flexible and a Flexible stop is given a time, with its note, photo and pin unchanged in the database before and after; a booking-linked stop's time is not editable; a note-only edit and a drag-reorder leave every time untouched; a real MCP client makes a stop flexible through preview and apply.
+
 ### W4 — Retiring legacy bookings, and the London acceptance run
 
 - `retire_booking` (D-39-10) and the `prepare_draft` info note (D-39-14).
@@ -288,7 +302,7 @@ No pin, and the result says so (D-39-15). The owner's condition is that this sta
 
 **Done when:** §6 passes on the copy, the deploy is verified, and the owner's pass on production is recorded.
 
-**Deploys.** A: W1 + W2 + W3 together (migration 041). B: W4.
+**Deploys.** A: W1 + W2 + W3 + W3b together (migration 041). B: W4.
 
 ---
 
