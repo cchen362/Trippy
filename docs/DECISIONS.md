@@ -225,3 +225,14 @@ Measured on the owner's whole production corpus (6 documents; one real trip with
 - **Owner ruling, what a fact is for G-37-1:** a booking's own details (flight number, date, airports) and a booking's total are not missed facts; facts are a document's conditions.
 - **`pdfjs-dist` and Node:** the releases that run on Node 20 carry GHSA-hq66-cqwq-w95j (high); the production image moves to Node 22 when Plan 37 W1 promotes the dependency. Done in W1 (`node:22-alpine`, `engines >=22.13`); it reaches production with W4's deploy. The move forced `better-sqlite3` ^9.6.0 → ^12.11.1: 9.6.0 ships no prebuilt binary for Node 22 on musl, so `npm ci --omit=dev` fell back to node-gyp and failed for want of Python. Upgrading the driver was chosen over installing a compiler toolchain in the production image. Suite unchanged (1,426 green); the image was built and booted locally.
 - **Prerequisite:** Plan 38 (each imported booking linked to its own file) lands before Plan 37 W1, or a multi-file import shows every file's conditions under every booking.
+
+### MCP itinerary stops — owner rulings (2026-12-21, Plan 39, pre-implementation)
+
+Binding on Plan 39 (`docs/superpowers/plans/Implementation Plan 39 MCP Native Itinerary Stops.md`). Nothing is built yet; until the code exists, this row and the plan are their only home.
+
+- **D-39-1 amends D-28-8.** Removing a stop, and retiring a sightseeing-only `other` booking, is allowed over MCP inside an itinerary draft. The rule is now "nothing is destroyed over MCP except through a preview the user confirms with `apply_draft`". `prepare_delete` is unchanged and stays the only route for a flight, hotel, train or any booking with a confirmation reference, attachment, linked cost or import origin.
+- **D-39-2: nine MCP tools.** `prepare_itinerary_draft` and `search_places` are added. "Seven tools, no more" in `docs/ENGINEERING.md` is superseded when Plan 39 W2 ships, not before.
+- **D-39-3: coordinates sent by an MCP client are a hint.** They are re-checked by the resolver, as the co-pilot's are. Do not store them as trusted.
+- **D-39-4: the MCP client supplies the photo search phrase.** Trippy never calls a model to write one on the MCP path, and a missing phrase is never a failure.
+- **D-39-5: a booking-linked stop may be repositioned within its day over MCP, never changed or removed.**
+- **D-39-6: stop notes are capped at 4,000 characters over MCP.** The cap is declared in the tool schema, and a preview reports every violation in one pass. The reason is card length on a phone and the size of every later read, not storage or latency.
