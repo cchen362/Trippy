@@ -1,0 +1,149 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { mkdtempSync, rmSync } from 'fs';
+import { join } from 'path';
+import { tmpdir } from 'os';
+import { InMemoryTransport } from '@modelcontextprotocol/server';
+import { Client } from '@modelcontextprotocol/client';
+
+// Plan 28 cost boundary, Plan 39 W1: no MCP tool calls Anthropic or starts a Discovery
+// generation. Every exported function of claude.js becomes a spy (constants stay real), and both
+// halves of the Discovery kick are spies. External I/O other than that is stubbed.
+vi.mock('../src/services/placeResolver.js', () => ({
+  resolvePlace: vi.fn().mockResolvedValue({
+    lat: 34.7, lng: 135.5, resolvedName: 'Resolved Place', resolvedAddress: 'Some Address',
+    coordinateSystem: 'wgs84', coordinateSource: 'nominatim', locationStatus: 'resolved',
+    confidence: 0.9, providerId: 'osm:1', countryCode: 'JP',
+  }),
+}));
+vi.mock('../src/services/unsplash.js', () => ({
+  selectPhoto: vi.fn().mockResolvedValue(null),
+  trackDownload: vi.fn(),
+}));
+vi.mock('../src/services/claude.js', async (importOriginal) => {
+  const actual = await importOriginal();
+  const spied = {};
+  for (const [name, value] of Object.entries(actual)) {
+    spied[name] = typeof value === 'function' ? vi.fn().mockResolvedValue(null) : value;
+  }
+  return spied;
+});
+vi.mock('../src/services/discoveryPrewarm.js', async (importOriginal) => {
+  const actual = await importOriginal();
+  return { ...actual, kickBackgroundGeneration: vi.fn(), prewarmTripScopes: vi.fn() };
+});
+
+import * as claude from '../src/services/claude.js';
+import { kickBackgroundGeneration, prewarmTripScopes } from '../src/services/discoveryPrewarm.js';
+import { initDb, getDb } from '../src/db/database.js';
+import { runMigrations } from '../src/db/migrations.js';
+import * as authService from '../src/services/auth.js';
+import { createTrip } from '../src/services/trips.js';
+import { createBooking } from '../src/services/bookings.js';
+import { createToken } from '../src/services/integrationTokens.js';
+import { createTrippyMcpServer } from '../src/services/mcp/server.js';
+
+const APP_URL = 'http://localhost:5174';
+const PUBLIC_URL = 'http://localhost:3002/mcp';
+
+let tmpDir;
+let owner;
+
+beforeEach(async () => {
+  tmpDir = mkdtempSync(join(tmpdir(), 'trippy-mcp-cost-test-'));
+  initDb(join(tmpDir, 'test.db'));
+  await runMigrations();
+  owner = authService.setup('cost-owner', 'password123', 'Cost Owner').user;
+});
+
+afterEach(() => {
+  getDb().close();
+  rmSync(tmpDir, { recursive: true });
+});
+
+function claudeCalls() {
+  return Object.entries(claude)
+    .filter(([, value]) => typeof value === 'function' && value.mock)
+    .filter(([, value]) => value.mock.calls.length > 0)
+    .map(([name]) => name);
+}
+
+describe('no MCP tool reaches Anthropic or starts a Discovery generation', () => {
+  it('holds for every registered tool', async () => {
+    const tokenRecord = createToken(owner.id, { name: 'cost', scopes: ['trips:read', 'trips:write', 'documents:write'] }).record;
+    const authInfo = { token: 'test', clientId: tokenRecord.id, scopes: tokenRecord.scopes ?? ['trips:read', 'trips:write', 'documents:write'], extra: { userId: owner.id, tokenId: tokenRecord.id } };
+    const server = createTrippyMcpServer({ authInfo, appUrl: APP_URL, publicUrl: PUBLIC_URL });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 'cost-client', version: '1.0.0' });
+    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+
+    try {
+      const existing = createTrip(owner.id, {
+        title: 'Osaka existing',
+        startDate: '2099-11-01',
+        endDate: '2099-11-05',
+        destinations: [{ city: 'Osaka', countryCode: 'JP' }],
+      }).trip;
+      const booking = await createBooking(owner.id, existing.id, {
+        type: 'hotel', title: 'Hotel Cost', startDatetime: '2099-11-02T15:00:00', endDatetime: '2099-11-03T11:00:00', destination: 'Osaka',
+      });
+
+      // A stale catalogue (generated long ago) and an unbuilt one (no row for the second city).
+      const db = getDb();
+      db.prepare(`
+        INSERT INTO discovery_destinations (city_key, country_code, display_name, last_generated_at, generation_count)
+        VALUES ('osaka', 'JP', 'Osaka', datetime('now', '-40 days'), 1)
+      `).run();
+
+      // The clean slate: setup above (createTrip is the app's own path and may pre-warm).
+      vi.clearAllMocks();
+
+      const driven = new Set();
+      const call = async (name, args) => {
+        driven.add(name);
+        const result = await client.callTool({ name, arguments: args });
+        expect(result.isError, `${name}: ${JSON.stringify(result.structuredContent)}`).toBeFalsy();
+        return result;
+      };
+
+      await call('list_trips', {});
+      await call('get_trip', { tripId: existing.id, include: ['days', 'bookings', 'stops'] });
+      const stale = await call('search_places', { tripId: existing.id, destination: 'Osaka' });
+      expect(stale.structuredContent.catalogueState).toBe('not_generated');
+      db.prepare(`
+        INSERT INTO discovery_places (destination_id, category, name, normalized_name, description, estimated_duration, provenance, status, batch, generated_at)
+        VALUES ((SELECT id FROM discovery_destinations WHERE city_key = 'osaka'), 'essentials', 'Osaka Castle', 'osaka castle', 'A castle', '~2h', 'unverified', 'active', 0, datetime('now'))
+      `).run();
+      const staleAfter = await call('search_places', { tripId: existing.id, destination: 'Osaka' });
+      expect(staleAfter.structuredContent.catalogueState).toBe('stale');
+
+      const prepared = await call('prepare_draft', {
+        idempotencyKey: 'cost-1',
+        target: { newTrip: { title: 'Cost New', startDate: '2099-12-01', endDate: '2099-12-04', destinations: [{ city: 'Osaka', countryCode: 'JP' }] } },
+        bookings: [
+          { type: 'hotel', title: 'Hotel A', startDatetime: '2099-12-02T15:00:00', endDatetime: '2099-12-03T11:00:00', destination: 'Osaka', destinationTz: 'Asia/Tokyo' },
+          { type: 'other', title: 'Show B', startDatetime: '2099-12-02T19:00:00', destination: 'Osaka', destinationTz: 'Asia/Tokyo' },
+        ],
+        source: { kind: 'manual' },
+      });
+      const applied = await call('apply_draft', { draftId: prepared.structuredContent.draftId });
+      expect(applied.structuredContent.status).toBe('applied');
+      await call('get_apply_status', { draftId: prepared.structuredContent.draftId });
+      expect(db.prepare('SELECT COUNT(*) AS n FROM stops s JOIN days d ON d.id = s.day_id WHERE d.trip_id = ?').get(applied.structuredContent.tripId).n).toBeGreaterThan(0);
+
+      await call('request_upload_ticket', { bookingId: booking.id, mediaType: 'image/png', sizeBytes: 1000, sha256: 'e'.repeat(64) });
+
+      const del = await call('prepare_delete', { idempotencyKey: 'cost-del', bookingId: booking.id });
+      await call('apply_draft', { draftId: del.structuredContent.draftId });
+
+      const registered = (await client.listTools()).tools.map((tool) => tool.name).sort();
+      expect([...driven].sort()).toEqual(registered);
+
+      expect(claudeCalls()).toEqual([]);
+      expect(kickBackgroundGeneration).not.toHaveBeenCalled();
+      expect(prewarmTripScopes).not.toHaveBeenCalled();
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+});

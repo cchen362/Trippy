@@ -5,6 +5,8 @@ import { fromJsonSchema } from '@modelcontextprotocol/server';
 import { assertTripAccess, getTripDetail, listTripsForUser } from '../trips.js';
 import { validateBookingDraft, summarizeDraft } from './validate.js';
 import { BOOKING_TYPES } from '../importer.js';
+import { DISCOVERY_CATEGORIES } from '../claude.js';
+import { searchStoredPlaces } from '../copilotGrounding.js';
 import { MEDIA_TYPE_WHITELIST } from '../attachments.js';
 import { createDraft, getDraftForUser, findDraftByIdempotencyKey, computeBookingFingerprint } from './drafts.js';
 import { applyDraft } from './apply.js';
@@ -231,16 +233,20 @@ export function registerReadTools(server, { userId, scopes, appUrl }) {
       title: 'Get trip detail',
       description:
         'Fetches one trip by id, including its status and destinations. Read-only. ' +
-        'Pass include: ["days"] and/or ["bookings"] to also fetch the day-by-day ' +
-        'itinerary (resolved city/country, stop count) and logistics bookings ' +
-        '(confirmation ref, times, document count).',
+        'Pass include: ["days"], ["bookings"] and/or ["stops"] to also fetch the day-by-day ' +
+        'itinerary (resolved city/country, stop count), logistics bookings (confirmation ref, ' +
+        'times, document count) and each day\'s stops. "stops" includes the days section, and ' +
+        'lists every stop in display order with its id, 0-based position, time, title, type, note, ' +
+        'duration, coordinates, coordinateSystem and locationStatus. A stop with bookingLinked true ' +
+        'is the itinerary entry of a booking (bookingId names it): its title, time and note follow ' +
+        'that booking.',
       inputSchema: fromJsonSchema(withNullableOptionals({
         type: 'object',
         properties: {
           tripId: { type: 'string', description: 'The trip id.' },
           include: {
             type: 'array',
-            items: { type: 'string', enum: ['days', 'bookings'] },
+            items: { type: 'string', enum: ['days', 'bookings', 'stops'] },
             description: 'Optional additional sections to include.',
           },
         },
@@ -270,14 +276,39 @@ export function registerReadTools(server, { userId, scopes, appUrl }) {
         trip: tripSummary(detail.trip, appUrl),
       };
 
-      if (include.includes('days')) {
-        result.days = detail.days.map((day) => ({
-          id: day.id,
-          date: day.date,
-          resolvedCity: day.resolvedCity,
-          resolvedCountry: day.resolvedCountry,
-          stopCount: day.stopCount,
-        }));
+      // A stop list needs its day, so "stops" implies the days section.
+      const withStops = include.includes('stops');
+      if (include.includes('days') || withStops) {
+        result.days = detail.days.map((day) => {
+          const entry = {
+            id: day.id,
+            date: day.date,
+            resolvedCity: day.resolvedCity,
+            resolvedCountry: day.resolvedCountry,
+            stopCount: day.stopCount,
+          };
+          if (withStops) {
+            // Display order is the order getTripDetail returns; position is the 0-based index in it.
+            // coordinateSystem rides with lat/lng because a mainland-China pin may be GCJ-02.
+            // No document facts here (D-37-7).
+            entry.stops = day.stops.map((stop, position) => ({
+              id: stop.id,
+              position,
+              time: stop.time,
+              title: stop.title,
+              type: stop.type,
+              note: stop.note,
+              duration: stop.duration,
+              bookingLinked: stop.bookingId != null,
+              bookingId: stop.bookingId ?? null,
+              lat: stop.lat,
+              lng: stop.lng,
+              coordinateSystem: stop.coordinateSystem,
+              locationStatus: stop.locationStatus,
+            }));
+          }
+          return entry;
+        });
       }
 
       if (include.includes('bookings')) {
@@ -297,9 +328,67 @@ export function registerReadTools(server, { userId, scopes, appUrl }) {
         }));
       }
 
-      const text = `${formatTripLine(result.trip)}${result.days ? `, ${result.days.length} days` : ''}${result.bookings ? `, ${result.bookings.length} bookings` : ''}.`;
+      const stopCounts = withStops ? ` Stops: ${result.days.map((day) => `${day.date} ${day.stops.length}`).join(', ')}.` : '';
+      const text = `${formatTripLine(result.trip)}${result.days ? `, ${result.days.length} days` : ''}${result.bookings ? `, ${result.bookings.length} bookings` : ''}.${stopCounts}`;
 
       return toolResult({ text, structuredContent: result });
+    },
+  );
+
+  server.registerTool(
+    'search_places',
+    {
+      title: 'Search stored Discovery places',
+      description:
+        'Read-only. Lists places already stored in Trippy\'s Discovery catalogue for one of the ' +
+        'trip\'s destinations; it never generates new ones. Each place carries a placeId that an ' +
+        'add_stop operation can cite. query matches name, local name, description and why-go text; ' +
+        'category narrows to one Discovery category. The result reports catalogueState: fresh, stale ' +
+        '(stored places exist but are older than the freshness window), not_generated (nothing stored ' +
+        'for that destination) or out_of_scope (the destination is not one of the trip\'s).',
+      inputSchema: fromJsonSchema(withNullableOptionals({
+        type: 'object',
+        properties: {
+          tripId: { type: 'string', description: 'The trip id.' },
+          destination: { type: 'string', description: 'One of the trip\'s destinations, e.g. a city name.' },
+          query: { type: 'string', description: 'Optional text to look for in the stored places.' },
+          category: { type: 'string', enum: DISCOVERY_CATEGORIES, description: 'Optional Discovery category.' },
+        },
+        required: ['tripId', 'destination'],
+      })),
+    },
+    async (args) => {
+      const scopeError = requireScope(scopes, 'trips:read');
+      if (scopeError) return scopeError;
+
+      let detail;
+      try {
+        assertTripAccess(userId, args?.tripId);
+        detail = getTripDetail(args.tripId, userId);
+      } catch (error) {
+        if (error.status === 404) return notFoundResult();
+        throw error;
+      }
+
+      const found = searchStoredPlaces(detail, {
+        destination: args.destination,
+        query: args.query,
+        category: args.category,
+      });
+
+      // D-29-4: facts only — counts, the state, the generation date, the trip's destinations.
+      let text;
+      if (found.catalogueState === 'out_of_scope') {
+        const names = found.tripDestinations;
+        text = `"${String(args.destination).trim()}" is not one of this trip's destinations${names.length ? ` (${names.join(', ')})` : ''}. catalogueState: out_of_scope.`;
+      } else if (found.catalogueState === 'not_generated') {
+        text = `No places are stored for ${String(args.destination).trim()}. catalogueState: not_generated.`;
+      } else {
+        const date = found.lastGeneratedAt ? ` Last generated ${String(found.lastGeneratedAt).slice(0, 10)}.` : '';
+        text = `${found.places.length} of ${found.matched} matching places for ${found.destination} (${found.totalActive} stored). catalogueState: ${found.catalogueState}.${date}`;
+      }
+
+      return toolResult({ text, structuredContent: found });
     },
   );
 }

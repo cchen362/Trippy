@@ -228,12 +228,12 @@ Measured on the owner's whole production corpus (6 documents; one real trip with
 
 ### MCP itinerary stops — owner rulings (2026-12-21, Plan 39, pre-implementation)
 
-Binding on Plan 39 (`docs/superpowers/plans/Implementation Plan 39 MCP Native Itinerary Stops.md`). Nothing is built yet; until the code exists, this row and the plan are their only home.
+Binding on Plan 39 (`docs/superpowers/plans/Implementation Plan 39 MCP Native Itinerary Stops.md`). W1 (2026-12-21) shipped D-39-3, D-39-4, D-39-5, D-39-7, D-39-12 and D-39-13 in code, each marked where it governs (`services/itineraryOps.js`, `services/stops.js`, `services/mcp/apply.js`, `services/copilotGrounding.js`). The rest have no code yet, so this row and the plan are their only home.
 
 - **D-39-1 amends D-28-8.** Removing a stop, and retiring a sightseeing-only `other` booking, is allowed over MCP inside an itinerary draft. The rule is now "nothing is destroyed over MCP except through a preview the user confirms with `apply_draft`". `prepare_delete` is unchanged and stays the only route for a flight, hotel, train or any booking with a confirmation reference, attachment, linked cost or import origin.
-- **D-39-2: nine MCP tools.** `prepare_itinerary_draft` and `search_places` are added. "Seven tools, no more" in `docs/ENGINEERING.md` is superseded when Plan 39 W2 ships, not before.
+- **D-39-2: nine MCP tools.** `prepare_itinerary_draft` and `search_places` are added. W1 added `search_places` (eight tools); W2 adds `prepare_itinerary_draft` (nine).
 - **D-39-3: coordinates sent by an MCP client are a hint.** They are re-checked by the resolver, as the co-pilot's are. Do not store them as trusted.
-- **D-39-4: the MCP client supplies the photo search phrase.** Trippy never calls a model to write one on the MCP path, and a missing phrase is never a failure.
+- **D-39-4: the MCP client supplies the photo search phrase.** Trippy never calls a model to write one on the MCP path, and a missing phrase is never a failure. W1 found the booking path had already broken this: an MCP `apply_draft` creating a hotel or `other` booking resolved its stop's photo through the Haiku descriptor. That path now passes the same switch, and `tests/mcpCostBoundary.test.js` holds it for every tool.
 - **D-39-5: a booking-linked stop may be repositioned within its day over MCP, never changed or removed.**
 - **D-39-6: stop notes are capped at 4,000 characters over MCP.** The cap is declared in the tool schema, and a preview reports every violation in one pass. The reason is card length on a phone and the size of every later read, not storage or latency.
 - **D-39-12: no transit stops over MCP.** A Tube or bus hop is written into the note of the stop it leads to, never added as its own stop. Booked transport stays a booking.

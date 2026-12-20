@@ -78,7 +78,8 @@ function hasTrustedCoordinateMetadata(input) {
 }
 
 function isGeneratedCoordinateSource(source) {
-  return source === 'discovery' || source === 'copilot';
+  // D-39-3: an MCP client's coordinates are a hint the resolver re-checks, like the co-pilot's.
+  return source === 'discovery' || source === 'copilot' || source === 'mcp';
 }
 
 function isSimilarPlace(query, resolvedName) {
@@ -349,7 +350,7 @@ const EMPTY_PHOTO = { url: null, photoId: null, attribution: null, photoQuery: n
 // Plan 10 D6: photo stability — a stored photo survives every field change EXCEPT
 // title or type. Never re-fetch a stored selection merely to render it (Unsplash
 // cost discipline).
-async function resolvePhotoUrl({ title, type, city, countryCode, resolvedName, photoQuery, sceneType, excludeIds = [], existing }) {
+async function resolvePhotoUrl({ title, type, city, countryCode, resolvedName, photoQuery, sceneType, excludeIds = [], existing, useDescriptor = true }) {
   if (existing !== undefined) {
     return {
       url: existing?.url ?? null,
@@ -368,7 +369,8 @@ async function resolvePhotoUrl({ title, type, city, countryCode, resolvedName, p
   // through to resolvedName+city exactly as it did before this descriptor existed.
   let effectiveQuery = photoQuery;
   let effectiveScene = sceneType;
-  if (!effectiveQuery || !effectiveQuery.trim()) {
+  // D-39-4: useDescriptor false skips the Haiku call and falls through to the query chain below.
+  if (useDescriptor && (!effectiveQuery || !effectiveQuery.trim())) {
     try {
       const descriptor = await generatePhotoDescriptor({
         title, resolvedName, city, country: countryNameFromCode(countryCode), type,
@@ -432,7 +434,7 @@ function nextSortOrder(dayId) {
 // geocode + photo I/O) and a sync write phase (DB only), so the write can sit inside the
 // atomic-apply transaction. createStop composes both and is behaviourally identical for
 // every existing caller.
-export async function resolveCreateStopData(userId, dayId, input) {
+export async function resolveCreateStopData(userId, dayId, input, { photoDescriptor = true } = {}) {
   const day = assertDayAccess(userId, dayId);
   const title = input.title?.trim();
 
@@ -455,6 +457,7 @@ export async function resolveCreateStopData(userId, dayId, input) {
     sceneType: input.sceneType,
     excludeIds,
     existing: photoOverrideFromInput(input),
+    useDescriptor: photoDescriptor,
   });
   const photoSource = input.unsplashPhotoUrl !== undefined ? 'user' : (photo.url ? 'auto' : null);
 
@@ -528,7 +531,7 @@ export async function createStop(userId, dayId, input) {
 // Plan 11 Wave 2 (fact 11): same resolve/write split as createStop. resolveUpdateStopData
 // runs every external call and computes the final field values; writeUpdateStop is pure DB
 // and transaction-safe. updateStop composes both, unchanged for existing callers.
-export async function resolveUpdateStopData(userId, stopId, input) {
+export async function resolveUpdateStopData(userId, stopId, input, { photoDescriptor = true } = {}) {
   const existing = assertStopAccess(userId, stopId);
 
   const isMoving = input.dayId && input.dayId !== existing.day_id;
@@ -561,6 +564,7 @@ export async function resolveUpdateStopData(userId, stopId, input) {
       sceneType: input.sceneType ?? existing.scene_type,
       excludeIds: getTripPhotoIds(day.trip_id, stopId),
       existing: photoOverrideFromInput(input),
+      useDescriptor: photoDescriptor,
     })
     : {
       url: existing.unsplash_photo_url,
@@ -949,7 +953,7 @@ function linkedStopHoldsConfirmedLocation(existingStop) {
 // F-28-12/D-28-3) — undefined (the default, every other caller) means "look the day up
 // in the DB" as before; an explicit `null` means "this booking's date falls outside the
 // client-supplied range", which resolves the same way a missing DB row always has.
-export async function resolveBookingStopData(booking, { day: providedDay } = {}) {
+export async function resolveBookingStopData(booking, { day: providedDay, photoDescriptor = true } = {}) {
   const db = getDb();
   const existingStop = db.prepare('SELECT * FROM stops WHERE booking_id = ?').get(booking.id);
   const inferred = inferBookingStop(booking);
@@ -1009,6 +1013,7 @@ export async function resolveBookingStopData(booking, { day: providedDay } = {})
         sceneType: existingStop.scene_type,
       }
       : undefined,
+    useDescriptor: photoDescriptor,
   });
 
   return { ok: true, booking, existingStop, day, inferred, location, photo };
