@@ -105,3 +105,60 @@ describe('TransitStop — notes and Navigate (Plan 39 W3)', () => {
     expect(screen.queryByRole('link', { name: /navigate to/i })).not.toBeInTheDocument();
   });
 });
+
+describe('TransitStop — editing the time (Plan 39 W3b, D-39-18)', () => {
+  const TIMED = { ...STOP, time: '08:20' };
+
+  it('an expanded unlinked stop shows a time button that opens the editor', () => {
+    renderTransitStop({ stop: TIMED });
+    const trigger = screen.getByRole('button', { name: 'Change time, now 08:20' });
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByLabelText('Time')).toHaveValue('08:20');
+  });
+
+  it('Flexible sends exactly { time: null } and closes the editor', async () => {
+    const onUpdate = vi.fn(() => Promise.resolve());
+    renderTransitStop({ stop: TIMED, onUpdate });
+    fireEvent.click(screen.getByRole('button', { name: /change time/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Flexible' }));
+    expect(onUpdate).toHaveBeenCalledWith('stop-1', { time: null });
+    await waitFor(() => expect(screen.queryByLabelText('Time')).not.toBeInTheDocument());
+  });
+
+  it('an expanded flexible stop shows a Flexible button and can be given a time', () => {
+    const onUpdate = vi.fn(() => Promise.resolve());
+    renderTransitStop({ onUpdate });
+    expect(screen.getByText('Flexible')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Set a time, now flexible' }));
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '10:15' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Set' }));
+    expect(onUpdate).toHaveBeenCalledWith('stop-1', { time: '10:15' });
+  });
+
+  it('a booking-linked stop shows its time as plain text with no button', () => {
+    renderTransitStop({ stop: { ...TIMED, bookingId: 'b-1' } });
+    expect(screen.getByText('08:20')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /change time|set a time/i })).not.toBeInTheDocument();
+  });
+
+  it('collapsed shows the plain time, or nothing when there is none', () => {
+    renderTransitStop({ expanded: false, stop: TIMED });
+    expect(screen.getByText('08:20')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /change time|set a time/i })).not.toBeInTheDocument();
+    cleanup();
+    renderTransitStop({ expanded: false });
+    expect(screen.queryByText('Flexible')).not.toBeInTheDocument();
+  });
+
+  it('the note save still sends exactly { note } with no time key', async () => {
+    const onUpdate = vi.fn(() => Promise.resolve());
+    renderTransitStop({ stop: { ...TIMED, note: 'old' }, onUpdate });
+    fireEvent.click(screen.getByRole('button', { name: /edit note/i }));
+    const box = screen.getByRole('textbox');
+    fireEvent.change(box, { target: { value: 'new' } });
+    fireEvent.blur(box);
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1));
+    expect(onUpdate).toHaveBeenCalledWith('stop-1', { note: 'new' });
+  });
+});

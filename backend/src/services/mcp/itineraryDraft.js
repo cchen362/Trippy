@@ -67,6 +67,21 @@ export function stripNullOptionals(operations) {
   });
 }
 
+// D-39-18: null means "absent" on the wire (D-29-3), so "no time" has its own word. This runs after
+// stripNullOptionals, which keeps a wire null as "unchanged", and turns "flexible" into the internal
+// null that the shared rules and the stop write read as "clear the time". The caller's objects are copied.
+export const FLEXIBLE_TIME = 'flexible';
+export function translateFlexibleTime(operations) {
+  if (!Array.isArray(operations)) return operations;
+  const withTime = (value) => (isPlainObject(value) && value.time === FLEXIBLE_TIME ? { ...value, time: null } : value);
+  return operations.map((op) => {
+    if (!isPlainObject(op)) return op;
+    if (op.action === 'add_stop' && 'stop' in op) return { ...op, stop: withTime(op.stop) };
+    if (op.action === 'update_stop' && 'fields' in op) return { ...op, fields: withTime(op.fields) };
+    return op;
+  });
+}
+
 function plural(n, word) {
   return `${n} ${word}${n === 1 ? '' : 's'}`;
 }
@@ -80,7 +95,7 @@ function quote(title) {
 function describeOperations(operations, tripId) {
   const db = getDb();
   const stopTitle = db.prepare(`
-    SELECT s.title FROM stops s JOIN days d ON d.id = s.day_id WHERE s.id = ? AND d.trip_id = ?
+    SELECT s.title, s.time FROM stops s JOIN days d ON d.id = s.day_id WHERE s.id = ? AND d.trip_id = ?
   `);
   const dayDate = db.prepare('SELECT date FROM days WHERE id = ? AND trip_id = ?');
   return operations.map((op, index) => {
@@ -92,9 +107,12 @@ function describeOperations(operations, tripId) {
     if (op.action === 'order_day') {
       return { ...base, dayId: op.dayId ?? null, date: dayDate.get(op.dayId, tripId)?.date ?? null, entries: Array.isArray(op.order) ? op.order.length : 0 };
     }
-    const current = stopTitle.get(op.stopId, tripId)?.title ?? null;
+    const currentStop = stopTitle.get(op.stopId, tripId);
+    const current = currentStop?.title ?? null;
     if (op.action === 'update_stop') {
-      return { ...base, stopId: op.stopId ?? null, title: op.fields?.title ?? current, fields: isPlainObject(op.fields) ? Object.keys(op.fields) : [] };
+      const descriptor = { ...base, stopId: op.stopId ?? null, title: op.fields?.title ?? current, fields: isPlainObject(op.fields) ? Object.keys(op.fields) : [] };
+      if (isPlainObject(op.fields) && 'time' in op.fields) descriptor.time = { from: currentStop?.time ?? null, to: op.fields.time };
+      return descriptor;
     }
     if (op.action === 'move_stop') {
       return { ...base, stopId: op.stopId ?? null, title: current, toDayId: op.toDayId ?? null };
@@ -126,7 +144,10 @@ function summarizeItineraryDraft({ tripTitle, operations, descriptors, pins, iss
   if (updates.length) {
     parts.push(`updates ${updates.map((d) => {
       const pin = pinOf(d);
-      return `${quote(d.title)}${pin && pin.pin === 'no_pin' ? ' (no pin)' : ''}`;
+      const notes = [];
+      if (d.time) notes.push(`${d.time.from ?? 'Flexible'} → ${d.time.to ?? 'Flexible'}`);
+      if (pin && pin.pin === 'no_pin') notes.push('no pin');
+      return `${quote(d.title)}${notes.length ? ` (${notes.join(', ')})` : ''}`;
     }).join(', ')}`);
   }
   if (moves.length) parts.push(`moves ${moves.map((d) => quote(d.title)).join(', ')}`);
@@ -205,7 +226,7 @@ export async function prepareItineraryDraft({ userId, tokenId, idempotencyKey, t
     throw error;
   }
 
-  const { sanitizedOperations, validation } = judgeOperations(stripNullOptionals(operations), tripId, MCP_RULES);
+  const { sanitizedOperations, validation } = judgeOperations(translateFlexibleTime(stripNullOptionals(operations)), tripId, MCP_RULES);
   const blockers = blockerIssues(validation);
   const issues = [...blockers];
   let pins = [];

@@ -606,10 +606,10 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
         '(give an added stop a ref to place it). One operation per existing stop; at most ' +
         `${limits.maxOperations} operations per draft. null means the property is absent. add_stop takes ` +
         'dayId, an optional ref, an optional 0-based position (not with an order_day for that day), and ' +
-        'either stop { title, type, time "HH:MM", duration, note, locationQuery, lat, lng, photoQuery } or ' +
+        'either stop { title, type, time, duration, note, locationQuery, lat, lng, photoQuery } or ' +
         'a placeId from search_places plus the stop\'s title, type, time, note and duration. update_stop ' +
         'takes stopId and fields { title, type, time, note, duration, locationQuery }; "" clears a note or ' +
-        'duration. move_stop takes stopId, toDayId and an optional position (default: end of the day). ' +
+        'duration, and time "flexible" removes a stop\'s time. move_stop takes stopId, toDayId and an optional position (default: end of the day). ' +
         'remove_stop takes stopId.',
       inputSchema: fromJsonSchema(withNullableOptionals({
         type: 'object',
@@ -638,7 +638,7 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
                   properties: {
                     title: { type: 'string', maxLength: limits.titleMax },
                     type: { type: 'string', enum: [...MCP_RULES.stopTypes] },
-                    time: { type: 'string', description: '24-hour "HH:MM".' },
+                    time: { type: 'string', description: '24-hour "HH:MM"; leave it out or "flexible" for a stop with no time.' },
                     duration: { type: 'string', maxLength: limits.durationMax, description: 'Free text such as "~2h".' },
                     note: { type: 'string', maxLength: limits.noteMax, description: 'Plain text with line breaks and http(s) links; no markdown.' },
                     locationQuery: { type: 'string', maxLength: limits.locationQueryMax, description: 'The single real place to pin, when the title is not one place.' },
@@ -654,7 +654,7 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
                   properties: {
                     title: { type: 'string', maxLength: limits.titleMax },
                     type: { type: 'string', enum: [...MCP_RULES.stopTypes] },
-                    time: { type: 'string', description: '24-hour "HH:MM".' },
+                    time: { type: 'string', description: '24-hour "HH:MM", or "flexible" to remove the stop\'s time. Leaving it out or null keeps the current time.' },
                     note: { type: 'string', maxLength: limits.noteMax, description: 'Plain text with line breaks and http(s) links; no markdown.' },
                     duration: { type: 'string', maxLength: limits.durationMax },
                     locationQuery: { type: 'string', maxLength: limits.locationQueryMax },
