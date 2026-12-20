@@ -2,6 +2,7 @@
 // here is a thin translation layer over the same trip services the REST API
 // already uses — no parallel read path, no ad-hoc SQL (F-28-11).
 import { fromJsonSchema } from '@modelcontextprotocol/server';
+import { AjvJsonSchemaValidator } from '@modelcontextprotocol/server/validators/ajv';
 import { assertTripAccess, getTripDetail, listTripsForUser } from '../trips.js';
 import { validateBookingDraft, summarizeDraft } from './validate.js';
 import { BOOKING_TYPES } from '../importer.js';
@@ -10,6 +11,8 @@ import { searchStoredPlaces } from '../copilotGrounding.js';
 import { MEDIA_TYPE_WHITELIST } from '../attachments.js';
 import { createDraft, getDraftForUser, findDraftByIdempotencyKey, computeBookingFingerprint } from './drafts.js';
 import { applyDraft } from './apply.js';
+import { prepareItineraryDraft } from './itineraryDraft.js';
+import { MCP_RULES } from '../itineraryOps.js';
 import { issueUploadTicket, getUploadTicket, uploadUrlFor } from './uploads.js';
 import { validateDelete, computeDeleteFingerprint, summarizeDelete } from './prepareDelete.js';
 
@@ -77,6 +80,45 @@ function withNullableOptionals(schema) {
   return schema;
 }
 
+// D-39-6: the limits are declared in the schema so a client sees them in tools/list, but the SDK
+// validates input with Ajv before the handler runs, and an Ajv rejection would stop at the first
+// failure with no actual lengths and no preview. This validator checks everything in the schema EXCEPT
+// the declared limit keywords, which the handler then reports in full (every violation, actual length).
+// fromJsonSchema publishes the schema it is given unchanged, so tools/list still shows the limits.
+const LIMIT_KEYWORDS = ['maxLength', 'maxItems'];
+
+function withoutLimitKeywords(schema) {
+  if (Array.isArray(schema)) return schema.map(withoutLimitKeywords);
+  if (!schema || typeof schema !== 'object') return schema;
+  const copy = {};
+  for (const [key, value] of Object.entries(schema)) {
+    if (LIMIT_KEYWORDS.includes(key) && typeof value === 'number') continue;
+    copy[key] = withoutLimitKeywords(value);
+  }
+  return copy;
+}
+
+const limitDeferringValidator = (() => {
+  const inner = new AjvJsonSchemaValidator();
+  return { getValidator: (schema) => inner.getValidator(withoutLimitKeywords(schema)) };
+})();
+
+// One progress reporter for every slow tool (F-28-14(b)). Either notification upgrades an 'auto'
+// responseMode transport to SSE the moment it is sent, before any slow provider call, which is what
+// keeps Cloudflare's 100s no-bytes timer from firing. A client with no progressToken still gets the
+// keep-alive via notifications/message, which is why McpServer declares { logging: {} }.
+function progressReporter(ctx, logger) {
+  const mcpReq = ctx?.mcpReq;
+  const progressToken = mcpReq?._meta?.progressToken;
+  return ({ progress, total, message }) => {
+    if (!mcpReq?.notify) return Promise.resolve();
+    if (progressToken !== undefined) {
+      return mcpReq.notify({ method: 'notifications/progress', params: { progressToken, progress, total, message } });
+    }
+    return mcpReq.notify({ method: 'notifications/message', params: { level: 'info', logger, data: message } });
+  };
+}
+
 function requireScope(scopes, needed) {
   if (scopes.includes(needed)) return null;
   return toolResult({
@@ -119,6 +161,7 @@ function errorResult(text, structuredContent) {
 // maps is getDraftForUser's, never validateBookingDraft's (that one uses
 // notFoundResult() directly at its own call site since it means "trip not found").
 const APPLY_ERROR_CODES = new Set(['not_found', 'apply_refused', 'expired', 'stale', 'invalid', 'rejected', 'cancelled']);
+const PREPARE_ITINERARY_ERROR_CODES = new Set(['idempotency_key_in_use', 'cancelled']);
 
 function applyErrorResult(error) {
   // Only a deliberate refusal (one of validate/drafts/apply's own thrown { code }
@@ -148,6 +191,23 @@ function presentSourceDocument(stored, publicUrl) {
     status: 'pending_upload',
     ticket: { ...stored.ticket, uploadUrl: uploadUrlFor(publicUrl, stored.ticket.id) },
   };
+}
+
+// D-39-15: the text names every new stop that was saved with no pin.
+function describeItineraryResult(result) {
+  const counts = [
+    [result.created.length, 'added'],
+    [result.removedStopIds.length, 'removed'],
+    [result.updatedStopIds.length, 'updated'],
+    [result.movedStopIds.length, 'moved'],
+    [result.orderedDayIds.length, 'day order set'],
+  ].filter(([n]) => n > 0).map(([n, label]) => `${n} ${label}`);
+  const unpinned = result.created.filter((stop) => !stop.pinned).map((stop) => `"${stop.title}"`);
+  const pinPart = result.created.length === 0
+    ? ''
+    : (unpinned.length ? ` Saved with no pin: ${unpinned.join(', ')}.` : ' Every new stop has a pin.');
+  const lead = result.status === 'already_applied' ? 'Already applied earlier' : 'Applied';
+  return `${lead}: ${counts.length ? counts.join(', ') : 'no changes'}.${pinPart}`;
 }
 
 function tripSummary(trip, appUrl) {
@@ -519,15 +579,153 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
     },
   );
 
+  // Plan 39 W2 (D-39-2): one previewed, all-or-nothing batch of stop changes. The limits in the schema
+  // are MCP_RULES.limits, the same numbers the handler enforces (D-39-6).
+  const limits = MCP_RULES.limits;
+  server.registerTool(
+    'prepare_itinerary_draft',
+    {
+      title: 'Preview a batch of itinerary stop changes before they are saved',
+      description:
+        'Preview only: prepare_itinerary_draft writes nothing to the trip. It validates one batch of ' +
+        'stop operations (add_stop, update_stop, move_stop, remove_stop, order_day) against the trip, ' +
+        'checks the pin of every added or re-located stop by name and reports each as pinned or ' +
+        'no_pin (this takes about one second per stop), and returns a draftId, a plain-language ' +
+        'summary and any issues. Call apply_draft with the draftId only after the user has reviewed ' +
+        'the preview and confirmed. A stop whose pin cannot be confirmed is saved with no pin. ' +
+        'Coordinates in lat/lng are a hint that is re-checked by name; locationQuery names the ' +
+        'single real place to pin when the title is not one place, e.g. title "Westminster Abbey, Big ' +
+        'Ben & London Eye views" with locationQuery "Westminster Bridge". photoQuery is the photo search ' +
+        'phrase; without it the place name and city are searched. Notes are plain text with line ' +
+        `breaks and http(s) links, no markdown, at most ${limits.noteMax.toLocaleString('en-US')} characters. ` +
+        'A Tube, bus or walking hop is written at the top of the note of the stop it leads to, never as ' +
+        'its own stop; stop type is experience, food or explore. A stop that belongs to a booking ' +
+        '(bookingLinked true in get_trip) can only be repositioned by order_day; its title, time, note, ' +
+        'day and existence cannot change. order_day lists every stop the day will hold after the ' +
+        'draft, once each, as existing stop ids and { "ref": "<label>" } for stops added in the same draft ' +
+        '(give an added stop a ref to place it). One operation per existing stop; at most ' +
+        `${limits.maxOperations} operations per draft. null means the property is absent. add_stop takes ` +
+        'dayId, an optional ref, an optional 0-based position (not with an order_day for that day), and ' +
+        'either stop { title, type, time "HH:MM", duration, note, locationQuery, lat, lng, photoQuery } or ' +
+        'a placeId from search_places plus the stop\'s title, type, time, note and duration. update_stop ' +
+        'takes stopId and fields { title, type, time, note, duration, locationQuery }; "" clears a note or ' +
+        'duration. move_stop takes stopId, toDayId and an optional position (default: end of the day). ' +
+        'remove_stop takes stopId.',
+      inputSchema: fromJsonSchema(withNullableOptionals({
+        type: 'object',
+        properties: {
+          idempotencyKey: {
+            type: 'string', minLength: 1, maxLength: 200,
+            description: 'A client-generated key. Calling prepare_itinerary_draft again with the same key returns the original draft rather than creating a second one.',
+          },
+          tripId: { type: 'string', description: 'The trip id.' },
+          operations: {
+            type: 'array',
+            minItems: 1,
+            maxItems: limits.maxOperations,
+            description: `The stop operations, at most ${limits.maxOperations}.`,
+            items: {
+              type: 'object',
+              properties: {
+                action: { type: 'string', enum: [...MCP_RULES.actions] },
+                dayId: { type: 'string', description: 'add_stop and order_day: the day.' },
+                ref: { type: 'string', maxLength: limits.refMax, description: 'add_stop: a label for the new stop so order_day can place it.' },
+                position: { type: 'integer', minimum: 0, description: 'add_stop and move_stop: 0-based position in the day.' },
+                placeId: { type: 'integer', description: 'add_stop: a placeId from search_places; the catalogue place supplies location, photo phrase and duration.' },
+                stop: {
+                  type: 'object',
+                  description: 'add_stop: the new stop.',
+                  properties: {
+                    title: { type: 'string', maxLength: limits.titleMax },
+                    type: { type: 'string', enum: [...MCP_RULES.stopTypes] },
+                    time: { type: 'string', description: '24-hour "HH:MM".' },
+                    duration: { type: 'string', maxLength: limits.durationMax, description: 'Free text such as "~2h".' },
+                    note: { type: 'string', maxLength: limits.noteMax, description: 'Plain text with line breaks and http(s) links; no markdown.' },
+                    locationQuery: { type: 'string', maxLength: limits.locationQueryMax, description: 'The single real place to pin, when the title is not one place.' },
+                    lat: { type: 'number', description: 'A hint, re-checked by name.' },
+                    lng: { type: 'number', description: 'A hint, re-checked by name.' },
+                    photoQuery: { type: 'string', maxLength: limits.photoQueryMax, description: 'The photo search phrase.' },
+                  },
+                },
+                stopId: { type: 'string', description: 'update_stop, move_stop, remove_stop: the stop.' },
+                fields: {
+                  type: 'object',
+                  description: 'update_stop: the fields to change.',
+                  properties: {
+                    title: { type: 'string', maxLength: limits.titleMax },
+                    type: { type: 'string', enum: [...MCP_RULES.stopTypes] },
+                    time: { type: 'string', description: '24-hour "HH:MM".' },
+                    note: { type: 'string', maxLength: limits.noteMax, description: 'Plain text with line breaks and http(s) links; no markdown.' },
+                    duration: { type: 'string', maxLength: limits.durationMax },
+                    locationQuery: { type: 'string', maxLength: limits.locationQueryMax },
+                  },
+                },
+                toDayId: { type: 'string', description: 'move_stop: the target day.' },
+                order: {
+                  type: 'array',
+                  maxItems: limits.orderMax,
+                  description: 'order_day: every stop the day will hold, once each: existing stop ids and { "ref": "<label>" } entries.',
+                  items: {
+                    anyOf: [
+                      { type: 'string' },
+                      { type: 'object', properties: { ref: { type: 'string' } }, required: ['ref'] },
+                    ],
+                  },
+                },
+              },
+              required: ['action'],
+            },
+          },
+        },
+        required: ['idempotencyKey', 'tripId', 'operations'],
+      }), limitDeferringValidator),
+    },
+    async (args, ctx) => {
+      const scopeError = requireScope(scopes, 'trips:write');
+      if (scopeError) return scopeError;
+
+      const idempotencyKey = args?.idempotencyKey;
+      if (typeof idempotencyKey !== 'string' || !idempotencyKey.trim()) {
+        return errorResult('idempotencyKey is required.', { error: 'missing_required_field', field: 'idempotencyKey' });
+      }
+      const keyLength = [...idempotencyKey].length;
+      if (keyLength > 200) {
+        return errorResult(`idempotencyKey is ${keyLength.toLocaleString('en-US')} characters; the limit is 200.`, { error: 'invalid_argument', field: 'idempotencyKey' });
+      }
+
+      let preview;
+      try {
+        preview = await prepareItineraryDraft({
+          userId,
+          tokenId,
+          idempotencyKey,
+          tripId: args?.tripId,
+          operations: args?.operations,
+          signal: ctx?.mcpReq?.signal,
+          report: progressReporter(ctx, 'trippy.prepare'),
+        });
+      } catch (error) {
+        if (error.code === 'not_found') return notFoundResult();
+        if (PREPARE_ITINERARY_ERROR_CODES.has(error.code)) return errorResult(error.message, { error: error.code });
+        throw error;
+      }
+
+      return toolResult({ text: preview.summary, structuredContent: preview });
+    },
+  );
+
   server.registerTool(
     'apply_draft',
     {
       title: 'Apply a previously prepared booking draft',
       description:
-        'Writes the booking (and its itinerary stop, when applicable) for a draft created by ' +
-        'prepare_draft. Only call this after the user has seen the prepare_draft preview and ' +
-        'explicitly confirmed. Calling apply_draft again on an already-applied draft is safe ' +
-        'and returns the same result rather than creating a duplicate booking.',
+        'Applies a draft created by prepare_draft, prepare_delete or prepare_itinerary_draft. ' +
+        'A booking draft writes the booking (and its itinerary stop, when applicable); a delete draft ' +
+        'deletes the booking; an itinerary draft applies its whole batch of stop changes in one ' +
+        'all-or-nothing step. Only call this after the user has seen the preview and explicitly ' +
+        'confirmed. Calling apply_draft again on an already-applied draft is safe and returns the ' +
+        'same result rather than writing twice. A draft is refused as stale when the trip changed ' +
+        'after it was prepared.',
       inputSchema: fromJsonSchema(withNullableOptionals({
         type: 'object',
         properties: { draftId: { type: 'string' } },
@@ -540,20 +738,7 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
 
       const draftId = args?.draftId;
       const mcpReq = ctx?.mcpReq;
-      const progressToken = mcpReq?._meta?.progressToken;
-
-      // Either notification upgrades an 'auto' responseMode transport to SSE the
-      // moment it is sent — before any slow provider call in apply.js's resolve
-      // phase — which is what keeps Cloudflare's 100s no-bytes timer from firing
-      // (F-28-14(b)). A client with no progressToken still gets the keep-alive via
-      // notifications/message, which is why McpServer declares { logging: {} }.
-      const report = ({ progress, total, message }) => {
-        if (!mcpReq?.notify) return Promise.resolve();
-        if (progressToken !== undefined) {
-          return mcpReq.notify({ method: 'notifications/progress', params: { progressToken, progress, total, message } });
-        }
-        return mcpReq.notify({ method: 'notifications/message', params: { level: 'info', logger: 'trippy.apply', data: message } });
-      };
+      const report = progressReporter(ctx, 'trippy.apply');
 
       let result;
       try {
@@ -564,6 +749,13 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
 
       const draft = getDraftForUser(userId, draftId);
       const tripUrl = `${appUrl}/trips/${result.tripId}`;
+
+      if (result.kind === 'itinerary') {
+        return toolResult({
+          text: describeItineraryResult(result),
+          structuredContent: { ...result, tripUrl, planUrl: `${tripUrl}/plan` },
+        });
+      }
 
       // A delete-kind result carries `deleted`/`unlinked`, never `bookings` — branch on
       // that shape rather than draft.kind, since get_apply_status's stored result_json
@@ -663,6 +855,9 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
       } else if (draft.result) {
         result = { ...draft.result };
       }
+      const itineraryPart = draft.kind === 'itinerary'
+        ? { kind: 'itinerary', ...(draft.status === 'applied' && tripUrl ? { planUrl: `${tripUrl}/plan` } : {}) }
+        : {};
       return toolResult({
         text: `Draft ${draft.id} is ${draft.status}.`,
         structuredContent: {
@@ -670,6 +865,7 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
           draftId: draft.id,
           tripId: draft.tripId,
           ...(tripUrl ? { tripUrl } : {}),
+          ...itineraryPart,
           ...result,
         },
       });
@@ -730,8 +926,10 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
     {
       title: 'Preview deleting a booking',
       description:
-        'Preview only — prepare_delete never deletes anything, and this pair is the ONLY way ' +
-        'to delete a booking over MCP. Shows exactly what disappears: the booking, its ' +
+        'Preview only — prepare_delete never deletes anything, and this pair is the only way ' +
+        'to delete a booking over MCP. Nothing is destroyed over MCP except through a preview the ' +
+        'user confirms with apply_draft; prepare_itinerary_draft follows the same rule for stops. ' +
+        'Shows exactly what disappears: the booking, its ' +
         'itinerary stop (if any), and any linked costs. Linked costs are KEPT and unlinked ' +
         'from the booking by default, exactly like the app\'s own delete review — pass their ' +
         'ids in deleteExpenseIds to delete them too. Call apply_draft with the returned ' +

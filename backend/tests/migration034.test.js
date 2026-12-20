@@ -73,6 +73,8 @@ describe('034_mcp_drafts', () => {
       'bookings_json', 'issues_json', 'planned_effects_json', 'source_json',
       'trip_id', 'booking_fingerprint', 'status', 'status_reason', 'result_json',
       'created_at', 'expires_at', 'applied_at',
+      // 041 (Plan 39 D-39-9) rebuilt the table with the itinerary draft's operations.
+      'operations_json',
     ]);
   });
 

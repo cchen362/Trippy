@@ -536,6 +536,13 @@ function describeIssue(issue) {
   return `${issue.code}${locationPart} — ${issue.message}`;
 }
 
+// Every MCP summary is one sentence of parts joined by "; ". An issue message already ends with a
+// period, so the closing period is added only when the last part does not end with one.
+export function finishSummary(parts) {
+  const text = parts.join('; ');
+  return text.endsWith('.') ? text : `${text}.`;
+}
+
 export function summarizeIssues(issues) {
   const parts = [];
   for (const severity of ['blocker', 'warning', 'info']) {
@@ -566,5 +573,5 @@ export function summarizeDraft({ bookings, issues, plannedEffects, tripRow }) {
     ...summarizeIssues(issues),
   ];
 
-  return `${parts.join('; ')}.`;
+  return finishSummary(parts);
 }

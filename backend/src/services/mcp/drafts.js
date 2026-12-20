@@ -43,7 +43,7 @@ function sweepIfExpired(row) {
   return row;
 }
 
-export function createDraft({ userId, tokenId, idempotencyKey, kind = 'booking', target, bookings, issues, plannedEffects, source, tripId, fingerprint }) {
+export function createDraft({ userId, tokenId, idempotencyKey, kind = 'booking', target, bookings, issues, plannedEffects, source, tripId, fingerprint, operations = null }) {
   const db = getDb();
 
   // UNIQUE(user_id, idempotency_key): an MCP client retrying the same prepare_draft
@@ -62,9 +62,9 @@ export function createDraft({ userId, tokenId, idempotencyKey, kind = 'booking',
   const row = db.prepare(`
     INSERT INTO mcp_drafts (
       user_id, token_id, idempotency_key, kind, target_json, bookings_json, issues_json,
-      planned_effects_json, source_json, trip_id, booking_fingerprint, status, created_at, expires_at
+      planned_effects_json, source_json, trip_id, booking_fingerprint, status, created_at, expires_at, operations_json
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)
     RETURNING *
   `).get(
     userId,
@@ -80,6 +80,7 @@ export function createDraft({ userId, tokenId, idempotencyKey, kind = 'booking',
     fingerprint ?? null,
     now.toISOString(),
     expiresAt,
+    operations === null ? null : JSON.stringify(operations),
   );
 
   return { ...draftToJson(row), reused: false };
@@ -142,5 +143,7 @@ export function draftToJson(row) {
     createdAt: row.created_at,
     expiresAt: row.expires_at,
     appliedAt: row.applied_at,
+    // D-39-9: the stored operations of an itinerary draft; null for the other kinds.
+    operations: row.operations_json ? JSON.parse(row.operations_json) : null,
   };
 }
