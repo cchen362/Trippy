@@ -22,7 +22,9 @@ vi.mock('../src/services/unsplash.js', () => ({
   selectPhoto: vi.fn().mockResolvedValue(null),
   trackDownload: vi.fn(),
 }));
-vi.mock('../src/services/claude.js', () => ({
+// tools.js reads DISCOVERY_CATEGORIES from claude.js, so keep the real constants and stub only the model call.
+vi.mock('../src/services/claude.js', async (importOriginal) => ({
+  ...(await importOriginal()),
   generatePhotoDescriptor: vi.fn().mockResolvedValue(null),
 }));
 

@@ -82,7 +82,7 @@ describe('tools/list', () => {
     try {
       const { tools } = await client.listTools();
       const names = tools.map((t) => t.name).sort();
-      expect(names).toEqual(['apply_draft', 'get_apply_status', 'get_trip', 'list_trips', 'prepare_delete', 'prepare_draft', 'request_upload_ticket']);
+      expect(names).toEqual(['apply_draft', 'get_apply_status', 'get_trip', 'list_trips', 'prepare_delete', 'prepare_draft', 'request_upload_ticket', 'search_places']);
 
       const listTrips = tools.find((t) => t.name === 'list_trips');
       expect(listTrips.inputSchema.properties).toHaveProperty('query');
@@ -442,6 +442,150 @@ describe('schema walker: optional properties are nullable, required properties a
         walk(tool.inputSchema, result, '');
         expect({ tool: tool.name, ...result }).toEqual({ tool: tool.name, optionalMissingNull: [], requiredWithNull: [] });
       }
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+});
+
+describe('get_trip include stops (Plan 39 W1)', () => {
+  it('lists each day\'s stops in display order and implies the days section', async () => {
+    const detail = await createTrip(owner.id, { title: 'Stops Trip', startDate: '2099-05-01', endDate: '2099-05-02' });
+    const tripId = detail.trip.id;
+    const booking = await createBooking(owner.id, tripId, { type: 'hotel', title: 'Hotel Stay' });
+    const day = getDb().prepare('SELECT id FROM days WHERE trip_id = ? ORDER BY date ASC').get(tripId);
+    const insert = getDb().prepare(`
+      INSERT INTO stops (day_id, title, type, sort_order, time, note, duration, booking_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    insert.run(day.id, 'Second', 'food', 2, '12:30', 'a note', '1h', null);
+    insert.run(day.id, 'First', 'experience', 1, null, null, null, null);
+
+    const { client, server } = await connectClient(authInfoFor(owner.id, ['trips:read']));
+    try {
+      const result = await client.callTool({ name: 'get_trip', arguments: { tripId, include: ['stops'] } });
+      const first = result.structuredContent.days[0];
+      expect(first.stops.map((s) => s.title).filter((t) => ['First', 'Second'].includes(t))).toEqual(['First', 'Second']);
+      const second = first.stops.find((s) => s.title === 'Second');
+      expect(second).toMatchObject({ position: first.stops.indexOf(second), time: '12:30', type: 'food', note: 'a note', duration: '1h', bookingLinked: false, bookingId: null });
+      expect(second).toHaveProperty('coordinateSystem');
+      expect(second).toHaveProperty('locationStatus');
+      expect(result.structuredContent.bookings).toBeUndefined();
+      expect(result.content[0].text).toMatch(/Stops: 2099-05-01 \d+/);
+      expect(booking.id).toBeTruthy();
+      expectTextMirrorsStructured(result);
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
+  it('marks a booking-linked stop with its booking id', async () => {
+    const detail = await createTrip(owner.id, { title: 'Linked Trip', startDate: '2099-06-01', endDate: '2099-06-03' });
+    const tripId = detail.trip.id;
+    const booking = await createBooking(owner.id, tripId, { type: 'hotel', title: 'Linked Hotel' });
+    const day = getDb().prepare('SELECT id FROM days WHERE trip_id = ? ORDER BY date ASC').get(tripId);
+    getDb().prepare("INSERT INTO stops (day_id, title, type, sort_order, booking_id) VALUES (?, 'Linked Hotel', 'hotel', 1, ?)").run(day.id, booking.id);
+    const { client, server } = await connectClient(authInfoFor(owner.id, ['trips:read']));
+    try {
+      const result = await client.callTool({ name: 'get_trip', arguments: { tripId, include: ['days', 'stops'] } });
+      const linked = result.structuredContent.days.flatMap((d) => d.stops).filter((s) => s.bookingLinked);
+      expect(linked.length).toBeGreaterThan(0);
+      expect(linked[0].bookingId).toBe(booking.id);
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+});
+
+describe('search_places (Plan 39 W1)', () => {
+  async function seedTrip() {
+    const detail = await createTrip(owner.id, {
+      title: 'Search Trip', startDate: '2099-07-01', endDate: '2099-07-03',
+      destinations: [{ city: 'Kyoto', countryCode: 'JP' }],
+    });
+    return detail.trip.id;
+  }
+
+  function seedCatalogue(cityKey, { generatedAt = "datetime('now')", places = 1, categories = ['essentials'] } = {}) {
+    const db = getDb();
+    const dest = db.prepare(`
+      INSERT INTO discovery_destinations (city_key, country_code, display_name, last_generated_at, generation_count)
+      VALUES (?, 'JP', 'Kyoto', ${generatedAt}, 1) RETURNING id
+    `).get(cityKey);
+    for (let i = 0; i < places; i += 1) {
+      const category = categories[i % categories.length];
+      db.prepare(`
+        INSERT INTO discovery_places (destination_id, category, name, normalized_name, description, why_go, estimated_duration, provenance, status, batch, generated_at)
+        VALUES (?, ?, ?, ?, ?, 'a reason', '~1h', 'unverified', 'active', 0, datetime('now'))
+      `).run(dest.id, category, `Place ${i}`, `place ${i}`, i === 0 ? 'A quiet temple garden' : 'Somewhere');
+    }
+  }
+
+  async function search(tripId, args, scopes = ['trips:read']) {
+    const { client, server } = await connectClient(authInfoFor(owner.id, scopes));
+    try {
+      return await client.callTool({ name: 'search_places', arguments: { tripId, ...args } });
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  }
+
+  it('reports not_generated, stale, fresh and out_of_scope without generating anything', async () => {
+    const tripId = await seedTrip();
+    const unbuilt = await search(tripId, { destination: 'Kyoto' });
+    expect(unbuilt.structuredContent).toMatchObject({ catalogueState: 'not_generated', places: [] });
+    expectTextMirrorsStructured(unbuilt);
+
+    seedCatalogue('kyoto', { generatedAt: "datetime('now', '-40 days')", places: 3 });
+    const stale = await search(tripId, { destination: 'Kyoto' });
+    expect(stale.structuredContent.catalogueState).toBe('stale');
+    expect(stale.structuredContent.places).toHaveLength(3);
+    expect(stale.structuredContent.places[0]).toHaveProperty('placeId');
+    expect(stale.structuredContent.places[0]).toHaveProperty('localName');
+    expect(stale.content[0].text).toMatch(/catalogueState: stale\. Last generated \d{4}-\d{2}-\d{2}\./);
+
+    const out = await search(tripId, { destination: 'Paris' });
+    expect(out.structuredContent.catalogueState).toBe('out_of_scope');
+    expect(out.content[0].text).toMatch(/not one of this trip's destinations/);
+
+    const rows = getDb().prepare('SELECT COUNT(*) AS n FROM discovery_destinations').get().n;
+    expect(rows).toBe(1);
+  });
+
+  it('reports fresh for a complete recent catalogue and caps the list at 20', async () => {
+    const tripId = await seedTrip();
+    const categories = ['essentials', 'culture', 'food', 'nature', 'nightlife', 'hidden_gems', 'architecture', 'wellness'];
+    seedCatalogue('kyoto', { places: 30, categories });
+    const fresh = await search(tripId, { destination: 'Kyoto' });
+    expect(fresh.structuredContent.catalogueState).toBe('fresh');
+    expect(fresh.structuredContent.places).toHaveLength(20);
+    expect(fresh.structuredContent.totalActive).toBe(30);
+  });
+
+  it('filters by query and category, and accepts explicit nulls for the optionals (D-29-3)', async () => {
+    const tripId = await seedTrip();
+    seedCatalogue('kyoto', { places: 4, categories: ['essentials', 'food'] });
+    const byQuery = await search(tripId, { destination: 'Kyoto', query: 'temple garden', category: null });
+    expect(byQuery.structuredContent.places).toHaveLength(1);
+    const byCategory = await search(tripId, { destination: 'Kyoto', query: null, category: 'food' });
+    expect(byCategory.structuredContent.places.every((p) => p.category === 'food')).toBe(true);
+    expect(byCategory.structuredContent.places).toHaveLength(2);
+  });
+
+  it('refuses a token without trips:read and a trip the user cannot read', async () => {
+    const tripId = await seedTrip();
+    const noScope = await search(tripId, { destination: 'Kyoto' }, ['documents:write']);
+    expect(noScope.isError).toBe(true);
+    expect(noScope.structuredContent.error).toBe('insufficient_scope');
+    const { client, server } = await connectClient(authInfoFor(stranger.id, ['trips:read']));
+    try {
+      const result = await client.callTool({ name: 'search_places', arguments: { tripId, destination: 'Kyoto' } });
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent.error).toBe('not_found');
     } finally {
       await client.close();
       await server.close();

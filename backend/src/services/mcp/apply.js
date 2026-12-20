@@ -175,10 +175,12 @@ export async function applyDraft({ userId, draftId, report = async () => {}, sig
       show_in_itinerary: normalized.showInItinerary ? 1 : 0,
     };
 
-    let resolveOptions;
+    // D-39-4: the MCP path never calls Anthropic (Plan 28 cost boundary), so a booking stop gets no photo descriptor.
+    let resolveOptions = { photoDescriptor: false };
     if (newTrip) {
       const startDate = normalized.startDatetime ? normalized.startDatetime.slice(0, 10) : null;
       resolveOptions = {
+        photoDescriptor: false,
         day: startDate && newTripDayDates.has(startDate)
           ? {
             id: null,

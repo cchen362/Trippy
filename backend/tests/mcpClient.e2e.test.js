@@ -24,7 +24,9 @@ vi.mock('../src/services/unsplash.js', () => ({
   selectPhoto: vi.fn().mockResolvedValue(null),
   trackDownload: vi.fn(),
 }));
-vi.mock('../src/services/claude.js', () => ({
+// tools.js reads DISCOVERY_CATEGORIES from claude.js, so keep the real constants and stub only the model call.
+vi.mock('../src/services/claude.js', async (importOriginal) => ({
+  ...(await importOriginal()),
   generatePhotoDescriptor: vi.fn().mockResolvedValue(null),
 }));
 
@@ -170,7 +172,7 @@ describe('SDK client', () => {
     const client = await connect(readToken);
     try {
       const { tools } = await client.listTools();
-      expect(tools.map((t) => t.name).sort()).toEqual(['apply_draft', 'get_apply_status', 'get_trip', 'list_trips', 'prepare_delete', 'prepare_draft', 'request_upload_ticket']);
+      expect(tools.map((t) => t.name).sort()).toEqual(['apply_draft', 'get_apply_status', 'get_trip', 'list_trips', 'prepare_delete', 'prepare_draft', 'request_upload_ticket', 'search_places']);
 
       const result = await client.callTool({ name: 'list_trips', arguments: {} });
       expect(result.isError).toBeFalsy();
@@ -241,7 +243,7 @@ describe('anonymous rate limit', () => {
     const client = await connect(readToken);
     try {
       const { tools } = await client.listTools();
-      expect(tools.length).toBe(7);
+      expect(tools.length).toBe(8);
     } finally {
       await client.close();
     }

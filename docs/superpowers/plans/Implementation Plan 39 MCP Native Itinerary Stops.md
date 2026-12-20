@@ -1,6 +1,6 @@
 # Implementation Plan 39 — MCP Native Itinerary Stops
 
-**Status:** 2026-12-21 — **APPROVED (owner, 2026-12-21). W0 COMPLETE** (§4: all four open items answered; D-39-10's test accepts the seven London sightseeing bookings and rejects every flight and the hotel). **Q-39-7 ruled 2026-12-21 (D-39-15), with two further rulings the same day (D-39-12 revised, D-39-16); nothing is open.** Owner rulings are recorded as D-39-1 … D-39-6, D-39-12, D-39-15 and D-39-16 (§2) and in `docs/DECISIONS.md`. No code changed. Production access was read-only (two listings of the London trip, nothing written). W0's answers to O-39-2, O-39-3 and O-39-4 come from reading the code, which is unambiguous on each; nothing was run against a database copy. W1 is next.
+**Status:** 2026-12-21 — **W1 COMPLETE (branch `plan39-w1`, not merged, not deployed; §5 W1 records what shipped). W2 is next.** APPROVED (owner, 2026-12-21). W0 COMPLETE (§4: all four open items answered; D-39-10's test accepts the seven London sightseeing bookings and rejects every flight and the hotel). **Q-39-7 ruled 2026-12-21 (D-39-15), with two further rulings the same day (D-39-12 revised, D-39-16); nothing is open.** Owner rulings are recorded as D-39-1 … D-39-6, D-39-12, D-39-15 and D-39-16 (§2) and in `docs/DECISIONS.md`. No code changed. Production access was read-only (two listings of the London trip, nothing written). W0's answers to O-39-2, O-39-3 and O-39-4 come from reading the code, which is unambiguous on each; nothing was run against a database copy. W1 is next.
 
 **Origin.** The hosted MCP (Plans 28 and 29) can read trips and write bookings, and nothing else. An external assistant asked to plan a day therefore had one way to put something on the itinerary: create a booking of type `other`. The production trip "London Business Trip" (2027-01-23 → 2027-01-29) carries seven such sightseeing entries for the 24 January Citywalk. They sit in Logistics as if they were reservations, and their itinerary stops are booking-linked, so the co-pilot refuses to touch them and their notes are overwritten whenever the booking is saved.
 
@@ -157,6 +157,8 @@ Every tool call writes one secret-free log line as today; operation contents and
 
 - **O-39-6 — Native transit defects (F-39-25, F-39-26).** Not reachable from this plan after D-39-12, and not fixed in it. They affect transit stops the co-pilot creates. A separate small fix: a transit stop with no booking should not change the map's running city, and trip health should only widen its active range.
 
+- **O-39-7 — `get_trip` has never listed a trip's destinations (found in W1, 2026-12-21; open, not in scope).** `tripSummary` (`services/mcp/tools.js`) reads `trip.destinationsGeo`, which only `listTripsForUser` builds. `getTripDetail` (`services/trips.js`) does not build it, so `get_trip` has returned `destinations: []` for every trip since Plan 28, while `list_trips` is correct. The fix is to build the field in `getTripDetail` from the same derivation the list uses, which also changes the REST trip detail, additively. W1's `search_places` does not depend on it: it names the scope labels it matched against.
+
 ### Q-39-7 — What a stop gets when its pin cannot be confirmed: RULED 2026-12-21
 
 No pin, and the result says so (D-39-15). The owner's condition is that this stays rare; D-39-16 checks pins at preview so a miss is corrected before anything is saved.
@@ -183,6 +185,35 @@ No pin, and the result says so (D-39-15). The owner's condition is that this sta
 **Orchestrator:** Opus 5.5 at high effort. One Sonnet subagent on backend; the extraction and the new tools touch the same files, so they are sequential, not parallel.
 
 **Done when:** backend tests are green, the co-pilot's behaviour is byte-identical on its existing tests, and a real MCP client reads a day's stops and searches a stored catalogue.
+
+**COMPLETE 2026-12-21** on branch `plan39-w1`. Not merged and not deployed; Deploy A ships it with W2 and W3.
+- **Shipped.** `services/itineraryOps.js` holds `COPILOT_RULES` and `MCP_RULES`, `validateOperations` (returns every issue, each with a `code`), `resolveOperations` (takes `signal` and `onProgress`) and `writeOperations`, which refuses to run outside a transaction. `copilotProposals.js` keeps the proposal row, status and memory lines, plus its exports.
+- **MCP operations.** Under `MCP_RULES`:
+  - `add_stop` takes `ref`, `position`, `duration`, `locationQuery` and `photoQuery`.
+  - `update_stop` takes `locationQuery`.
+  - `order_day` exists.
+  - Stop types are `experience`, `food` and `explore`.
+  - One operation is allowed per existing stop.
+- **Photos and pins.** `resolvePhotoUrl` has a `useDescriptor` switch, and `'mcp'` is a generated coordinate source.
+- **New tools.** `get_trip` takes `include: ["stops"]`, and `search_places` is new.
+- **Tests.** 56 files and 1,528 tests pass, against a baseline of 54 and 1,502. The four co-pilot test files are unedited. New: `tests/itineraryOps.test.js` and `tests/mcpCostBoundary.test.js`.
+- **Real client.** MCP Inspector `--cli` 2.6.0 ran against the worktree server on a copy of the dev database.
+  - `tools/list` shows 8 tools.
+  - `get_trip` on "MCP QA" (Kyoto) lists the 2026-11-11 stops in display order, with both hotel stops `bookingLinked: true`.
+  - `search_places` returns `stale` for Kyoto (20 of 100 places; 9 for `query=temple, category=culture`), the same result with explicit `null` optionals, `out_of_scope` for Paris (naming Kyoto) and `not_generated` for Osaka.
+  - Kyoto's `generation_count` was unchanged afterwards, and no Osaka or Paris catalogue row was created.
+- **Deviations from §3, both deliberate.**
+  - Each stop in `get_trip` also carries `coordinateSystem`, because a mainland-China pin may be GCJ-02.
+  - An `add_stop` with a `placeId` may not also carry `locationQuery`, `lat`/`lng` or `photoQuery`, because the catalogue row supplies them (D-39-4). Its `duration` overrides the row's.
+- **Found and fixed: the booking path called the descriptor.** An MCP `apply_draft` creating a hotel or `other` booking resolved that booking's stop photo through the Haiku descriptor. That broke the Plan 28 cost boundary. It now passes `photoDescriptor: false`, and the cost-boundary test fails if that is reverted.
+- **For W2.** Facts the itinerary draft must handle:
+  - Validation tests key presence (`'ref' in op`), so `prepare_itinerary_draft` must strip explicit `null` optionals (D-29-3) before validating.
+  - Under `MCP_RULES`, `move_stop.position` is optional (end of the target day), because a position beside an `order_day` is refused.
+  - `update_stop` with `time: null` cannot clear a time: `writeUpdateStop` uses `input.time ?? existing.time`.
+  - A `locationQuery` change on a `user_confirmed` pin keeps the pin (Plan 25), so the preview's pin report (D-39-16) must say so rather than report a lookup.
+- **Not fixed, recorded as O-39-7 (§4).** `get_trip`'s `trip.destinations` is always empty.
+
+**Orchestrator, as run:** Opus 5.5 at high effort, with one Sonnet subagent. It did the extraction first, reviewed before the second step, and then the MCP rules and tools.
 
 ### W2 — The itinerary draft
 
