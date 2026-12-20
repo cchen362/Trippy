@@ -10,7 +10,7 @@ import { createTrip, eachDate } from '../trips.js';
 import { maxBytesForMediaType } from '../attachments.js';
 import { issueUploadTicket } from './uploads.js';
 import { validateBookingDraft } from './validate.js';
-import { validateDelete, computeDeleteFingerprint } from './prepareDelete.js';
+import { validateDelete, computeDeleteFingerprint, targetBookingIds } from './prepareDelete.js';
 import { getDraftForUser, markDraftStatus, computeBookingFingerprint } from './drafts.js';
 import { applyItineraryDraft } from './itineraryDraft.js';
 
@@ -278,12 +278,13 @@ export async function applyDraft({ userId, draftId, report = async () => {}, sig
 // deleteBooking(userId, bookingId, { deleteExpenseIds }) inside one transaction — the
 // same all-or-nothing unit D-28-3 uses for a booking draft, just with a single
 // destructive call instead of N inserts.
+// D-39-19: the draft names one or more bookings; all go in the one transaction, or none do.
 function applyDeleteDraft({ userId, draft }) {
-  const { bookingId, deleteExpenseIds } = draft.target;
+  const { deleteExpenseIds } = draft.target;
 
   let validation;
   try {
-    validation = validateDelete({ userId, bookingId, deleteExpenseIds });
+    validation = validateDelete({ userId, bookingIds: targetBookingIds(draft.target), deleteExpenseIds });
   } catch (error) {
     // Booking access revoked or the booking deleted elsewhere between prepare and
     // apply — the draft is marked invalid (never leak existence any further than
@@ -301,7 +302,9 @@ function applyDeleteDraft({ userId, draft }) {
     );
   }
 
-  const currentFingerprint = computeDeleteFingerprint(validation.booking, validation.linkedStopIds, validation.linkedExpenseIds);
+  // A draft prepared before D-39-19 was fingerprinted over the whole trip's bookings; it never matches
+  // this per-booking fingerprint and so reads as stale, which is the clean answer (it expires in 30 minutes).
+  const currentFingerprint = computeDeleteFingerprint(validation.bookings);
   if (currentFingerprint !== draft.bookingFingerprint) {
     const reason = 'The booking or its linked costs changed since this draft was prepared. Prepare the draft again.';
     markDraftStatus(draft.id, 'stale', reason);
@@ -309,20 +312,40 @@ function applyDeleteDraft({ userId, draft }) {
   }
 
   const appliedAt = new Date().toISOString();
-  const tripId = validation.booking.tripId;
-  const deletedStopIds = validation.requiredStopIds;
-  const unlinkedStopIds = validation.linkedStopIds.filter((id) => !deletedStopIds.includes(id));
-  const deletedExpenseIds = validation.linkedExpenses.filter((e) => e.effect === 'willDelete').map((e) => e.id);
-  const unlinkedExpenseIds = validation.linkedExpenses.filter((e) => e.effect === 'willUnlink').map((e) => e.id);
+  const tripId = validation.tripId;
+  // Per booking, exactly what deleteBooking removes and unlinks; `deleted` and `unlinked` are the
+  // flat totals, and for a one-booking draft they read as they always have.
+  const perBooking = validation.bookings.map((entry) => {
+    const deletedStopIds = entry.requiredStopIds;
+    return {
+      bookingId: entry.booking.id,
+      deletedStopIds,
+      unlinkedStopIds: entry.linkedStopIds.filter((id) => !deletedStopIds.includes(id)),
+      deletedExpenseIds: entry.linkedExpenses.filter((e) => e.effect === 'willDelete').map((e) => e.id),
+      unlinkedExpenseIds: entry.linkedExpenses.filter((e) => e.effect === 'willUnlink').map((e) => e.id),
+    };
+  });
 
   const applyTxn = getDb().transaction(() => {
-    deleteBooking(userId, bookingId, { deleteExpenseIds: validation.deleteExpenseIds });
+    for (const item of perBooking) {
+      deleteBooking(userId, item.bookingId, { deleteExpenseIds: item.deletedExpenseIds });
+    }
 
     const result = {
       status: 'applied',
       tripId,
-      deleted: { bookingId, stopId: deletedStopIds[0] ?? null, expenseIds: deletedExpenseIds },
-      unlinked: { stopIds: unlinkedStopIds, expenseIds: unlinkedExpenseIds },
+      deleted: {
+        bookingId: perBooking[0].bookingId,
+        bookingIds: perBooking.map((item) => item.bookingId),
+        stopId: perBooking[0].deletedStopIds[0] ?? null,
+        stopIds: perBooking.flatMap((item) => item.deletedStopIds),
+        expenseIds: perBooking.flatMap((item) => item.deletedExpenseIds),
+      },
+      unlinked: {
+        stopIds: perBooking.flatMap((item) => item.unlinkedStopIds),
+        expenseIds: perBooking.flatMap((item) => item.unlinkedExpenseIds),
+      },
+      bookings: perBooking,
     };
     markDraftStatus(draft.id, 'applied', null, { resultJson: JSON.stringify(result), appliedAt });
     return result;

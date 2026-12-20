@@ -14,7 +14,7 @@ import { applyDraft } from './apply.js';
 import { prepareItineraryDraft } from './itineraryDraft.js';
 import { MCP_RULES } from '../itineraryOps.js';
 import { issueUploadTicket, getUploadTicket, uploadUrlFor } from './uploads.js';
-import { validateDelete, computeDeleteFingerprint, summarizeDelete } from './prepareDelete.js';
+import { validateDelete, computeDeleteFingerprint, summarizeDelete, resolveBookingIds, MAX_DELETE_BOOKINGS } from './prepareDelete.js';
 
 // D-29-1: the ONLY place `content` is built in this file. Every return site —
 // success, refusal, not-found, scope error — goes through this constructor so the
@@ -462,6 +462,8 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
     {
       title: 'Preview one or more bookings before they are saved',
       description:
+        'prepare_draft holds bookings and reservations (flights, hotels, trains, tickets with a confirmation); ' +
+        'places to visit belong in prepare_itinerary_draft as itinerary stops. ' +
         'Preview only — prepare_draft never writes anything. It validates the booking(s) ' +
         'against the target trip and returns a draftId, a plain-language summary, and any ' +
         'issues found. Call apply_draft with that draftId only after the user has reviewed ' +
@@ -587,6 +589,8 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
     {
       title: 'Preview a batch of itinerary stop changes before they are saved',
       description:
+        'prepare_itinerary_draft holds places to visit and the order of a day as itinerary stops; ' +
+        'bookings and reservations belong in prepare_draft. ' +
         'Preview only: prepare_itinerary_draft writes nothing to the trip. It validates one batch of ' +
         'stop operations (add_stop, update_stop, move_stop, remove_stop, order_day) against the trip, ' +
         'checks the pin of every added or re-located stop by name and reports each as pinned or ' +
@@ -924,12 +928,14 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
   server.registerTool(
     'prepare_delete',
     {
-      title: 'Preview deleting a booking',
+      title: 'Preview deleting one or more bookings',
       description:
         'Preview only — prepare_delete never deletes anything, and this pair is the only way ' +
         'to delete a booking over MCP. Nothing is destroyed over MCP except through a preview the ' +
         'user confirms with apply_draft; prepare_itinerary_draft follows the same rule for stops. ' +
-        'Shows exactly what disappears: the booking, its ' +
+        `Name one booking in bookingId, or several bookings of one trip in bookingIds (at most ${MAX_DELETE_BOOKINGS}): ` +
+        'the preview lists each one and apply_draft deletes them all in one step, or none. ' +
+        'Shows exactly what disappears: each booking, its ' +
         'itinerary stop (if any), and any linked costs. Linked costs are KEPT and unlinked ' +
         'from the booking by default, exactly like the app\'s own delete review — pass their ' +
         'ids in deleteExpenseIds to delete them too. Call apply_draft with the returned ' +
@@ -941,15 +947,22 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
             type: 'string', minLength: 1, maxLength: 200,
             description: 'A client-generated key. Calling prepare_delete again with the same key returns the original draft rather than creating a second one.',
           },
-          bookingId: { type: 'string' },
+          bookingId: { type: 'string', description: 'One booking to delete. Send this or bookingIds, not both.' },
+          bookingIds: {
+            type: 'array',
+            minItems: 1,
+            maxItems: MAX_DELETE_BOOKINGS,
+            items: { type: 'string' },
+            description: `Several bookings of one trip to delete in one draft, at most ${MAX_DELETE_BOOKINGS}. Send this or bookingId, not both.`,
+          },
           deleteExpenseIds: {
             type: 'array',
             items: { type: 'string' },
-            description: 'Linked expense ids to delete along with the booking. Omitted or empty keeps every linked cost, unlinked from the booking.',
+            description: 'Linked expense ids to delete along with the bookings; each must be linked to one of the named bookings. Omitted or empty keeps every linked cost, unlinked from its booking.',
           },
         },
-        required: ['idempotencyKey', 'bookingId'],
-      })),
+        required: ['idempotencyKey'],
+      }), limitDeferringValidator),
     },
     async (args) => {
       const scopeError = requireScope(scopes, 'trips:write');
@@ -962,35 +975,50 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
 
       let validation;
       try {
-        validation = validateDelete({ userId, bookingId: args?.bookingId, deleteExpenseIds: args?.deleteExpenseIds });
+        const bookingIds = resolveBookingIds({ bookingId: args?.bookingId, bookingIds: args?.bookingIds });
+        validation = validateDelete({ userId, bookingIds, deleteExpenseIds: args?.deleteExpenseIds });
       } catch (error) {
         if (error.code === 'not_found') return bookingNotFoundResult();
         if (error.code === 'invalid_argument') {
-          return errorResult(error.message, { error: error.code, field: 'deleteExpenseIds' });
+          return errorResult(error.message, { error: error.code, field: error.field });
         }
         throw error;
       }
 
-      const fingerprint = validation.applyAllowed
-        ? computeDeleteFingerprint(validation.booking, validation.linkedStopIds, validation.linkedExpenseIds)
-        : null;
+      const fingerprint = validation.applyAllowed ? computeDeleteFingerprint(validation.bookings) : null;
+      const tripId = validation.tripId;
+      const bookingUrl = `${appUrl}/trips/${tripId}/logistics`;
+      // The preview's per-booking entries: what each booking is and exactly what goes with it.
+      const previewBookings = validation.bookings.map((entry) => ({
+        id: entry.booking.id,
+        type: entry.booking.type,
+        title: entry.booking.title,
+        confirmationRef: entry.booking.confirmationRef,
+        startDatetime: entry.booking.startDatetime,
+        url: bookingUrl,
+        linkedStops: entry.linkedStops,
+        linkedExpenses: entry.linkedExpenses,
+        documents: entry.documents,
+      }));
 
       const draft = createDraft({
         userId,
         tokenId,
         idempotencyKey,
         kind: 'delete',
-        target: { tripId: validation.booking.tripId, bookingId: validation.booking.id, deleteExpenseIds: validation.deleteExpenseIds },
-        bookings: [validation.booking],
+        target: { tripId, bookingIds: validation.bookings.map((entry) => entry.booking.id), deleteExpenseIds: validation.deleteExpenseIds },
+        bookings: validation.bookings.map((entry) => entry.booking),
         issues: validation.issues,
-        plannedEffects: { linkedStop: validation.linkedStop, linkedExpenses: validation.linkedExpenses },
+        plannedEffects: { bookings: previewBookings },
         source: { kind: 'manual' },
-        tripId: validation.booking.tripId,
+        tripId,
         fingerprint,
       });
 
       const summary = summarizeDelete(validation);
-      const bookingUrl = `${appUrl}/trips/${validation.booking.tripId}/logistics`;
+      // D-39-19: a one-booking draft keeps the single-booking fields (booking, linkedStop, linkedExpenses)
+      // that clients sent before the list existed; every draft carries `bookings`, one entry per booking.
+      const single = previewBookings.length === 1 ? previewBookings[0] : null;
 
       return toolResult({
         text: summary,
@@ -999,16 +1027,18 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
           expiresAt: draft.expiresAt,
           draftStatus: draft.status,
           kind: 'delete',
-          booking: {
-            id: validation.booking.id,
-            type: validation.booking.type,
-            title: validation.booking.title,
-            confirmationRef: validation.booking.confirmationRef,
-            startDatetime: validation.booking.startDatetime,
-            url: bookingUrl,
-          },
-          linkedStop: validation.linkedStop,
-          linkedExpenses: validation.linkedExpenses,
+          tripId,
+          bookings: previewBookings,
+          ...(single ? {
+            booking: {
+              id: single.id, type: single.type, title: single.title,
+              confirmationRef: single.confirmationRef, startDatetime: single.startDatetime, url: single.url,
+            },
+            linkedStop: single.linkedStops[0] ?? null,
+            linkedExpenses: single.linkedExpenses,
+            documents: single.documents,
+          } : {}),
+          openRepaymentsAggregate: validation.openRepaymentsAggregate,
           issues: validation.issues,
           applyAllowed: validation.applyAllowed,
           summary,

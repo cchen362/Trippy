@@ -140,7 +140,7 @@ function validateSourceShape(source, issues, bookingsLength) {
   };
 }
 
-async function validateOneBooking(booking, index, { tripRow, existingBookingRows, dayDates, targetResolved }) {
+async function validateOneBooking(booking, index, { tripRow, existingBookingRows, dayDates, targetResolved, hasDocument }) {
   const issues = [];
 
   if (!booking || typeof booking !== 'object') {
@@ -321,6 +321,15 @@ async function validateOneBooking(booking, index, { tripRow, existingBookingRows
     }
   }
 
+  // D-39-14: an info note, never a blocker, for an `other` booking that carries no reservation detail.
+  const hasText = (value) => typeof value === 'string' && value.trim() !== '';
+  if (type === 'other' && !hasText(booking.confirmationRef) && !hasText(booking.bookingSource) && !hasDocument) {
+    issues.push({
+      severity: 'info', code: 'other_without_reservation', bookingIndex: index, inSummary: true,
+      message: 'This other booking has no confirmation reference, provider or document. Trippy keeps places to visit as itinerary stops, and bookings hold reservations.',
+    });
+  }
+
   const normalized = {
     type: type ?? null,
     title: typeof booking.title === 'string' ? booking.title.trim() : (booking.title ?? null),
@@ -480,7 +489,8 @@ export async function validateBookingDraft({ userId, target, bookings, source })
     }
 
     for (let i = 0; i < bookings.length; i += 1) {
-      const result = await validateOneBooking(bookings[i], i, { tripRow, existingBookingRows, dayDates, targetResolved });
+      const hasDocument = Boolean(normalizedSource?.sha256) && normalizedSource.sourceBookingIndex === i;
+      const result = await validateOneBooking(bookings[i], i, { tripRow, existingBookingRows, dayDates, targetResolved, hasDocument });
       issues.push(...result.issues);
       normalizedBookings.push(result.normalized);
       if (result.plannedEffect) plannedEffects.push(result.plannedEffect);
@@ -529,6 +539,8 @@ function issueLocation(issue) {
 function describeIssue(issue) {
   const location = issueLocation(issue);
   const locationPart = location ? ` at ${location}` : '';
+  // D-39-14: a note that is itself a fact the reader needs (not a code plus a suggestion) sets inSummary.
+  if (issue.severity === 'info' && issue.inSummary) return `${issue.code}${locationPart} — ${issue.message}`;
   if (issue.severity === 'info') {
     const suggestionPart = issue.suggestion ? ` (suggested: ${issue.suggestion})` : '';
     return `${issue.code}${locationPart}${suggestionPart}`;

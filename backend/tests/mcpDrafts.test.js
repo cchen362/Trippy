@@ -37,6 +37,7 @@ import { addAttachment } from '../src/services/attachments.js';
 import { createToken } from '../src/services/integrationTokens.js';
 import { inviteCollaborator } from '../src/services/collaboration.js';
 import { createTrippyMcpServer } from '../src/services/mcp/server.js';
+import { computeBookingFingerprint } from '../src/services/mcp/drafts.js';
 
 const APP_URL = 'http://localhost:5174';
 const PUBLIC_URL = 'http://localhost:3002/mcp';
@@ -1132,6 +1133,326 @@ describe('W3.5 prepare_delete / apply delete', () => {
       await strangerClient.close();
       await strangerServer.close();
     }
+  });
+});
+
+describe('Plan 39 W4 prepare_delete: several bookings in one draft (D-39-19)', () => {
+  const SCOPES = ['trips:read', 'trips:write'];
+
+  function otherBooking(title, overrides = {}) {
+    return { type: 'other', title, startDatetime: '2099-11-03T10:00:00', ...overrides };
+  }
+
+  async function withClient(run) {
+    const tokenId = tokenFor(owner.id, SCOPES);
+    const { client, server } = await connectClient(authInfoFor(owner.id, SCOPES, tokenId));
+    try {
+      return await run(client);
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  }
+
+  const bookingRowCount = (id) => getDb().prepare('SELECT COUNT(*) AS n FROM bookings WHERE id = ?').get(id).n;
+  const linkedStopCount = (id) => getDb().prepare('SELECT COUNT(*) AS n FROM stops WHERE booking_id = ?').get(id).n;
+
+  it('keeps every other pending delete draft appliable (seven-drafts incident)', async () => {
+    const trip = await futureTrip(owner.id);
+    const created = [];
+    for (let i = 0; i < 4; i += 1) created.push(await createBooking(owner.id, trip.id, otherBooking(`Sight ${i}`)));
+    const survivor = await createBooking(owner.id, trip.id, hotelBooking());
+
+    await withClient(async (client) => {
+      const draftIds = [];
+      for (const [i, booking] of created.entries()) {
+        const prepared = await client.callTool({ name: 'prepare_delete', arguments: { idempotencyKey: `seven-${i}`, bookingId: booking.id } });
+        expect(prepared.structuredContent.applyAllowed).toBe(true);
+        draftIds.push(prepared.structuredContent.draftId);
+      }
+      for (const draftId of draftIds) {
+        const applied = await client.callTool({ name: 'apply_draft', arguments: { draftId } });
+        expect(applied.isError).toBeFalsy();
+        expect(applied.structuredContent.status).toBe('applied');
+      }
+    });
+
+    for (const booking of created) expect(bookingRowCount(booking.id)).toBe(0);
+    expect(bookingRowCount(survivor.id)).toBe(1);
+  });
+
+  it('is not made stale by an unrelated booking being added, edited or deleted on the trip', async () => {
+    const trip = await futureTrip(owner.id);
+    const target = await createBooking(owner.id, trip.id, otherBooking('Target'));
+    const edited = await createBooking(owner.id, trip.id, otherBooking('Edited later'));
+    const removed = await createBooking(owner.id, trip.id, otherBooking('Removed later'));
+
+    await withClient(async (client) => {
+      const prepared = await client.callTool({ name: 'prepare_delete', arguments: { idempotencyKey: 'unrelated-1', bookingId: target.id } });
+      await createBooking(owner.id, trip.id, otherBooking('Added later'));
+      getDb().prepare("UPDATE bookings SET start_datetime = '2099-11-04T10:00:00', confirmation_ref = 'ZZZ' WHERE id = ?").run(edited.id);
+      getDb().prepare('DELETE FROM bookings WHERE id = ?').run(removed.id);
+
+      const applied = await client.callTool({ name: 'apply_draft', arguments: { draftId: prepared.structuredContent.draftId } });
+      expect(applied.structuredContent.status).toBe('applied');
+    });
+    expect(bookingRowCount(target.id)).toBe(0);
+  });
+
+  it('goes stale, deleting nothing, when a named booking is edited between prepare and apply', async () => {
+    const trip = await futureTrip(owner.id);
+    const target = await createBooking(owner.id, trip.id, otherBooking('Target'));
+    const other = await createBooking(owner.id, trip.id, otherBooking('Other target'));
+
+    await withClient(async (client) => {
+      const prepared = await client.callTool({
+        name: 'prepare_delete', arguments: { idempotencyKey: 'edit-1', bookingIds: [target.id, other.id] },
+      });
+      getDb().prepare("UPDATE bookings SET start_datetime = '2099-11-04T10:00:00' WHERE id = ?").run(other.id);
+
+      const applied = await client.callTool({ name: 'apply_draft', arguments: { draftId: prepared.structuredContent.draftId } });
+      expect(applied.isError).toBe(true);
+      expect(applied.structuredContent.error).toBe('stale');
+    });
+    expect(bookingRowCount(target.id)).toBe(1);
+    expect(bookingRowCount(other.id)).toBe(1);
+  });
+
+  it('deletes three bookings of mixed types in one preview and one atomic apply, and replays as already_applied', async () => {
+    const trip = await futureTrip(owner.id);
+    const hotel = await createBooking(owner.id, trip.id, hotelBooking());
+    const flight = await createBooking(owner.id, trip.id, flightBooking());
+    const sight = await createBooking(owner.id, trip.id, otherBooking('British Museum'));
+    const keep = await createBooking(owner.id, trip.id, otherBooking('Keep me', { startDatetime: '2099-11-04T10:00:00' }));
+    const { expense: hotelCost } = createExpense(owner.id, trip.id, {
+      amount: 12000, currency: 'JPY', expenseDate: '2099-11-02', category: 'lodging', title: 'Deposit', bookingId: hotel.id,
+    });
+    const { expense: sightCost } = createExpense(owner.id, trip.id, {
+      amount: 2000, currency: 'JPY', expenseDate: '2099-11-03', category: 'activity', title: 'Entry', bookingId: sight.id,
+      owed: [{ name: 'Sarah', amount: 1000, settled: false }],
+    });
+    const stopsBefore = [hotel, flight, sight].map((b) => linkedStopCount(b.id));
+    expect(stopsBefore.some((n) => n > 0)).toBe(true);
+
+    await withClient(async (client) => {
+      const prepared = await client.callTool({
+        name: 'prepare_delete',
+        arguments: { idempotencyKey: 'multi-1', bookingIds: [hotel.id, flight.id, sight.id], deleteExpenseIds: [sightCost.id] },
+      });
+      const preview = prepared.structuredContent;
+      expect(preview.applyAllowed).toBe(true);
+      expect(preview.bookings.map((b) => b.id)).toEqual([hotel.id, flight.id, sight.id]);
+      expect(preview.booking).toBeUndefined();
+      expect(preview.bookings[0].linkedExpenses.map((e) => [e.id, e.effect])).toEqual([[hotelCost.id, 'willUnlink']]);
+      expect(preview.bookings[2].linkedExpenses[0].effect).toBe('willDelete');
+      expect(preview.bookings[2].linkedExpenses[0].openRepayments).toContain("Sarah's");
+      expect(preview.summary).toContain('Delete 3 bookings');
+      for (const title of ['Hotel Granvia', 'ANA 123', 'British Museum']) expect(preview.summary).toContain(`"${title}"`);
+
+      const applied = await client.callTool({ name: 'apply_draft', arguments: { draftId: preview.draftId } });
+      expect(applied.structuredContent.status).toBe('applied');
+      expect(applied.structuredContent.deleted.bookingIds).toEqual([hotel.id, flight.id, sight.id]);
+      expect(applied.structuredContent.deleted.expenseIds).toEqual([sightCost.id]);
+      expect(applied.structuredContent.unlinked.expenseIds).toEqual([hotelCost.id]);
+      expect(applied.structuredContent.bookings).toHaveLength(3);
+
+      const replay = await client.callTool({ name: 'apply_draft', arguments: { draftId: preview.draftId } });
+      expect(replay.structuredContent.status).toBe('already_applied');
+      expect(replay.structuredContent.deleted.bookingIds).toEqual([hotel.id, flight.id, sight.id]);
+    });
+
+    for (const b of [hotel, flight, sight]) {
+      expect(bookingRowCount(b.id)).toBe(0);
+      expect(linkedStopCount(b.id)).toBe(0);
+    }
+    expect(bookingRowCount(keep.id)).toBe(1);
+    expect(getDb().prepare('SELECT * FROM expenses WHERE id = ?').get(sightCost.id)).toBeUndefined();
+    expect(getDb().prepare('SELECT booking_id FROM expenses WHERE id = ?').get(hotelCost.id).booking_id).toBeNull();
+  });
+
+  it('keeps the single bookingId result fields on a one-booking draft, identical to a one-item list', async () => {
+    const trip = await futureTrip(owner.id);
+    const booking = await createBooking(owner.id, trip.id, hotelBooking());
+
+    await withClient(async (client) => {
+      const single = await client.callTool({ name: 'prepare_delete', arguments: { idempotencyKey: 'one-a', bookingId: booking.id } });
+      const list = await client.callTool({ name: 'prepare_delete', arguments: { idempotencyKey: 'one-b', bookingIds: [booking.id], bookingId: null } });
+      for (const result of [single, list]) {
+        expect(result.structuredContent.booking.id).toBe(booking.id);
+        expect(result.structuredContent.linkedStop.effect).toBe('willDelete');
+        expect(result.structuredContent.bookings).toHaveLength(1);
+      }
+      expect(single.structuredContent.summary).toBe(list.structuredContent.summary);
+      const rowA = getDb().prepare('SELECT target_json, booking_fingerprint FROM mcp_drafts WHERE idempotency_key = ?').get('one-a');
+      const rowB = getDb().prepare('SELECT target_json, booking_fingerprint FROM mcp_drafts WHERE idempotency_key = ?').get('one-b');
+      expect(rowA).toEqual(rowB);
+    });
+  });
+
+  it('refuses both inputs, neither, duplicates, too many, and a list spanning trips, creating no draft', async () => {
+    const trip = await futureTrip(owner.id);
+    const otherTrip = await futureTrip(owner.id, { title: 'Second trip' });
+    const a = await createBooking(owner.id, trip.id, otherBooking('A'));
+    const b = await createBooking(owner.id, otherTrip.id, otherBooking('B'));
+
+    await withClient(async (client) => {
+      const cases = [
+        ['both', { bookingId: a.id, bookingIds: [a.id] }, /not both/],
+        ['neither', {}, /required/],
+        ['dup', { bookingIds: [a.id, a.id] }, /more than once/],
+        ['many', { bookingIds: Array.from({ length: 26 }, (_, i) => `id-${i}`) }, /at most 25/],
+        ['trips', { bookingIds: [a.id, b.id] }, /more than one trip/],
+      ];
+      for (const [name, args, pattern] of cases) {
+        const result = await client.callTool({ name: 'prepare_delete', arguments: { idempotencyKey: `bad-${name}`, ...args } });
+        expect(result.isError, name).toBe(true);
+        expect(result.structuredContent.error, name).toBe('invalid_argument');
+        expect(result.content[0].text, name).toMatch(pattern);
+      }
+      // minItems is not deferred: the SDK's own input check refuses an empty list before the handler runs.
+      const empty = await client.callTool({ name: 'prepare_delete', arguments: { idempotencyKey: 'bad-empty', bookingIds: [] } });
+      expect(empty.isError).toBe(true);
+      const missing = await client.callTool({ name: 'prepare_delete', arguments: { idempotencyKey: 'bad-missing', bookingIds: [a.id, 'nope'] } });
+      expect(missing.structuredContent.error).toBe('not_found');
+      expect(getDb().prepare("SELECT COUNT(*) AS n FROM mcp_drafts WHERE idempotency_key LIKE 'bad-%'").get().n).toBe(0);
+
+      const listed = (await client.listTools()).tools.find((t) => t.name === 'prepare_delete');
+      expect(listed.inputSchema.properties.bookingIds.maxItems).toBe(25);
+    });
+  });
+
+  it('accepts an expense linked to any named booking and names one linked to none', async () => {
+    const trip = await futureTrip(owner.id);
+    const a = await createBooking(owner.id, trip.id, otherBooking('A'));
+    const b = await createBooking(owner.id, trip.id, otherBooking('B'));
+    const c = await createBooking(owner.id, trip.id, otherBooking('C'));
+    const mk = (bookingId) => createExpense(owner.id, trip.id, {
+      amount: 1000, currency: 'JPY', expenseDate: '2099-11-03', category: 'activity', bookingId,
+    }).expense;
+    const onB = mk(b.id);
+    const onC = mk(c.id);
+
+    await withClient(async (client) => {
+      const ok = await client.callTool({ name: 'prepare_delete', arguments: { idempotencyKey: 'exp-ok', bookingIds: [a.id, b.id], deleteExpenseIds: [onB.id] } });
+      expect(ok.structuredContent.applyAllowed).toBe(true);
+
+      const bad = await client.callTool({ name: 'prepare_delete', arguments: { idempotencyKey: 'exp-bad', bookingIds: [a.id, b.id], deleteExpenseIds: [onC.id] } });
+      expect(bad.structuredContent.applyAllowed).toBe(false);
+      expect(bad.structuredContent.issues[0]).toMatchObject({ code: 'expense_not_linked', expenseId: onC.id });
+      expect(bad.structuredContent.summary).toContain(onC.id);
+    });
+  });
+
+  it('names each booking\'s documents in the preview, deletes them on apply, and goes stale when one is added or removed', async () => {
+    const trip = await futureTrip(owner.id);
+    const withDocs = await createBooking(owner.id, trip.id, flightBooking());
+    const plain = await createBooking(owner.id, trip.id, otherBooking('No documents'));
+    const attach = (bookingId, filename, text) => addAttachment(owner.id, bookingId, {
+      mediaType: 'image/png', filename, content: Buffer.from(text).toString('base64'),
+    });
+    attach(withDocs.id, 'ticket.png', 'one');
+    attach(withDocs.id, 'receipt.png', 'two');
+    const docCount = (id) => getDb().prepare('SELECT COUNT(*) AS n FROM booking_attachments WHERE booking_id = ?').get(id).n;
+
+    await withClient(async (client) => {
+      const prepared = await client.callTool({ name: 'prepare_delete', arguments: { idempotencyKey: 'docs-1', bookingIds: [withDocs.id, plain.id] } });
+      const preview = prepared.structuredContent;
+      expect(preview.bookings[0].documents.map((d) => d.filename).sort()).toEqual(['receipt.png', 'ticket.png']);
+      expect(Object.keys(preview.bookings[0].documents[0]).sort()).toEqual(['filename', 'id']);
+      expect(preview.bookings[1].documents).toEqual([]);
+      expect(preview.summary).toContain('2 documents deleted with it');
+      expect(preview.summary.match(/documents? deleted with it/g)).toHaveLength(1);
+
+      // A document attached after the preview makes the draft stale and deletes nothing.
+      attach(plain.id, 'late.png', 'three');
+      const stale = await client.callTool({ name: 'apply_draft', arguments: { draftId: preview.draftId } });
+      expect(stale.structuredContent.error).toBe('stale');
+      expect(bookingRowCount(withDocs.id)).toBe(1);
+
+      // A document removed after the preview does too.
+      const second = await client.callTool({ name: 'prepare_delete', arguments: { idempotencyKey: 'docs-2', bookingId: withDocs.id } });
+      getDb().prepare('DELETE FROM booking_attachments WHERE booking_id = ? AND filename = ?').run(withDocs.id, 'receipt.png');
+      const stale2 = await client.callTool({ name: 'apply_draft', arguments: { draftId: second.structuredContent.draftId } });
+      expect(stale2.structuredContent.error).toBe('stale');
+
+      const third = await client.callTool({ name: 'prepare_delete', arguments: { idempotencyKey: 'docs-3', bookingIds: [withDocs.id, plain.id] } });
+      expect(third.structuredContent.summary).toContain('1 document deleted with it');
+      const applied = await client.callTool({ name: 'apply_draft', arguments: { draftId: third.structuredContent.draftId } });
+      expect(applied.structuredContent.status).toBe('applied');
+    });
+    expect(docCount(withDocs.id)).toBe(0);
+    expect(docCount(plain.id)).toBe(0);
+    expect(getDb().prepare('SELECT COUNT(*) AS n FROM booking_attachments').get().n).toBe(0);
+  });
+
+  it('answers stale, cleanly and deleting nothing, for a draft prepared by the old single-booking code', async () => {
+    const trip = await futureTrip(owner.id);
+    const booking = await createBooking(owner.id, trip.id, otherBooking('Old shape'));
+    const tokenId = tokenFor(owner.id, SCOPES);
+    const db = getDb();
+    // The old fingerprint: the trip-wide booking fingerprint plus the linked stop and expense ids.
+    const stopIds = db.prepare('SELECT id FROM stops WHERE booking_id = ?').all(booking.id).map((r) => r.id).sort().join(',');
+    const oldFingerprint = createHash('sha256').update(`${computeBookingFingerprint(trip.id)}::${stopIds}::`).digest('hex');
+    const now = new Date();
+    const row = db.prepare(`
+      INSERT INTO mcp_drafts (user_id, token_id, idempotency_key, kind, target_json, bookings_json, issues_json,
+        planned_effects_json, source_json, trip_id, booking_fingerprint, status, created_at, expires_at)
+      VALUES (?, ?, 'old-shape', 'delete', ?, '[]', '[]', '{}', '{"kind":"manual"}', ?, ?, 'pending', ?, ?)
+      RETURNING id
+    `).get(owner.id, tokenId, JSON.stringify({ tripId: trip.id, bookingId: booking.id, deleteExpenseIds: [] }), trip.id, oldFingerprint,
+      now.toISOString(), new Date(now.getTime() + 60000).toISOString());
+
+    await withClient(async (client) => {
+      const applied = await client.callTool({ name: 'apply_draft', arguments: { draftId: row.id } });
+      expect(applied.isError).toBe(true);
+      expect(applied.structuredContent.error).toBe('stale');
+    });
+    expect(bookingRowCount(booking.id)).toBe(1);
+    expect(db.prepare('SELECT status FROM mcp_drafts WHERE id = ?').get(row.id).status).toBe('stale');
+  });
+});
+
+describe('Plan 39 W4 the sightseeing note (D-39-14)', () => {
+  const SCOPES = ['trips:read', 'trips:write'];
+
+  async function noteFor(booking, source = manualSource()) {
+    const trip = await futureTrip(owner.id);
+    const tokenId = tokenFor(owner.id, SCOPES);
+    const { client, server } = await connectClient(authInfoFor(owner.id, SCOPES, tokenId));
+    try {
+      const result = await client.callTool({
+        name: 'prepare_draft',
+        arguments: { idempotencyKey: `note-${Math.random()}`, target: { tripId: trip.id }, bookings: [booking], source },
+      });
+      return result.structuredContent;
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  }
+
+  const sightseeing = { type: 'other', title: 'Tower Bridge', startDatetime: '2099-11-03T10:00:00' };
+
+  it('adds an info note, never a blocker, to an other booking with no reservation detail', async () => {
+    const draft = await noteFor(sightseeing);
+    const note = draft.issues.find((i) => i.code === 'other_without_reservation');
+    expect(note.severity).toBe('info');
+    expect(note.message).toContain('places to visit as itinerary stops');
+    expect(draft.applyAllowed).toBe(true);
+    expect(draft.summary).toContain('1 note: other_without_reservation');
+    expect(draft.summary).toContain('itinerary stops');
+  });
+
+  it('adds no note for a real reservation, a provider, a document, or another type', async () => {
+    for (const booking of [
+      { ...sightseeing, confirmationRef: 'TKT-1' },
+      { ...sightseeing, bookingSource: 'Tiqets' },
+    ]) {
+      expect((await noteFor(booking)).issues.some((i) => i.code === 'other_without_reservation')).toBe(false);
+    }
+    const withDoc = await noteFor(sightseeing, { kind: 'pdf', sha256: 'a'.repeat(64), mediaType: 'application/pdf', sizeBytes: 100 });
+    expect(withDoc.issues.some((i) => i.code === 'other_without_reservation')).toBe(false);
+    expect((await noteFor(hotelBooking())).issues.some((i) => i.code === 'other_without_reservation')).toBe(false);
   });
 });
 

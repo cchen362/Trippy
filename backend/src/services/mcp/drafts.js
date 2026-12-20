@@ -16,7 +16,12 @@ export const DRAFT_TTL_MS = 30 * 60 * 1000;
 // apply path. This fingerprint instead covers exactly what a booking draft can go
 // stale over — the trip's day dates (so a re-seeded day range invalidates it) and
 // every existing booking's identity/schedule fields, ordered by id for stability.
-// Never widen computeTripFingerprint to also serve this case.
+// Never widen computeTripFingerprint to also serve this case. A delete draft does not use this
+// trip-wide fingerprint (D-39-19): see computeDeleteFingerprint in prepareDelete.js.
+export function bookingFingerprintPart(b) {
+  return `${b.id}|${b.type}|${b.confirmation_ref ?? ''}|${b.start_datetime ?? ''}|${b.end_datetime ?? ''}|${b.origin ?? ''}|${b.destination ?? ''}`;
+}
+
 export function computeBookingFingerprint(tripId) {
   const db = getDb();
   const days = db.prepare('SELECT date FROM days WHERE trip_id = ? ORDER BY date ASC, id ASC').all(tripId);
@@ -26,9 +31,7 @@ export function computeBookingFingerprint(tripId) {
     SELECT id, type, confirmation_ref, start_datetime, end_datetime, origin, destination
     FROM bookings WHERE trip_id = ? ORDER BY id ASC
   `).all(tripId);
-  const bookingPart = bookings
-    .map((b) => `${b.id}|${b.type}|${b.confirmation_ref ?? ''}|${b.start_datetime ?? ''}|${b.end_datetime ?? ''}|${b.origin ?? ''}|${b.destination ?? ''}`)
-    .join(';');
+  const bookingPart = bookings.map(bookingFingerprintPart).join(';');
 
   return createHash('sha256').update(`${dayPart}::${bookingPart}`).digest('hex');
 }
