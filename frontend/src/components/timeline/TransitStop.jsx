@@ -1,5 +1,8 @@
 import { useEffect, useState } from 'react';
 import { dayDisplayLabel } from '../../utils/dayGeo.js';
+import NavigateIcon from '../today/NavigateIcon.jsx';
+import NoteText from './NoteText.jsx';
+import { noteEditRows } from '../../utils/noteLinks.js';
 
 const monoStyle = {
   fontFamily: "'DM Mono', monospace",
@@ -12,13 +15,19 @@ const monoStyle = {
   padding: 0,
 };
 
-export default function TransitStop({ stop, index, expanded, onExpand, onDelete, onUpdate, days, onMove, dragHandleProps }) {
+export default function TransitStop({ stop, index, expanded, onExpand, onDelete, onUpdate, days, onMove, dragHandleProps, mapConfig }) {
   const [action, setAction] = useState(null); // null | 'delete' | 'move'
   const [noteValue, setNoteValue] = useState(stop.note || '');
   const [noteDirty, setNoteDirty] = useState(false);
+  const [editingNote, setEditingNote] = useState(false);
+  const [focusNote, setFocusNote] = useState(false);
 
   useEffect(() => {
-    if (!expanded) setAction(null);
+    if (!expanded) {
+      setAction(null);
+      // A dirty note is saved by its own blur; only a clean one leaves edit mode here.
+      if (!noteDirty) { setEditingNote(false); setFocusNote(false); }
+    }
   }, [expanded]);
 
   useEffect(() => {
@@ -26,10 +35,12 @@ export default function TransitStop({ stop, index, expanded, onExpand, onDelete,
   }, [stop.note]);
 
   const handleNoteBlur = async () => {
-    if (!noteDirty) return;
+    if (!noteDirty) { setEditingNote(false); setFocusNote(false); return; }
     try {
       await onUpdate(stop.id, { note: noteValue });
       setNoteDirty(false);
+      setEditingNote(false);
+      setFocusNote(false);
     } catch {
       // Failed save: keep noteDirty true so the value isn't silently discarded.
       // The failure is surfaced by the shared TripPage banner via useStops onError.
@@ -87,6 +98,7 @@ export default function TransitStop({ stop, index, expanded, onExpand, onDelete,
                 </h3>
               </button>
               <span style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                <NavigateIcon stop={stop} label={stop.title} mapConfig={mapConfig} tone="quiet" />
                 {stop.time && (
                   <span style={{
                     fontFamily: "'DM Mono', monospace",
@@ -120,32 +132,50 @@ export default function TransitStop({ stop, index, expanded, onExpand, onDelete,
                 </span>
               </span>
             </div>
+            {!expanded && stop.note && <NoteText text={stop.note} clampLines={2} />}
           </div>
 
           {expanded && (
             <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid rgba(240,234,216,0.10)' }}>
-              <textarea
-                value={noteValue}
-                onChange={(e) => { setNoteValue(e.target.value); setNoteDirty(true); }}
-                onBlur={handleNoteBlur}
-                placeholder="Add notes, seat number, platform, directions..."
-                rows={3}
-                style={{
-                  width: '100%',
-                  background: 'transparent',
-                  border: 'none',
-                  borderBottom: '1px solid rgba(240,234,216,0.14)',
-                  color: 'var(--cream-dim)',
-                  fontFamily: "'Cormorant Garamond', serif",
-                  fontSize: '17px',
-                  lineHeight: 1.6,
-                  resize: 'none',
-                  outline: 'none',
-                  paddingBottom: '8px',
-                  marginBottom: '8px',
-                  boxSizing: 'border-box',
-                }}
-              />
+              {(editingNote || noteDirty || !noteValue.trim()) ? (
+                <textarea
+                  value={noteValue}
+                  onChange={(e) => { setNoteValue(e.target.value); setNoteDirty(true); }}
+                  onBlur={handleNoteBlur}
+                  onFocus={(e) => {
+                    if (focusNote) e.target.setSelectionRange(e.target.value.length, e.target.value.length);
+                  }}
+                  autoFocus={focusNote}
+                  placeholder="Add notes, seat number, platform, directions..."
+                  rows={noteEditRows(noteValue)}
+                  style={{
+                    width: '100%',
+                    background: 'transparent',
+                    border: 'none',
+                    borderBottom: '1px solid rgba(240,234,216,0.14)',
+                    color: 'var(--cream-dim)',
+                    fontFamily: "'Cormorant Garamond', serif",
+                    fontSize: '17px',
+                    lineHeight: 1.6,
+                    resize: 'none',
+                    outline: 'none',
+                    paddingBottom: '8px',
+                    marginBottom: '8px',
+                    boxSizing: 'border-box',
+                  }}
+                />
+              ) : (
+                <div style={{ marginBottom: '8px' }}>
+                  <NoteText text={noteValue} clampLines={6} />
+                  <button
+                    type="button"
+                    onClick={() => { setFocusNote(true); setEditingNote(true); }}
+                    style={{ ...monoStyle, fontSize: '10px', letterSpacing: '0.2em', color: 'var(--cream-mute)', minHeight: '44px', display: 'block' }}
+                  >
+                    Edit note
+                  </button>
+                </div>
+              )}
 
               <div style={{ marginTop: '8px' }}>
                 {action === null && (

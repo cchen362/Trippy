@@ -1518,3 +1518,10 @@ select {
     gap: 8px;
   }
 }
+
+/* Stop notes (Plan 39 W3): CSS-only clamp so the full text stays in the DOM. */
+.note-text-clamped {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

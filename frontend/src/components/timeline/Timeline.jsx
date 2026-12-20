@@ -16,6 +16,7 @@ function TimelineItem({
   onReorder,
   isCoarsePointer,
   onOpenCopilot,
+  mapConfig,
 }) {
   const dragControls = useDragControls();
   const dragHandleProps = {
@@ -53,6 +54,7 @@ function TimelineItem({
             days={days}
             onMove={onMove}
             dragHandleProps={dragHandleProps}
+            mapConfig={mapConfig}
           />
         ) : (
           <StopCard
@@ -65,6 +67,7 @@ function TimelineItem({
             onMove={onMove}
             dragHandleProps={dragHandleProps}
             onOpenCopilot={onOpenCopilot}
+            mapConfig={mapConfig}
           />
         )}
       </motion.div>
@@ -72,7 +75,7 @@ function TimelineItem({
   );
 }
 
-export default function Timeline({ day, onReorder, saving, onDelete, onUpdate, days, onMove, onOpenCopilot }) {
+export default function Timeline({ day, onReorder, saving, onDelete, onUpdate, days, onMove, onOpenCopilot, mapConfig }) {
   const [expandedId, setExpandedId] = useState(null);
   const [items, setItems] = useState(day?.stops || []);
   const itemsRef = useRef(items);
@@ -109,6 +112,7 @@ export default function Timeline({ day, onReorder, saving, onDelete, onUpdate, d
             onReorder={() => onReorder(itemsRef.current.map((item) => item.id))}
             isCoarsePointer={isCoarsePointer}
             onOpenCopilot={onOpenCopilot}
+            mapConfig={mapConfig}
           />
         ))}
       </Reorder.Group>

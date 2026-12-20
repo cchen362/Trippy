@@ -8,6 +8,7 @@ import Timeline from '../components/timeline/Timeline.jsx';
 import DiscoveryPanel from '../components/discovery/DiscoveryPanel.jsx';
 import { tripsApi } from '../services/tripsApi.js';
 import { bookingsApi } from '../services/bookingsApi.js';
+import { useMapData } from '../hooks/useMapData.js';
 import { useTripContext } from './TripPage.jsx';
 
 export default function PlanTab() {
@@ -23,6 +24,8 @@ export default function PlanTab() {
     reportError,
     openCopilot,
   } = useTripContext();
+  const { mapConfig, mapConfigByDay } = useMapData(trip?.id);
+  const dayMapConfig = mapConfigByDay[activeDay?.id] ?? mapConfig;
   const { reorderStops, createStop, saving, deleteStop, updateStop } = stopActions;
 
   const [discoveryOpen, setDiscoveryOpen] = useState(false);
@@ -142,7 +145,7 @@ export default function PlanTab() {
           dayNumber={days.findIndex((day) => day.id === activeDayId) + 1}
           onCityOverride={handleCityOverride}
         />
-        <Timeline day={activeDay} onReorder={handleReorder} saving={saving} onDelete={handleDeleteStop} onUpdate={updateStop} days={days} onMove={handleMove} onOpenCopilot={openCopilot} />
+        <Timeline day={activeDay} onReorder={handleReorder} saving={saving} onDelete={handleDeleteStop} onUpdate={updateStop} days={days} onMove={handleMove} onOpenCopilot={openCopilot} mapConfig={dayMapConfig} />
       </motion.div>
 
       <AnimatePresence>

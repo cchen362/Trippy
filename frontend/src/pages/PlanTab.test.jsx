@@ -28,6 +28,10 @@ vi.mock('./TripPage.jsx', () => ({
   useTripContext: () => mockContext,
 }));
 
+vi.mock('../hooks/useMapData.js', () => ({
+  useMapData: () => ({ mapConfig: null, mapConfigByDay: {} }),
+}));
+
 // Timeline/DayHeader/DayTabs are presentational leaves that just wire props
 // through to StopCard — stubbed here so the test exercises only PlanTab's
 // own handleMove wiring, not Timeline's dnd-kit reorder machinery.

@@ -243,3 +243,79 @@ describe('StopCard — photo swap (Plan 10 Wave 4 §4.1)', () => {
     }));
   });
 });
+
+describe('StopCard — notes (Plan 39 W3)', () => {
+  const NOTE = 'Shoot from the bridge.\nhttps://a.com/tips today';
+
+  it('collapsed card with a note shows it with a safe link', () => {
+    renderCard({ expanded: false, stop: { ...STOP, note: NOTE } });
+    expect(screen.getByTestId('note-text')).toHaveTextContent('Shoot from the bridge.');
+    const link = screen.getByRole('link', { name: 'https://a.com/tips' });
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('collapsed card with no note renders no note element', () => {
+    renderCard({ expanded: false });
+    expect(screen.queryByTestId('note-text')).not.toBeInTheDocument();
+  });
+
+  it('expanded card with a note shows the read view and Edit note, no textarea', () => {
+    renderCard({ stop: { ...STOP, note: NOTE } });
+    expect(screen.getAllByTestId('note-text')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: /edit note/i })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+  });
+
+  it('Edit note opens a focused textarea; blur saves and returns to the read view', async () => {
+    const onUpdate = vi.fn(() => Promise.resolve());
+    renderCard({ stop: { ...STOP, note: 'old' }, onUpdate });
+    fireEvent.click(screen.getByRole('button', { name: /edit note/i }));
+    const box = screen.getByRole('textbox');
+    expect(box).toHaveValue('old');
+    expect(box).toHaveFocus();
+
+    fireEvent.change(box, { target: { value: 'new note' } });
+    fireEvent.blur(box);
+    expect(onUpdate).toHaveBeenCalledWith('stop-1', { note: 'new note' });
+    await waitFor(() => expect(screen.queryByRole('textbox')).not.toBeInTheDocument());
+    expect(screen.getByTestId('note-text')).toHaveTextContent('new note');
+  });
+
+  it('stays in edit mode when the save fails', async () => {
+    const onUpdate = vi.fn(() => Promise.reject(new Error('nope')));
+    renderCard({ stop: { ...STOP, note: 'old' }, onUpdate });
+    fireEvent.click(screen.getByRole('button', { name: /edit note/i }));
+    const box = screen.getByRole('textbox');
+    fireEvent.change(box, { target: { value: 'changed' } });
+    fireEvent.blur(box);
+    await waitFor(() => expect(onUpdate).toHaveBeenCalled());
+    expect(screen.getByRole('textbox')).toHaveValue('changed');
+  });
+
+  it('expanded card with an empty note shows the textarea directly', () => {
+    renderCard();
+    expect(screen.getByRole('textbox')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /edit note/i })).not.toBeInTheDocument();
+  });
+
+  it('clicking a link in the note does not toggle the card', () => {
+    const onToggle = vi.fn();
+    renderCard({ expanded: false, onToggle, stop: { ...STOP, note: NOTE } });
+    fireEvent.click(screen.getByRole('link'));
+    expect(onToggle).not.toHaveBeenCalled();
+  });
+});
+
+describe('StopCard — Navigate (Plan 39 W3)', () => {
+  it('shows a Navigate link for a located stop', () => {
+    renderCard({ expanded: false, stop: { ...STOP, lat: 51.5, lng: -0.12, countryCode: 'GB' } });
+    const link = screen.getByRole('link', { name: /navigate to fushimi inari/i });
+    expect(link.getAttribute('href')).toMatch(/^https:\/\/www\.google\.com\/maps\/search\/\?api=1&query=51\.5,-0\.12/);
+  });
+
+  it('shows no Navigate link without coordinates', () => {
+    renderCard({ expanded: false, stop: { ...STOP, lat: null, lng: null, countryCode: 'GB' } });
+    expect(screen.queryByRole('link', { name: /navigate to/i })).not.toBeInTheDocument();
+  });
+});

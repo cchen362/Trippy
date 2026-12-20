@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
+import NoteText from '../components/timeline/NoteText.jsx';
 import LoadingScreen from '../components/common/LoadingScreen.jsx';
 import { tripsApi } from '../services/tripsApi.js';
 import { dayDisplayLabel } from '../utils/dayGeo.js';
@@ -69,11 +70,7 @@ function StopPreview({ stop, index }) {
         <h3 className="font-display italic text-2xl mb-2" style={{ color: 'var(--cream)' }}>
           {stop.title}
         </h3>
-        {stop.note && (
-          <p className="font-body text-lg leading-relaxed" style={{ color: 'var(--cream-dim)' }}>
-            {stop.note}
-          </p>
-        )}
+        <NoteText text={stop.note} clampLines={4} style={{ fontSize: '18px' }} />
         <div className="flex flex-wrap gap-2 mt-4">
           {stop.duration && <span className="pill">{stop.duration}</span>}
           {stop.bestTime && <span className="pill">{stop.bestTime}</span>}
