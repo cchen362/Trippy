@@ -51,10 +51,20 @@ export function resolveBookingIds({ bookingId, bookingIds }) {
   const hasMany = bookingIds !== undefined && bookingIds !== null;
   if (hasOne && hasMany) throw invalidArgument('Send either bookingId or bookingIds, not both.', 'bookingIds');
   if (!hasOne && !hasMany) throw invalidArgument('bookingIds (or bookingId) is required.', 'bookingIds');
-  const list = hasOne ? [bookingId] : bookingIds;
-  if (!Array.isArray(list) || list.length === 0 || list.some((id) => typeof id !== 'string' || id.length === 0)) {
-    throw invalidArgument('bookingIds must be a non-empty array of booking ids.', 'bookingIds');
+  // Each message names the field the client actually sent, so a bad bookingId is never reported as bookingIds.
+  if (hasOne && (typeof bookingId !== 'string' || bookingId.length === 0)) {
+    throw invalidArgument(
+      bookingId === '' ? 'bookingId is empty; send the id of the booking to delete.' : 'bookingId must be a booking id string.',
+      'bookingId',
+    );
   }
+  if (hasMany) {
+    if (!Array.isArray(bookingIds)) throw invalidArgument('bookingIds must be an array of booking ids.', 'bookingIds');
+    if (bookingIds.length === 0) throw invalidArgument('bookingIds is empty; name at least one booking id.', 'bookingIds');
+    const badIndex = bookingIds.findIndex((id) => typeof id !== 'string' || id.length === 0);
+    if (badIndex !== -1) throw invalidArgument(`bookingIds[${badIndex}] must be a non-empty booking id string.`, 'bookingIds');
+  }
+  const list = hasOne ? [bookingId] : bookingIds;
   if (list.length > MAX_DELETE_BOOKINGS) {
     throw invalidArgument(`bookingIds holds ${list.length} ids; one delete draft names at most ${MAX_DELETE_BOOKINGS}.`, 'bookingIds');
   }

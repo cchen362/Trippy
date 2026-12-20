@@ -18,6 +18,9 @@ const monoStyle = {
   padding: 0,
 };
 
+// The backend refuses a photo search shorter than this.
+const MIN_PHOTO_QUERY_LENGTH = 2;
+
 const noPinChipStyle = {
   marginTop: 4,
   display: 'inline-flex',
@@ -72,6 +75,9 @@ export default function StopCard({ stop, expanded, onToggle, onDelete, onUpdate,
   const [focusNote, setFocusNote] = useState(false);
   const [editingTime, setEditingTime] = useState(false);
   const [moving, setMoving] = useState(false);
+  // photoSearch is the search being shown ({ query, run }); run changes on every submit so the same words can be retried.
+  const [photoSearch, setPhotoSearch] = useState(null);
+  const [photoDraft, setPhotoDraft] = useState('');
   const [photoCandidates, setPhotoCandidates] = useState([]);
   const [photoLoading, setPhotoLoading] = useState(false);
   const [photoError, setPhotoError] = useState(false);
@@ -97,7 +103,7 @@ export default function StopCard({ stop, expanded, onToggle, onDelete, onUpdate,
   }, [stop.note]);
 
   useEffect(() => {
-    if (action !== 'photo' || !expanded) {
+    if (action !== 'photo' || !expanded || !photoSearch) {
       setPhotoCandidates([]);
       setPhotoError(false);
       setPhotoLoading(false);
@@ -106,7 +112,7 @@ export default function StopCard({ stop, expanded, onToggle, onDelete, onUpdate,
     let ignore = false;
     setPhotoLoading(true);
     setPhotoError(false);
-    unsplashService.search(stop.photoQuery || stop.title)
+    unsplashService.search(photoSearch.query)
       .then((data) => {
         if (ignore) return;
         const photos = (data?.photos || []).filter((p) => p.id !== stop.unsplashPhotoId).slice(0, 8);
@@ -121,7 +127,7 @@ export default function StopCard({ stop, expanded, onToggle, onDelete, onUpdate,
         setPhotoLoading(false);
       });
     return () => { ignore = true; };
-  }, [action, expanded, stop.photoQuery, stop.title, stop.unsplashPhotoId]);
+  }, [action, expanded, photoSearch, stop.unsplashPhotoId]);
 
   const handleNoteBlur = async () => {
     if (!noteDirty) { setEditingNote(false); setFocusNote(false); return; }
@@ -160,6 +166,23 @@ export default function StopCard({ stop, expanded, onToggle, onDelete, onUpdate,
     }
   };
 
+  // Opening starts from the stored query, so the first results are the ones the card has always offered.
+  function openPhotoPicker() {
+    const initial = stop.photoQuery || stop.title;
+    setPhotoDraft(initial);
+    setPhotoSearch({ query: initial, run: 0 });
+    setAction('photo');
+  }
+
+  // Searches only on submit, never per keystroke: Unsplash calls are rate-limited.
+  function submitPhotoSearch(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    const query = photoDraft.trim();
+    if (query.length < MIN_PHOTO_QUERY_LENGTH || applyingPhotoId !== null) return;
+    setPhotoSearch((current) => ({ query, run: (current?.run ?? 0) + 1 }));
+  }
+
   async function handleSelectPhoto(p) {
     if (applyingPhotoId !== null) return;
     setApplyingPhotoId(p.id);
@@ -168,7 +191,8 @@ export default function StopCard({ stop, expanded, onToggle, onDelete, onUpdate,
         unsplashPhotoUrl: p.url,
         unsplashPhotoId: p.id,
         photoAttribution: { photographer: p.photographer, photographerUrl: p.photographerUrl, unsplashUrl: p.unsplashUrl },
-        photoQuery: stop.photoQuery || stop.title,
+        // The query that produced this photo, so the next open starts from a query that worked.
+        photoQuery: photoSearch?.query || stop.photoQuery || stop.title,
         photoDownloadLocation: p.downloadLocation,
       });
       setAction(null);
@@ -373,7 +397,7 @@ export default function StopCard({ stop, expanded, onToggle, onDelete, onUpdate,
                         </button>
                       )}
                       {stop.type !== 'transit' && (
-                        <button type="button" onClick={() => setAction('photo')}
+                        <button type="button" onClick={openPhotoPicker}
                           style={{ ...monoStyle, color: 'rgba(240,234,216,0.35)' }}>
                           Photo →
                         </button>
@@ -448,8 +472,56 @@ export default function StopCard({ stop, expanded, onToggle, onDelete, onUpdate,
                         color: 'rgba(240,234,216,0.35)',
                         margin: '0 0 8px 0',
                       }}>
-                        {photoLoading ? 'Loading…' : photoError ? 'No photos found' : 'Choose photo'}
+                        {photoLoading ? 'Loading…'
+                          : photoError ? 'Photos unavailable'
+                            : photoCandidates.length === 0 ? 'No photos found' : 'Choose photo'}
                       </p>
+                      <form
+                        onSubmit={submitPhotoSearch}
+                        onClick={(e) => e.stopPropagation()}
+                        onKeyDown={(e) => e.stopPropagation()}
+                        style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '10px' }}
+                      >
+                        <input
+                          type="text"
+                          aria-label="Photo search"
+                          enterKeyHint="search"
+                          value={photoDraft}
+                          disabled={applyingPhotoId !== null}
+                          onChange={(e) => setPhotoDraft(e.target.value)}
+                          style={{
+                            flex: 1,
+                            minWidth: 0,
+                            minHeight: '44px',
+                            padding: '0 12px',
+                            boxSizing: 'border-box',
+                            fontFamily: "'DM Mono', monospace",
+                            fontSize: '16px',
+                            color: 'var(--cream)',
+                            background: 'var(--ink-mid)',
+                            border: '1px solid var(--ink-border)',
+                            borderRadius: '10px',
+                          }}
+                        />
+                        <button
+                          type="submit"
+                          disabled={photoDraft.trim().length < MIN_PHOTO_QUERY_LENGTH || photoLoading || applyingPhotoId !== null}
+                          style={{
+                            ...monoStyle,
+                            fontSize: '10px',
+                            letterSpacing: '0.2em',
+                            minHeight: '44px',
+                            padding: '0 14px',
+                            color: 'var(--cream)',
+                            border: '1px solid var(--ink-border)',
+                            borderRadius: '999px',
+                            opacity: photoDraft.trim().length < MIN_PHOTO_QUERY_LENGTH || photoLoading ? 0.45 : 1,
+                            cursor: photoDraft.trim().length < MIN_PHOTO_QUERY_LENGTH || photoLoading ? 'not-allowed' : 'pointer',
+                          }}
+                        >
+                          Search
+                        </button>
+                      </form>
                       <div style={{ display: 'flex', flexWrap: 'nowrap', overflowX: 'auto', gap: '8px', marginBottom: '10px', paddingBottom: '4px' }}>
                         {photoCandidates.map((p) => (
                           <button

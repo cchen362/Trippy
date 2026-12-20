@@ -158,6 +158,7 @@ export async function applyDraft({ userId, draftId, report = async () => {}, sig
   const newTripDayDates = newTrip ? new Set(eachDate(newTrip.startDate, newTrip.endDate)) : null;
 
   const resolvedStops = [];
+  const claimedPhotoIds = []; // photos picked earlier in this batch; its stops are not written yet
   for (let i = 0; i < total; i += 1) {
     if (signal?.aborted) {
       throw Object.assign(new Error('Apply cancelled by the client before any write'), { code: 'cancelled', status: 499 });
@@ -183,11 +184,12 @@ export async function applyDraft({ userId, draftId, report = async () => {}, sig
     };
 
     // D-39-4: the MCP path never calls Anthropic (Plan 28 cost boundary), so a booking stop gets no photo descriptor.
-    let resolveOptions = { photoDescriptor: false };
+    let resolveOptions = { photoDescriptor: false, claimedPhotoIds };
     if (newTrip) {
       const startDate = normalized.startDatetime ? normalized.startDatetime.slice(0, 10) : null;
       resolveOptions = {
         photoDescriptor: false,
+        claimedPhotoIds,
         day: startDate && newTripDayDates.has(startDate)
           ? {
             id: null,

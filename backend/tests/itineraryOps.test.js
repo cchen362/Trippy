@@ -23,6 +23,7 @@ vi.mock('../src/services/claude.js', () => ({
 }));
 
 import { resolvePlace } from '../src/services/placeResolver.js';
+import { selectPhoto } from '../src/services/unsplash.js';
 import { generatePhotoDescriptor } from '../src/services/claude.js';
 import {
   COPILOT_RULES,
@@ -324,6 +325,29 @@ describe('resolveOperations and writeOperations', () => {
     expect(generatePhotoDescriptor).not.toHaveBeenCalled();
     await resolveOperations({ userId, tripId, operations: ops, rules: COPILOT_RULES });
     expect(generatePhotoDescriptor).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives no two stops of one batch the same photo', async () => {
+    // Every search returns the same ranked list, as Unsplash does for similar queries; only excludeIds
+    // moves a stop off a photo another stop of the batch already holds.
+    const ranked = ['photo-a', 'photo-b', 'photo-c'];
+    selectPhoto.mockImplementation(async ({ excludeIds }) => {
+      const id = ranked.find((candidate) => !excludeIds.includes(candidate));
+      return id ? { id, url: `https://img.test/${id}`, photographer: 'P', photographerUrl: 'u', unsplashUrl: 'u', downloadLocation: 'd' } : null;
+    });
+    try {
+      const ops = [
+        addOp({ dayId: day2 }, { title: 'Tower of London', type: 'explore' }),
+        addOp({ dayId: day2 }, { title: 'Tower Bridge', type: 'explore' }),
+        addOp({ dayId: day2 }, { title: 'Borough Market', type: 'explore' }),
+      ];
+      const resolved = await resolveOperations({ userId, tripId, operations: ops, rules: MCP_RULES });
+      const ids = resolved.resolvedAdds.map((add) => add.data.photo.photoId);
+      expect(ids).toEqual(['photo-a', 'photo-b', 'photo-c']);
+    } finally {
+      selectPhoto.mockReset();
+      selectPhoto.mockResolvedValue(null);
+    }
   });
 
   it('stops between stops when aborted and reports progress', async () => {

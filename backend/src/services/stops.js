@@ -450,12 +450,19 @@ async function resolveCreateLocation(userId, dayId, input) {
   return { day, title, location };
 }
 
-export async function resolveCreateStopData(userId, dayId, input, { photoDescriptor = true } = {}) {
+// claimedPhotoIds: photo ids chosen earlier in the same resolve batch. Their stops are not in the database
+// until the batch's write transaction, so getTripPhotoIds cannot see them; the caller shares one array across
+// the batch and each resolve adds the id it picks, so no two stops of a batch receive the same photo.
+function claimPhoto(claimedPhotoIds, photo) {
+  if (claimedPhotoIds && photo?.photoId) claimedPhotoIds.push(photo.photoId);
+}
+
+export async function resolveCreateStopData(userId, dayId, input, { photoDescriptor = true, claimedPhotoIds = null } = {}) {
   const { day, title, location } = await resolveCreateLocation(userId, dayId, input);
 
   const type = input.type || 'explore';
   const dayGeo = getDayGeo(day.id);
-  const excludeIds = getTripPhotoIds(day.trip_id);
+  const excludeIds = [...getTripPhotoIds(day.trip_id), ...(claimedPhotoIds ?? [])];
   const photo = await resolvePhotoUrl({
     title,
     type,
@@ -469,6 +476,7 @@ export async function resolveCreateStopData(userId, dayId, input, { photoDescrip
     existing: photoOverrideFromInput(input),
     useDescriptor: photoDescriptor,
   });
+  claimPhoto(claimedPhotoIds, photo);
   const photoSource = input.unsplashPhotoUrl !== undefined ? 'user' : (photo.url ? 'auto' : null);
 
   return { userId, dayId, day, input, title, type, location, photo, photoSource };
@@ -566,7 +574,7 @@ function resolveUpdateTime(requested, existingTime) {
   throw Object.assign(new Error('Stop time must be 24-hour "HH:MM" or null.'), { status: 400 });
 }
 
-export async function resolveUpdateStopData(userId, stopId, input, { photoDescriptor = true } = {}) {
+export async function resolveUpdateStopData(userId, stopId, input, { photoDescriptor = true, claimedPhotoIds = null } = {}) {
   // Validated first so a bad value fails before any provider lookup.
   resolveUpdateTime(input.time, undefined);
   const { existing, isMoving, targetDayId, day, title, location } = await resolveUpdateLocation(userId, stopId, input);
@@ -594,7 +602,7 @@ export async function resolveUpdateStopData(userId, stopId, input, { photoDescri
       // resolvedName+city / title+city instead of reusing it.
       photoQuery: input.photoQuery ?? (titleChanged ? undefined : existing.photo_query),
       sceneType: input.sceneType ?? existing.scene_type,
-      excludeIds: getTripPhotoIds(day.trip_id, stopId),
+      excludeIds: [...getTripPhotoIds(day.trip_id, stopId), ...(claimedPhotoIds ?? [])],
       existing: photoOverrideFromInput(input),
       useDescriptor: photoDescriptor,
     })
@@ -605,6 +613,7 @@ export async function resolveUpdateStopData(userId, stopId, input, { photoDescri
       photoQuery: existing.photo_query,
       sceneType: existing.scene_type,
     };
+  if (shouldRefreshPhoto) claimPhoto(claimedPhotoIds, photo);
   const photoSource = hasExplicitPhoto ? 'user' : (shouldRefreshPhoto ? (photo.url ? 'auto' : null) : existing.photo_source);
   // Unsplash API terms require download-tracking on every use of a photo, including a
   // manual swap — the override branch of resolvePhotoUrl skips the search path (and its
@@ -993,7 +1002,7 @@ function linkedStopHoldsConfirmedLocation(existingStop) {
 // F-28-12/D-28-3) — undefined (the default, every other caller) means "look the day up
 // in the DB" as before; an explicit `null` means "this booking's date falls outside the
 // client-supplied range", which resolves the same way a missing DB row always has.
-export async function resolveBookingStopData(booking, { day: providedDay, photoDescriptor = true } = {}) {
+export async function resolveBookingStopData(booking, { day: providedDay, photoDescriptor = true, claimedPhotoIds = null } = {}) {
   const db = getDb();
   const existingStop = db.prepare('SELECT * FROM stops WHERE booking_id = ?').get(booking.id);
   const inferred = inferBookingStop(booking);
@@ -1043,7 +1052,7 @@ export async function resolveBookingStopData(booking, { day: providedDay, photoD
     resolvedName: location.resolvedName,
     // Booking stops carry no descriptor; dedup only matters for the new-INSERT search
     // path — an existing stop is a pure passthrough via `existing`.
-    excludeIds: existingStop ? [] : getTripPhotoIds(day.trip_id),
+    excludeIds: existingStop ? [] : [...getTripPhotoIds(day.trip_id), ...(claimedPhotoIds ?? [])],
     existing: existingStop
       ? {
         url: existingStop.unsplash_photo_url,
@@ -1055,6 +1064,7 @@ export async function resolveBookingStopData(booking, { day: providedDay, photoD
       : undefined,
     useDescriptor: photoDescriptor,
   });
+  claimPhoto(claimedPhotoIds, photo);
 
   return { ok: true, booking, existingStop, day, inferred, location, photo };
 }

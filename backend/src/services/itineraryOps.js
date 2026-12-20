@@ -736,7 +736,9 @@ export async function resolveOperations({ userId, tripId, operations, rules, sig
   const moveOps = operations.filter((op) => op.action === 'move_stop');
   const updateOps = operations.filter((op) => op.action === 'update_stop');
   const orderOps = operations.filter((op) => op.action === 'order_day');
-  const photoOptions = { photoDescriptor: rules.photoDescriptor };
+  // One list shared by every resolve in this call: stops resolved here are not written until the caller's
+  // transaction, so each resolve must see the photos the earlier ones picked.
+  const photoOptions = { photoDescriptor: rules.photoDescriptor, claimedPhotoIds: [] };
   const total = addOps.length + updateOps.length;
   let done = 0;
   const step = async () => {

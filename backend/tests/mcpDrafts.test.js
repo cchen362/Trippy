@@ -1299,6 +1299,8 @@ describe('Plan 39 W4 prepare_delete: several bookings in one draft (D-39-19)', (
       const cases = [
         ['both', { bookingId: a.id, bookingIds: [a.id] }, /not both/],
         ['neither', {}, /required/],
+        ['empty-single', { bookingId: '' }, /bookingId is empty/],
+        ['blank-in-list', { bookingIds: [a.id, ''] }, /bookingIds\[1\] must be a non-empty/],
         ['dup', { bookingIds: [a.id, a.id] }, /more than once/],
         ['many', { bookingIds: Array.from({ length: 26 }, (_, i) => `id-${i}`) }, /at most 25/],
         ['trips', { bookingIds: [a.id, b.id] }, /more than one trip/],
@@ -1308,6 +1310,7 @@ describe('Plan 39 W4 prepare_delete: several bookings in one draft (D-39-19)', (
         expect(result.isError, name).toBe(true);
         expect(result.structuredContent.error, name).toBe('invalid_argument');
         expect(result.content[0].text, name).toMatch(pattern);
+        if (name === 'empty-single') expect(result.structuredContent.field).toBe('bookingId');
       }
       // minItems is not deferred: the SDK's own input check refuses an empty list before the handler runs.
       const empty = await client.callTool({ name: 'prepare_delete', arguments: { idempotencyKey: 'bad-empty', bookingIds: [] } });

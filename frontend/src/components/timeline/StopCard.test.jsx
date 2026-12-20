@@ -244,6 +244,115 @@ describe('StopCard — photo swap (Plan 10 Wave 4 §4.1)', () => {
   });
 });
 
+describe('StopCard — photo picker search field', () => {
+  const photo = (id) => ({
+    id,
+    url: `https://images.unsplash.com/${id}`,
+    alt: id,
+    photographer: 'A',
+    photographerUrl: 'https://unsplash.com/@a',
+    unsplashUrl: `https://unsplash.com/photos/${id}`,
+    downloadLocation: `https://api.unsplash.com/dl/${id}`,
+  });
+  const openPicker = (props = {}) => {
+    renderCard({ stop: { ...STOP, photoQuery: 'London artisan bakery sourdough loaves' }, ...props });
+    fireEvent.click(screen.getByRole('button', { name: /photo →/i }));
+    return screen.getByRole('textbox', { name: 'Photo search' });
+  };
+
+  afterEach(() => {
+    unsplashService.search.mockReset();
+  });
+
+  it('prefills the field with the query it is showing and searches it once', async () => {
+    unsplashService.search.mockResolvedValue({ photos: [photo('p1')] });
+    const field = openPicker();
+    expect(field).toHaveValue('London artisan bakery sourdough loaves');
+    await screen.findByAltText('p1');
+    expect(unsplashService.search).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not search while typing, and searches the typed words on submit', async () => {
+    unsplashService.search.mockResolvedValue({ photos: [photo('p1')] });
+    const field = openPicker();
+    await screen.findByAltText('p1');
+    unsplashService.search.mockClear();
+    unsplashService.search.mockResolvedValue({ photos: [photo('p2')] });
+
+    fireEvent.change(field, { target: { value: 'Citadines Barbican London' } });
+    expect(unsplashService.search).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    expect(unsplashService.search).toHaveBeenCalledTimes(1);
+    expect(unsplashService.search).toHaveBeenCalledWith('Citadines Barbican London');
+    await screen.findByAltText('p2');
+    expect(screen.queryByAltText('p1')).not.toBeInTheDocument();
+  });
+
+  it('submits with the Enter key', async () => {
+    unsplashService.search.mockResolvedValue({ photos: [] });
+    const field = openPicker();
+    await screen.findByText('No photos found');
+    unsplashService.search.mockClear();
+    fireEvent.change(field, { target: { value: 'hotel lobby' } });
+    fireEvent.submit(field.closest('form'));
+    expect(unsplashService.search).toHaveBeenCalledWith('hotel lobby');
+  });
+
+  it('does not send a query under 2 characters', async () => {
+    unsplashService.search.mockResolvedValue({ photos: [] });
+    const field = openPicker();
+    await screen.findByText('No photos found');
+    unsplashService.search.mockClear();
+    fireEvent.change(field, { target: { value: ' a ' } });
+    expect(screen.getByRole('button', { name: 'Search' })).toBeDisabled();
+    fireEvent.submit(field.closest('form'));
+    expect(unsplashService.search).not.toHaveBeenCalled();
+  });
+
+  it('stores the query that produced the chosen photo as photoQuery', async () => {
+    unsplashService.search.mockResolvedValue({ photos: [] });
+    const onUpdate = vi.fn().mockResolvedValue();
+    const field = openPicker({ onUpdate });
+    await screen.findByText('No photos found');
+    unsplashService.search.mockResolvedValue({ photos: [photo('p9')] });
+    fireEvent.change(field, { target: { value: 'Citadines Barbican London' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.click((await screen.findByAltText('p9')).closest('button'));
+
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledWith('stop-1', expect.objectContaining({
+      unsplashPhotoId: 'p9',
+      photoQuery: 'Citadines Barbican London',
+      photoDownloadLocation: 'https://api.unsplash.com/dl/p9',
+    })));
+  });
+
+  it('shows the loading state, the no-results state and the error state', async () => {
+    const pending = deferred();
+    unsplashService.search.mockReturnValue(pending.promise);
+    const field = openPicker();
+    expect(screen.getByText('Loading…')).toBeInTheDocument();
+    pending.resolve({ photos: [] });
+    await screen.findByText('No photos found');
+
+    unsplashService.search.mockRejectedValue(new Error('boom'));
+    fireEvent.change(field, { target: { value: 'anything else' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    await screen.findByText('Photos unavailable');
+  });
+
+  it('keeps typing and submitting from collapsing the card', async () => {
+    unsplashService.search.mockResolvedValue({ photos: [] });
+    const onToggle = vi.fn();
+    const field = openPicker({ onToggle });
+    await screen.findByText('No photos found');
+    fireEvent.click(field);
+    fireEvent.keyDown(field, { key: 'Enter' });
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    expect(onToggle).not.toHaveBeenCalled();
+  });
+});
+
 describe('StopCard — notes (Plan 39 W3)', () => {
   const NOTE = 'Shoot from the bridge.\nhttps://a.com/tips today';
 
