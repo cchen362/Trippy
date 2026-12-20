@@ -1,4 +1,5 @@
-// Plan 28 W2.5/W3.2/W3.4/W3.5: applies a pending booking or delete draft atomically.
+// Plan 28 W2.5/W3.2/W3.4/W3.5, Plan 39 W2: applies a pending booking, delete or itinerary draft atomically
+// (an itinerary draft is handed to itineraryDraft.js, which owns its own resolve-then-write split).
 // Mirrors applyProposal's resolve-then-write split (services/copilotProposals.js) —
 // all provider I/O happens before the transaction opens, and the transaction
 // itself is DB-only so it can never observe a cancellation.
@@ -11,6 +12,7 @@ import { issueUploadTicket } from './uploads.js';
 import { validateBookingDraft } from './validate.js';
 import { validateDelete, computeDeleteFingerprint } from './prepareDelete.js';
 import { getDraftForUser, markDraftStatus, computeBookingFingerprint } from './drafts.js';
+import { applyItineraryDraft } from './itineraryDraft.js';
 
 const TERMINAL_STATUSES = ['expired', 'stale', 'invalid', 'rejected'];
 
@@ -88,6 +90,11 @@ export async function applyDraft({ userId, draftId, report = async () => {}, sig
 
   if (draft.kind === 'delete') {
     return applyDeleteDraft({ userId, draft });
+  }
+
+  // D-39-1: an itinerary draft is the other path that destroys data, and only after a preview.
+  if (draft.kind === 'itinerary') {
+    return applyItineraryDraft({ userId, draft, report, signal });
   }
 
   // Re-validate against the CURRENT trip state (a day range or a booking may have

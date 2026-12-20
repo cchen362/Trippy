@@ -130,6 +130,21 @@ describe('no MCP tool reaches Anthropic or starts a Discovery generation', () =>
       await call('get_apply_status', { draftId: prepared.structuredContent.draftId });
       expect(db.prepare('SELECT COUNT(*) AS n FROM stops s JOIN days d ON d.id = s.day_id WHERE d.trip_id = ?').get(applied.structuredContent.tripId).n).toBeGreaterThan(0);
 
+      // Plan 39 W2: an itinerary draft adds, edits and removes stops, with a pin lookup at preview and at apply.
+      const costDay = db.prepare('SELECT id FROM days WHERE trip_id = ? ORDER BY date').get(existing.id).id;
+      const costStop = db.prepare("INSERT INTO stops (day_id, title, type, sort_order) VALUES (?, 'Cost Stop', 'explore', 1) RETURNING id").get(costDay).id;
+      const itinerary = await call('prepare_itinerary_draft', {
+        idempotencyKey: 'cost-itinerary',
+        tripId: existing.id,
+        operations: [
+          { action: 'add_stop', dayId: costDay, stop: { title: 'Cost Added', type: 'food', locationQuery: 'Dotonbori' } },
+          { action: 'update_stop', stopId: costStop, fields: { title: 'Cost Renamed' } },
+        ],
+      });
+      expect(itinerary.structuredContent.applyAllowed).toBe(true);
+      const itineraryApplied = await call('apply_draft', { draftId: itinerary.structuredContent.draftId });
+      expect(itineraryApplied.structuredContent).toMatchObject({ status: 'applied', kind: 'itinerary' });
+
       await call('request_upload_ticket', { bookingId: booking.id, mediaType: 'image/png', sizeBytes: 1000, sha256: 'e'.repeat(64) });
 
       const del = await call('prepare_delete', { idempotencyKey: 'cost-del', bookingId: booking.id });

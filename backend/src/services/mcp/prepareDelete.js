@@ -1,5 +1,7 @@
-// Plan 28 W3.5 (D-28-8): delete_booking exists ONLY as prepare_delete → apply_draft —
-// the sole destructive MCP tool, and it never runs without a preview the user has seen.
+// Plan 28 W3.5 (D-28-8, amended by D-39-1): delete_booking exists ONLY as prepare_delete → apply_draft,
+// the only way to delete a booking over MCP, and it never runs without a preview the user has seen.
+// D-39-1: nothing is destroyed over MCP except through a preview the user confirms with apply_draft; an
+// itinerary draft's stop removals follow the same rule.
 // I-28-2: linked costs are kept and unlinked unless the client names them in
 // deleteExpenseIds, exactly like the app's BookingDeleteReview default.
 import { createHash } from 'crypto';
@@ -8,7 +10,7 @@ import { assertBookingAccess } from '../trips.js';
 import { fetchOwedRows } from '../expenses.js';
 import { formatMinor } from '../../utils/currency.js';
 import { computeBookingFingerprint } from './drafts.js';
-import { summarizeIssues } from './validate.js';
+import { summarizeIssues, finishSummary } from './validate.js';
 
 // Mirrors frontend/src/utils/owedNames.js's normalizeOwedName exactly — a comparison
 // key only, never a rewrite of the stored name. Duplicated rather than shared because
@@ -174,5 +176,5 @@ export function summarizeDelete(validation) {
 
   parts.push(...summarizeIssues(issues || []));
 
-  return `${parts.join('; ')}.`;
+  return finishSummary(parts);
 }

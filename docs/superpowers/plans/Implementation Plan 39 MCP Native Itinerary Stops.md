@@ -1,6 +1,6 @@
 # Implementation Plan 39 — MCP Native Itinerary Stops
 
-**Status:** 2026-12-21 — **W1 COMPLETE and merged into `main` at `a1656d2` (2026-12-21) together with the native-transit fix `25564e5`; backend 1,537 tests green on `main`; not pushed, not deployed; §5 W1 records what shipped). W2 is next.** APPROVED (owner, 2026-12-21). W0 COMPLETE (§4: all four open items answered; D-39-10's test accepts the seven London sightseeing bookings and rejects every flight and the hotel). **Q-39-7 ruled 2026-12-21 (D-39-15), with two further rulings the same day (D-39-12 revised, D-39-16); nothing is open.** Owner rulings are recorded as D-39-1 … D-39-6, D-39-12, D-39-15 and D-39-16 (§2) and in `docs/DECISIONS.md`. No code changed. Production access was read-only (two listings of the London trip, nothing written). W0's answers to O-39-2, O-39-3 and O-39-4 come from reading the code, which is unambiguous on each; nothing was run against a database copy. W1 is next.
+**Status:** 2026-12-21 — **W2 COMPLETE on branch `plan39-w2` (one commit on `main`'s `78d322e`; not merged, not pushed, not deployed; migration 041 proven on the 2026-12-20 production backup; §5 W2 records what shipped). W3 runs in parallel; W4 is next after both merge.** W1 COMPLETE and merged into `main` at `a1656d2` (2026-12-21) together with the native-transit fix `25564e5`. APPROVED (owner, 2026-12-21). W0 COMPLETE (§4: all four open items answered; D-39-10's test accepts the seven London sightseeing bookings and rejects every flight and the hotel). **Q-39-7 ruled 2026-12-21 (D-39-15), with two further rulings the same day (D-39-12 revised, D-39-16); nothing is open.** Owner rulings are recorded as D-39-1 … D-39-6, D-39-12, D-39-15 and D-39-16 (§2) and in `docs/DECISIONS.md`. No code changed. Production access was read-only (two listings of the London trip, nothing written). W0's answers to O-39-2, O-39-3 and O-39-4 come from reading the code, which is unambiguous on each; nothing was run against a database copy. W1 is next.
 
 **Origin.** The hosted MCP (Plans 28 and 29) can read trips and write bookings, and nothing else. An external assistant asked to plan a day therefore had one way to put something on the itinerary: create a booking of type `other`. The production trip "London Business Trip" (2027-01-23 → 2027-01-29) carries seven such sightseeing entries for the 24 January Citywalk. They sit in Logistics as if they were reservations, and their itinerary stops are booking-linked, so the co-pilot refuses to touch them and their notes are overwritten whenever the booking is saved.
 
@@ -226,6 +226,43 @@ No pin, and the result says so (D-39-15). The owner's condition is that this sta
 **Orchestrator:** Opus 5.5 at high effort. One Sonnet subagent on backend. Runs alongside W3, which touches only frontend files.
 
 **Done when:** a real client prepares, previews and applies a batch of adds, edits, moves, removes and a day order; a replay returns `already_applied`; an in-app note edit between prepare and apply returns `stale`.
+
+**COMPLETE 2026-12-21** on branch `plan39-w2`. Not merged and not deployed; Deploy A ships it with W1 and W3.
+- **Shipped.**
+  - Migration `041_mcp_itinerary_drafts.js` (D-39-9).
+  - `services/mcp/itineraryDraft.js`: `prepareItineraryDraft`, `applyItineraryDraft`, `computeItineraryFingerprint` (D-39-8) and `stripNullOptionals`.
+  - `previewPins` in `itineraryOps.js` and `previewStopLocation` in `stops.js` (D-39-16). The location half of create and update is now one helper, so preview and apply resolve identically.
+  - `MCP_RULES.limits` (D-39-6), the `prepare_itinerary_draft` tool, `apply_draft`/`get_apply_status` for the new kind, and one `progressReporter` shared by apply and prepare.
+  - Docs: `docs/ENGINEERING.md` (nine tools, the D-39-1 wording, next migration 042) and `docs/DECISIONS.md`.
+- **Migration proof.** 041 was run through the app's own runner on copies of two databases:
+  - the 2026-12-20 production nightly backup: 5 drafts, 2 of them applied;
+  - the dev database: 11 drafts, 5 applied, 1 of them a delete draft.
+
+  On both, every column of every row was identical before and after, including each applied `result_json`. `operations_json` is NULL on the old rows, every other table's count is unchanged, and `foreign_key_check` is clean.
+- **Tests.** 58 files and 1,565 tests pass, against a baseline of 56 and 1,531 on `78d322e`. The network guard is on. New test files: `tests/mcpItineraryDraft.test.js` (30 tests) and `tests/migration041.test.js`. The cost-boundary test drives the new tool and an itinerary apply.
+- **Real client.** MCP Inspector `--cli` 2.6.0 ran against the worktree server on a copy of the dev database, on trip "MCP QA" (Kyoto), with real Nominatim lookups.
+  - `tools/list` shows 9 tools, `maxItems: 60` on operations and `maxLength: 4000` on note.
+  - One batch of 7 operations previewed in 1.9 s and wrote nothing:
+    - 3 adds: one with a `locationQuery`, pinned at Hanamikoji-dori, and one from verified catalogue place 2623, pinned with no lookup;
+    - an edit of a note and a time;
+    - a move to the previous day at position 0;
+    - a remove of a native transit stop;
+    - an `order_day` that put a booking-linked hotel stop last.
+  - `apply_draft` applied the batch exactly in the requested order and named every pin. A second `apply_draft` returned `already_applied` and wrote nothing.
+  - A note edited through the app's own `updateStop` between prepare and apply returned `stale`. The owner's note was kept.
+  - Over-limit title, note and duration came back as one preview with each actual length.
+  - The server log has one line per call with no operation content and no model call.
+- **Deviations, all deliberate.**
+  - The SDK's input check runs on a schema copy without `maxLength`/`maxItems` (D-39-6, recorded in `docs/DECISIONS.md`). A `transit` type or an unknown action is still refused by the SDK's own check, which lists every schema error in one message.
+  - MCP loss warnings are narrower than the co-pilot's. An update warns only when it replaces a note. The co-pilot's rule is unchanged.
+  - Every MCP summary now ends with exactly one period. `finishSummary` in `validate.js` also fixes the booking and delete summaries, which ended in ".." after an issue.
+- **For W4.**
+  - `computeItineraryFingerprint` must add `computeBookingFingerprint` when a draft retires a booking (D-39-8).
+  - Retirements run first in `writeOperations`, before removes (D-39-10).
+  - The preview's `operations` list and summary need a retired-booking entry.
+- **Known gap, not fixed: `time: null` cannot clear a stop's time.** Null means absent (D-29-3), and `writeUpdateStop` keeps the old time on `null`. The tool description and `docs/ENGINEERING.md` state this.
+
+**Orchestrator, as run:** Opus 5.5 at high effort, with one Sonnet subagent on backend. The orchestrator made the review fixes: the loss warnings, removing decision ids from the client-facing descriptions, and the summary period.
 
 ### W3 — Notes and navigation in the app
 

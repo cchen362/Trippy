@@ -82,7 +82,7 @@ describe('tools/list', () => {
     try {
       const { tools } = await client.listTools();
       const names = tools.map((t) => t.name).sort();
-      expect(names).toEqual(['apply_draft', 'get_apply_status', 'get_trip', 'list_trips', 'prepare_delete', 'prepare_draft', 'request_upload_ticket', 'search_places']);
+      expect(names).toEqual(['apply_draft', 'get_apply_status', 'get_trip', 'list_trips', 'prepare_delete', 'prepare_draft', 'prepare_itinerary_draft', 'request_upload_ticket', 'search_places']);
 
       const listTrips = tools.find((t) => t.name === 'list_trips');
       expect(listTrips.inputSchema.properties).toHaveProperty('query');
@@ -586,6 +586,56 @@ describe('search_places (Plan 39 W1)', () => {
       const result = await client.callTool({ name: 'search_places', arguments: { tripId, destination: 'Kyoto' } });
       expect(result.isError).toBe(true);
       expect(result.structuredContent.error).toBe('not_found');
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+});
+
+// Plan 39 W2: the Plan 29 host-compatibility contract for the itinerary tool. A remove-only batch needs no
+// provider lookup, so it runs here without stubbing the resolver.
+describe('prepare_itinerary_draft host contract (D-29-1 … D-29-4)', () => {
+  it('returns the structured object as a second text block, for a preview and for a refusal', async () => {
+    const trip = createTrip(owner.id, {
+      title: 'Contract Trip', startDate: '2099-11-01', endDate: '2099-11-02', destinations: [{ city: 'Osaka', countryCode: 'JP' }],
+    }).trip;
+    const dayId = getDb().prepare('SELECT id FROM days WHERE trip_id = ? ORDER BY date').get(trip.id).id;
+    const stopId = getDb().prepare("INSERT INTO stops (day_id, title, type, sort_order) VALUES (?, 'Doomed', 'explore', 1) RETURNING id").get(dayId).id;
+    const tokenId = tokenFor(owner.id, ['trips:read', 'trips:write']);
+    const { client, server } = await connectClient(authInfoFor(owner.id, ['trips:read', 'trips:write'], tokenId));
+    try {
+      const preview = await client.callTool({
+        name: 'prepare_itinerary_draft',
+        arguments: { idempotencyKey: 'contract-1', tripId: trip.id, operations: [{ action: 'remove_stop', stopId, dayId: null }] },
+      });
+      expect(preview.isError).toBeFalsy();
+      expectTextMirrorsStructured(preview);
+      expect(preview.structuredContent.applyAllowed).toBe(true);
+      expect(preview.content[0].text).toContain('removes "Doomed"');
+      expect(preview.content[0].text).not.toMatch(/please|call apply_draft|you should/i);
+
+      const refused = await client.callTool({
+        name: 'prepare_itinerary_draft',
+        arguments: { idempotencyKey: 'contract-2', tripId: trip.id, operations: [{ action: 'remove_stop', stopId: 'nonexistent' }] },
+      });
+      expectTextMirrorsStructured(refused);
+      expect(refused.structuredContent.applyAllowed).toBe(false);
+      expect(refused.content[0].text).toContain('stop_not_in_trip');
+
+      const noScope = await connectClient(authInfoFor(owner.id, ['trips:read'], tokenId));
+      try {
+        const denied = await noScope.client.callTool({
+          name: 'prepare_itinerary_draft',
+          arguments: { idempotencyKey: 'contract-3', tripId: trip.id, operations: [{ action: 'remove_stop', stopId }] },
+        });
+        expect(denied.isError).toBe(true);
+        expect(denied.structuredContent).toEqual({ error: 'insufficient_scope', requiredScope: 'trips:write' });
+        expectTextMirrorsStructured(denied);
+      } finally {
+        await noScope.client.close();
+        await noScope.server.close();
+      }
     } finally {
       await client.close();
       await server.close();

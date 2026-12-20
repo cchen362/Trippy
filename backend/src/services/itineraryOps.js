@@ -7,6 +7,7 @@ import {
   resolveUpdateStopData,
   writeUpdateStop,
   deleteStop,
+  previewStopLocation,
 } from './stops.js';
 import { buildTripScopes, listTripScopes } from './trips.js';
 
@@ -45,6 +46,7 @@ export const COPILOT_RULES = Object.freeze({
   oneOperationPerStop: false,
   coordinateTag: 'copilot',
   mcpChecks: false,
+  limits: null,
   movePosition: 'required',
   messages: Object.freeze({
     emptySet: 'A proposal must contain at least one operation.',
@@ -74,6 +76,11 @@ export const MCP_RULES = Object.freeze({
   // D-39-3: client coordinates are a hint the resolver re-checks, tagged 'mcp'.
   coordinateTag: 'mcp',
   mcpChecks: true,
+  // D-39-6: the tool's JSON schema reads these same numbers, so the declared limits and the checks below cannot drift.
+  limits: Object.freeze({
+    maxOperations: 60, noteMax: 4000, titleMax: 200, durationMax: 60,
+    locationQueryMax: 200, photoQueryMax: 120, orderMax: 100, refMax: 64,
+  }),
   movePosition: 'optional',
   messages: Object.freeze({
     emptySet: 'A draft must contain at least one operation.',
@@ -311,23 +318,34 @@ function firstOperationIssue(op, label, tripId, rules) {
   return null;
 }
 
-const MAX_REF_LENGTH = 64;
+function isValidRef(value, max) {
+  return typeof value === 'string' && value.length > 0 && value.length <= max;
+}
 
-function isValidRef(value) {
-  return typeof value === 'string' && value.length > 0 && value.length <= MAX_REF_LENGTH;
+// JSON Schema maxLength counts code points, so the limit checks do too.
+function codePointLength(value) {
+  return [...value].length;
 }
 
 function isNullableQuery(value) {
   return value === null || value === undefined || (typeof value === 'string' && value.trim().length > 0);
 }
 
-// The checks only the MCP rules add. All of them are reported, not just the first.
-function mcpOperationIssues(op, label) {
+// The checks only the MCP rules add. All of them are reported, not just the first. `index` is the
+// operation's 0-based position, used for the `field` path (operations[3].stop.note).
+function mcpOperationIssues(op, label, index, limits) {
   const issues = [];
-  const add = (code, message) => issues.push({ code, message });
+  const add = (code, message, field) => issues.push({ code, message, ...(field ? { field } : {}) });
+  const checkLength = (value, max, path, name) => {
+    if (typeof value !== 'string') return;
+    const length = codePointLength(value);
+    if (length > max) {
+      add('too_long', `${label} (${op.action}) ${name} is ${length.toLocaleString('en-US')} characters; the limit is ${max.toLocaleString('en-US')}.`, `operations[${index}].${path}`);
+    }
+  };
   if (op.action === 'add_stop') {
-    if ('ref' in op && !isValidRef(op.ref)) {
-      add('invalid_ref', `${label} (add_stop) ref must be text of 1 to ${MAX_REF_LENGTH} characters.`);
+    if ('ref' in op && !isValidRef(op.ref, limits.refMax)) {
+      add('invalid_ref', `${label} (add_stop) ref must be text of 1 to ${limits.refMax} characters.`, `operations[${index}].ref`);
     }
     if ('position' in op && (!Number.isInteger(op.position) || op.position < 0)) {
       add('invalid_position', `${label} (add_stop) position must be a non-negative integer.`);
@@ -337,6 +355,11 @@ function mcpOperationIssues(op, label) {
       if (!isNullableString(stop.duration)) add('invalid_duration', `${label} (add_stop) duration must be text or null.`);
       if (!isNullableQuery(stop.locationQuery)) add('invalid_location_query', `${label} (add_stop) locationQuery must be non-empty text or null.`);
       if (!isNullableString(stop.photoQuery)) add('invalid_photo_query', `${label} (add_stop) photoQuery must be text or null.`);
+      checkLength(stop.title, limits.titleMax, 'stop.title', 'stop.title');
+      checkLength(stop.note, limits.noteMax, 'stop.note', 'stop.note');
+      checkLength(stop.duration, limits.durationMax, 'stop.duration', 'stop.duration');
+      checkLength(stop.locationQuery, limits.locationQueryMax, 'stop.locationQuery', 'stop.locationQuery');
+      checkLength(stop.photoQuery, limits.photoQueryMax, 'stop.photoQuery', 'stop.photoQuery');
       if ('placeId' in op) {
         for (const key of ['locationQuery', 'lat', 'lng', 'photoQuery']) {
           if (stop[key] != null) {
@@ -346,8 +369,15 @@ function mcpOperationIssues(op, label) {
       }
     }
   } else if (op.action === 'update_stop' && isPlainObject(op.fields)) {
-    if (!isNullableString(op.fields.duration)) add('invalid_duration', `${label} (update_stop) duration must be text or null.`);
-    if (!isNullableQuery(op.fields.locationQuery)) add('invalid_location_query', `${label} (update_stop) locationQuery must be non-empty text or null.`);
+    const fields = op.fields;
+    if (!isNullableString(fields.duration)) add('invalid_duration', `${label} (update_stop) duration must be text or null.`);
+    if (!isNullableQuery(fields.locationQuery)) add('invalid_location_query', `${label} (update_stop) locationQuery must be non-empty text or null.`);
+    checkLength(fields.title, limits.titleMax, 'fields.title', 'fields.title');
+    checkLength(fields.note, limits.noteMax, 'fields.note', 'fields.note');
+    checkLength(fields.duration, limits.durationMax, 'fields.duration', 'fields.duration');
+    checkLength(fields.locationQuery, limits.locationQueryMax, 'fields.locationQuery', 'fields.locationQuery');
+  } else if (op.action === 'order_day' && Array.isArray(op.order) && op.order.length > limits.orderMax) {
+    add('too_long', `${label} (order_day) order lists ${op.order.length.toLocaleString('en-US')} entries; the limit is ${limits.orderMax.toLocaleString('en-US')}.`, `operations[${index}].order`);
   }
   return issues;
 }
@@ -474,7 +504,7 @@ export function validateOperations(operations, tripId, rules) {
     const shared = firstOperationIssue(op, label, tripId, rules);
     if (shared) found.push(shared);
     if (rules.mcpChecks && isPlainObject(op) && rules.actions.includes(op.action)) {
-      found.push(...mcpOperationIssues(op, label));
+      found.push(...mcpOperationIssues(op, label, i, rules.limits));
     }
     if (found.length === 0) validIndexes.add(i);
     for (const issue of found) {
@@ -483,8 +513,20 @@ export function validateOperations(operations, tripId, rules) {
         action: isPlainObject(op) && typeof op.action === 'string' ? op.action : null,
         code: issue.code,
         message: issue.message,
+        ...(issue.field ? { field: issue.field } : {}),
       });
     }
+  }
+
+  // D-39-6: an over-long set is one set-level issue, and every operation is still checked so the report is complete.
+  if (rules.limits && operations.length > rules.limits.maxOperations) {
+    issues.push({
+      operationIndex: null,
+      action: null,
+      code: 'too_many_operations',
+      message: `The draft has ${operations.length.toLocaleString('en-US')} operations; the limit is ${rules.limits.maxOperations.toLocaleString('en-US')}.`,
+      field: 'operations',
+    });
   }
 
   if (rules.mcpChecks) issues.push(...mcpCrossOperationIssues(operations, validIndexes, rules));
@@ -666,6 +708,17 @@ function applyMove(db, op) {
   }
 }
 
+// The stop input an add_stop operation resolves with. One builder for the preview and the apply
+// (D-39-16), so a pin reported at preview is the pin the apply looks up.
+function buildAddStopInput(op, tripId, rules) {
+  if (Number.isInteger(op.placeId)) {
+    // Validation already confirmed this resolves 'ok' (active, in-scope).
+    const { place, destinationRow } = lookupGroundedPlace(op.placeId, tripId);
+    return buildGroundedStopInput(op, place, destinationRow);
+  }
+  return enrichStop(op.stop, rules.coordinateTag);
+}
+
 function cancelled() {
   return Object.assign(new Error('cancelled'), { code: 'cancelled' });
 }
@@ -691,15 +744,7 @@ export async function resolveOperations({ userId, tripId, operations, rules, sig
   const resolvedAdds = [];
   for (const op of addOps) {
     if (signal?.aborted) throw cancelled();
-    let data;
-    if (Number.isInteger(op.placeId)) {
-      // Validation already confirmed this resolves 'ok' (active, in-scope).
-      const { place, destinationRow } = lookupGroundedPlace(op.placeId, tripId);
-      const grounded = buildGroundedStopInput(op, place, destinationRow);
-      data = await resolveCreateStopData(userId, op.dayId, grounded, photoOptions);
-    } else {
-      data = await resolveCreateStopData(userId, op.dayId, enrichStop(op.stop, rules.coordinateTag), photoOptions);
-    }
+    const data = await resolveCreateStopData(userId, op.dayId, buildAddStopInput(op, tripId, rules), photoOptions);
     resolvedAdds.push({ data, ref: op.ref ?? null, dayId: op.dayId, position: op.position ?? null });
     await step();
   }
@@ -711,6 +756,54 @@ export async function resolveOperations({ userId, tripId, operations, rules, sig
   }
 
   return { removeOps, moveOps, resolvedUpdates, resolvedAdds, orderOps };
+}
+
+// D-39-16: the pin outcome of every stop the draft adds or can re-locate, resolved exactly as the
+// apply would resolve it, with no photo lookup and no trip write. An update can only move a pin when
+// its fields carry locationQuery or title; a bare move never re-resolves. The operations must already
+// have passed validateOperations. `signal` aborts between stops; `onProgress({ done, total })` is
+// awaited once before the first stop (done 0) and after each stop.
+export async function previewPins({ userId, tripId, operations, rules, signal, onProgress }) {
+  const db = getDb();
+  const targets = operations
+    .map((op, operationIndex) => ({ op, operationIndex }))
+    .filter(({ op }) => op.action === 'add_stop'
+      || (op.action === 'update_stop' && ('locationQuery' in op.fields || 'title' in op.fields)));
+  const pins = [];
+  // A starting {done: 0} call lets the caller send its first progress notification before the first lookup.
+  if (onProgress) await onProgress({ done: 0, total: targets.length });
+  for (const { op, operationIndex } of targets) {
+    if (signal?.aborted) throw cancelled();
+    let location;
+    let lookup;
+    let title;
+    if (op.action === 'add_stop') {
+      const input = buildAddStopInput(op, tripId, rules);
+      location = await previewStopLocation(userId, { dayId: op.dayId, input });
+      title = op.stop.title;
+      // A verified catalogue place carries trusted coordinates, so no provider request is made for it.
+      lookup = input.coordinateSource === 'places' && input.lat != null && input.lng != null ? 'catalogue' : 'resolver';
+    } else {
+      const existing = db.prepare('SELECT title, location_status FROM stops WHERE id = ?').get(op.stopId);
+      location = await previewStopLocation(userId, { stopId: op.stopId, input: op.fields });
+      title = op.fields.title ?? existing.title;
+      // Plan 25: a user-confirmed pin is kept whatever the new query says.
+      lookup = existing.location_status === 'user_confirmed' ? 'kept_user_pin' : 'resolver';
+    }
+    pins.push({
+      operationIndex,
+      action: op.action,
+      ref: op.action === 'add_stop' ? (op.ref ?? null) : null,
+      stopId: op.action === 'update_stop' ? op.stopId : null,
+      title,
+      pin: location.lat != null && location.lng != null ? 'pinned' : 'no_pin',
+      locationStatus: location.locationStatus,
+      resolvedName: location.resolvedName ?? null,
+      lookup,
+    });
+    if (onProgress) await onProgress({ done: pins.length, total: targets.length });
+  }
+  return pins;
 }
 
 // Write phase — synchronous, database only, and only ever correct inside the caller's single
@@ -731,7 +824,13 @@ export function writeOperations(db, userId, resolved) {
     const stop = writeCreateStop(add.data);
     if (add.position !== null) placeStopAt(db, add.dayId, stop.id, add.position);
     if (add.ref !== null) idByRef.set(add.ref, stop.id);
-    createdStops.push({ ref: add.ref, stopId: stop.id, locationStatus: stop.locationStatus });
+    createdStops.push({
+      ref: add.ref,
+      stopId: stop.id,
+      locationStatus: stop.locationStatus,
+      title: stop.title,
+      pinned: stop.lat != null && stop.lng != null,
+    });
   }
 
   const setOrder = db.prepare('UPDATE stops SET sort_order = ? WHERE id = ?');

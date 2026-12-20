@@ -434,7 +434,9 @@ function nextSortOrder(dayId) {
 // geocode + photo I/O) and a sync write phase (DB only), so the write can sit inside the
 // atomic-apply transaction. createStop composes both and is behaviourally identical for
 // every existing caller.
-export async function resolveCreateStopData(userId, dayId, input, { photoDescriptor = true } = {}) {
+// The access check, title rule and location resolution a new stop goes through. Shared by
+// resolveCreateStopData and previewStopLocation so a preview can never resolve differently from the apply.
+async function resolveCreateLocation(userId, dayId, input) {
   const day = assertDayAccess(userId, dayId);
   const title = input.title?.trim();
 
@@ -442,9 +444,15 @@ export async function resolveCreateStopData(userId, dayId, input, { photoDescrip
     throw Object.assign(new Error('Stop title is required'), { status: 400 });
   }
 
+  const location = await resolveLocationForStop({ day, title, input });
+  return { day, title, location };
+}
+
+export async function resolveCreateStopData(userId, dayId, input, { photoDescriptor = true } = {}) {
+  const { day, title, location } = await resolveCreateLocation(userId, dayId, input);
+
   const type = input.type || 'explore';
   const dayGeo = getDayGeo(day.id);
-  const location = await resolveLocationForStop({ day, title, input });
   const excludeIds = getTripPhotoIds(day.trip_id);
   const photo = await resolvePhotoUrl({
     title,
@@ -531,7 +539,9 @@ export async function createStop(userId, dayId, input) {
 // Plan 11 Wave 2 (fact 11): same resolve/write split as createStop. resolveUpdateStopData
 // runs every external call and computes the final field values; writeUpdateStop is pure DB
 // and transaction-safe. updateStop composes both, unchanged for existing callers.
-export async function resolveUpdateStopData(userId, stopId, input, { photoDescriptor = true } = {}) {
+// The access checks, title rule and location resolution an existing stop's update goes through.
+// Shared by resolveUpdateStopData and previewStopLocation (see resolveCreateLocation).
+async function resolveUpdateLocation(userId, stopId, input) {
   const existing = assertStopAccess(userId, stopId);
 
   const isMoving = input.dayId && input.dayId !== existing.day_id;
@@ -539,9 +549,15 @@ export async function resolveUpdateStopData(userId, stopId, input, { photoDescri
   const day = assertDayAccess(userId, targetDayId);
 
   const title = (input.title ?? existing.title)?.trim();
+  const location = await resolveLocationForStop({ day, title, input, existing });
+  return { existing, isMoving, targetDayId, day, title, location };
+}
+
+export async function resolveUpdateStopData(userId, stopId, input, { photoDescriptor = true } = {}) {
+  const { existing, isMoving, targetDayId, day, title, location } = await resolveUpdateLocation(userId, stopId, input);
+
   const type = input.type ?? existing.type;
   const dayGeo = getDayGeo(day.id);
-  const location = await resolveLocationForStop({ day, title, input, existing });
   const hasExplicitPhoto = input.unsplashPhotoUrl !== undefined;
   const isUserPinned = existing.photo_source === 'user';
   // D6 (Plan 10 Wave 2 §2.4): a bare day move must not re-roll the photo — only a
@@ -582,6 +598,14 @@ export async function resolveUpdateStopData(userId, stopId, input, { photoDescri
   }
 
   return { userId, stopId, existing, input, isMoving, targetDayId, title, type, location, photo, photoSource };
+}
+
+// D-39-16: the location half of an add (dayId) or an update (stopId), resolved exactly as the real
+// create/update would resolve it, with no photo lookup and no write. The resolver's own cache rows
+// are the only side effect, and they are what lets the apply reuse the lookup.
+export async function previewStopLocation(userId, { dayId, stopId, input }) {
+  if (stopId) return (await resolveUpdateLocation(userId, stopId, input)).location;
+  return (await resolveCreateLocation(userId, dayId, input)).location;
 }
 
 export function writeUpdateStop(resolved) {

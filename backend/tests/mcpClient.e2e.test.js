@@ -172,7 +172,7 @@ describe('SDK client', () => {
     const client = await connect(readToken);
     try {
       const { tools } = await client.listTools();
-      expect(tools.map((t) => t.name).sort()).toEqual(['apply_draft', 'get_apply_status', 'get_trip', 'list_trips', 'prepare_delete', 'prepare_draft', 'request_upload_ticket', 'search_places']);
+      expect(tools.map((t) => t.name).sort()).toEqual(['apply_draft', 'get_apply_status', 'get_trip', 'list_trips', 'prepare_delete', 'prepare_draft', 'prepare_itinerary_draft', 'request_upload_ticket', 'search_places']);
 
       const result = await client.callTool({ name: 'list_trips', arguments: {} });
       expect(result.isError).toBeFalsy();
@@ -243,7 +243,7 @@ describe('anonymous rate limit', () => {
     const client = await connect(readToken);
     try {
       const { tools } = await client.listTools();
-      expect(tools.length).toBe(8);
+      expect(tools.length).toBe(9);
     } finally {
       await client.close();
     }
