@@ -110,6 +110,10 @@ vi.mock('../services/bookingsApi.js', () => ({
 let ctx;
 vi.mock('./TripPage.jsx', () => ({ useTripContext: () => ctx }));
 
+vi.mock('../hooks/useMapData.js', () => ({
+  useMapData: () => ({ mapConfig: null, mapConfigByDay: {} }),
+}));
+
 function Harness() {
   const tripState = useTrip('t1');
   const stopActions = useStops({ onChanged: tripState.refresh });

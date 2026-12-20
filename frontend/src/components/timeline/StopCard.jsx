@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { dayDisplayLabel } from '../../utils/dayGeo.js';
+import NavigateIcon from '../today/NavigateIcon.jsx';
+import NoteText from './NoteText.jsx';
+import { noteEditRows } from '../../utils/noteLinks.js';
 import { unsplashService } from '../../services/unsplashService';
 
 const monoStyle = {
@@ -59,11 +62,13 @@ function noImageTint(stop) {
   return `linear-gradient(135deg, ${top}, #0d0b09)`;
 }
 
-export default function StopCard({ stop, expanded, onToggle, onDelete, onUpdate, days, onMove, dragHandleProps, onOpenCopilot }) {
+export default function StopCard({ stop, expanded, onToggle, onDelete, onUpdate, days, onMove, dragHandleProps, onOpenCopilot, mapConfig }) {
   const navigate = useNavigate();
   const [action, setAction] = useState(null); // null | 'delete' | 'move' | 'photo'
   const [noteValue, setNoteValue] = useState(stop.note || '');
   const [noteDirty, setNoteDirty] = useState(false);
+  const [editingNote, setEditingNote] = useState(false);
+  const [focusNote, setFocusNote] = useState(false);
   const [moving, setMoving] = useState(false);
   const [photoCandidates, setPhotoCandidates] = useState([]);
   const [photoLoading, setPhotoLoading] = useState(false);
@@ -77,7 +82,11 @@ export default function StopCard({ stop, expanded, onToggle, onDelete, onUpdate,
   };
 
   useEffect(() => {
-    if (!expanded) setAction(null);
+    if (!expanded) {
+      setAction(null);
+      // A dirty note is saved by its own blur; only a clean one leaves edit mode here.
+      if (!noteDirty) { setEditingNote(false); setFocusNote(false); }
+    }
   }, [expanded]);
 
   useEffect(() => {
@@ -112,10 +121,12 @@ export default function StopCard({ stop, expanded, onToggle, onDelete, onUpdate,
   }, [action, expanded, stop.photoQuery, stop.title, stop.unsplashPhotoId]);
 
   const handleNoteBlur = async () => {
-    if (!noteDirty) return;
+    if (!noteDirty) { setEditingNote(false); setFocusNote(false); return; }
     try {
       await onUpdate(stop.id, { note: noteValue });
       setNoteDirty(false);
+      setEditingNote(false);
+      setFocusNote(false);
     } catch {
       // Failed save: keep noteDirty true so the value isn't silently discarded.
       // The failure is surfaced by the shared TripPage banner via useStops onError.
@@ -242,36 +253,58 @@ export default function StopCard({ stop, expanded, onToggle, onDelete, onUpdate,
                   </button>
                 )}
               </div>
-              {stop.estimatedCost && (
-                <p className="font-mono text-[11px] tracking-[0.22em] uppercase" style={{ color: 'var(--cream-dim)' }}>
-                  {stop.estimatedCost}
-                </p>
-              )}
+              <div className="flex items-center gap-3">
+                {stop.estimatedCost && (
+                  <p className="font-mono text-[11px] tracking-[0.22em] uppercase" style={{ color: 'var(--cream-dim)' }}>
+                    {stop.estimatedCost}
+                  </p>
+                )}
+                <NavigateIcon stop={stop} label={stop.title} mapConfig={mapConfig} tone="quiet" />
+              </div>
             </div>
+
+            {!expanded && stop.note && <NoteText text={stop.note} clampLines={2} />}
 
             {expanded && (
               <div className="pt-3 border-t" style={{ borderColor: 'rgba(240,234,216,0.14)' }}>
-                <textarea
-                  value={noteValue}
-                  onChange={(e) => { setNoteValue(e.target.value); setNoteDirty(true); }}
-                  onBlur={handleNoteBlur}
-                  placeholder="Add notes, directions, tips..."
-                  rows={3}
-                  style={{
-                    width: '100%',
-                    background: 'transparent',
-                    border: 'none',
-                    borderBottom: '1px solid rgba(240,234,216,0.14)',
-                    color: 'var(--cream-dim)',
-                    fontFamily: "'Cormorant Garamond', serif",
-                    fontSize: '18px',
-                    lineHeight: 1.6,
-                    resize: 'none',
-                    outline: 'none',
-                    paddingBottom: '8px',
-                    marginBottom: '8px',
-                  }}
-                />
+                {(editingNote || noteDirty || !noteValue.trim()) ? (
+                  <textarea
+                    value={noteValue}
+                    onChange={(e) => { setNoteValue(e.target.value); setNoteDirty(true); }}
+                    onBlur={handleNoteBlur}
+                    onFocus={(e) => {
+                      if (focusNote) e.target.setSelectionRange(e.target.value.length, e.target.value.length);
+                    }}
+                    autoFocus={focusNote}
+                    placeholder="Add notes, directions, tips..."
+                    rows={noteEditRows(noteValue)}
+                    style={{
+                      width: '100%',
+                      background: 'transparent',
+                      border: 'none',
+                      borderBottom: '1px solid rgba(240,234,216,0.14)',
+                      color: 'var(--cream-dim)',
+                      fontFamily: "'Cormorant Garamond', serif",
+                      fontSize: '18px',
+                      lineHeight: 1.6,
+                      resize: 'none',
+                      outline: 'none',
+                      paddingBottom: '8px',
+                      marginBottom: '8px',
+                    }}
+                  />
+                ) : (
+                  <div style={{ marginBottom: '8px' }}>
+                    <NoteText text={noteValue} clampLines={6} />
+                    <button
+                      type="button"
+                      onClick={() => { setFocusNote(true); setEditingNote(true); }}
+                      style={{ ...monoStyle, fontSize: '10px', letterSpacing: '0.2em', color: 'var(--cream-mute)', minHeight: '44px', display: 'block' }}
+                    >
+                      Edit note
+                    </button>
+                  </div>
+                )}
                 <div className="mt-2 flex flex-wrap gap-2">
                   {stop.bestTime && <span className="pill">{stop.bestTime}</span>}
                   {stop.bookingRequired && <span className="pill">Booking Required</span>}
