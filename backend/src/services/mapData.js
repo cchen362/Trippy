@@ -85,7 +85,10 @@ function buildSegmentsForDay(day, dayStops, bookingById, resolvedCity) {
       stopIds: [stop.id],
     });
     segmentIndex += 1;
-    currentCity = transitDestinationCity(stop, booking) || currentCity;
+    // Only a booked journey moves the day to a new city, as in deriveDayGeo's layer 3. A
+    // transit stop with no booking (a co-pilot "Tube · A → B" hop) splits the route but
+    // carries no city: its title is a journey description, not a place name.
+    if (booking) currentCity = transitDestinationCity(stop, booking) || currentCity;
   }
 
   flushLocal();

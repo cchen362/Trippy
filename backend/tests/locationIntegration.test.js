@@ -488,6 +488,36 @@ describe('map data endpoint service', () => {
     expect(mapData.stops.map((stop) => stop.routeSegmentId)).toEqual(mapData.segments.map((segment) => segment.id));
   });
 
+  it('a transit stop with no booking leaves the running city unchanged (Plan 39 O-39-6)', async () => {
+    // A co-pilot-created local hop ("Metro · …") is a stops row with type 'transit' and no
+    // booking. It still breaks the route into segments, but its title is not a city: only a
+    // booking-backed transit stop moves the day to a new city, matching deriveDayGeo's
+    // layer 3, which reads bookings only.
+    await createStop(user.id, dayId, {
+      title: 'Jiefangbei', time: '09:00', type: 'experience',
+      lat: 29.557, lng: 106.577, coordinateSystem: 'gcj02', coordinateSource: 'user_pin',
+      locationStatus: 'user_confirmed', unsplashPhotoUrl: null,
+    });
+    await createStop(user.id, dayId, {
+      title: 'Metro · Jiefangbei → Ciqikou', time: '12:00', type: 'transit', unsplashPhotoUrl: null,
+    });
+    await createStop(user.id, dayId, {
+      title: 'Ciqikou Old Town', time: '14:00', type: 'explore',
+      lat: 29.579, lng: 106.449, coordinateSystem: 'gcj02', coordinateSource: 'user_pin',
+      locationStatus: 'user_confirmed', unsplashPhotoUrl: null,
+    });
+
+    const mapData = getTripMapData(user.id, trip.trip.id);
+
+    expect(mapData.segments.map((segment) => ({
+      label: segment.label, type: segment.type, city: segment.city,
+    }))).toEqual([
+      { label: 'Chongqing AM', type: 'local', city: 'Chongqing' },
+      { label: 'Transit', type: 'transit', city: null },
+      { label: 'Chongqing PM', type: 'local', city: 'Chongqing' },
+    ]);
+  });
+
   it('keeps route numbers in timeline order after reorder and moving stops between days', async () => {
     const multiDayTrip = createTrip(user.id, {
       title: 'Chongqing Chengdu',

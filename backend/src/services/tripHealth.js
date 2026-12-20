@@ -7,10 +7,12 @@
 // - Check 2 (overlapping anchors) never infers a missing duration — it only flags
 //   two timed stops sharing the exact same clock time. Durations are soft hints
 //   elsewhere in the product; treating them as hard intervals would be a guess.
-// - Check 1 (activity outside range) widens the trip's date range to the
-//   first/last day carrying a transit stop when any exist (an overnight flight can
-//   legitimately sit outside trip.startDate/endDate), falling back to the trip's
-//   own dates only when there are no transit stops at all.
+// - Check 1 (activity outside range) measures against arrival and departure: the
+//   first/last day carrying a booked transit stop when any exist (an overnight flight
+//   can legitimately sit outside trip.startDate/endDate, and a stop before the arrival
+//   flight lands is flagged), falling back to the trip's own dates when there is none.
+//   A transit stop with no booking (a co-pilot "Tube · A → B" hop) is a local journey,
+//   not an arrival or departure, so it never moves the range (Plan 39 O-39-6).
 // - Check 5 (booking time drift) mirrors services/stops.js's inferBookingStop time
 //   derivation exactly (hotel defaults to 15:00 when the booking carries a date but
 //   no time; other types require a full ISO datetime) so "drift" only ever means
@@ -21,7 +23,8 @@ function checkActivityOutsideRange(trip, days) {
   const transitDates = [];
   for (const day of days) {
     for (const stop of day.stops || []) {
-      if (stop.type === 'transit') transitDates.push(day.date);
+      // Arrival/departure anchors are booked transit only (Plan 12 G6 owner-confirmed).
+      if (stop.type === 'transit' && stop.bookingId != null) transitDates.push(day.date);
     }
   }
   transitDates.sort();

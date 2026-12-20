@@ -65,10 +65,47 @@ describe('check 1 — activity outside trip range', () => {
       days: [
         day({
           id: 'd0', date: '2026-04-30',
-          stops: [stop({ id: 'flight', type: 'transit' }), stop({ id: 's0', title: 'Airport dinner' })],
+          stops: [
+            stop({ id: 'flight', type: 'transit', bookingId: 'b-flight' }),
+            stop({ id: 's0', title: 'Airport dinner' }),
+          ],
         }),
         day({ id: 'd1', date: '2026-05-01', stops: [] }),
       ],
+    });
+    expect(runTripHealthChecks(detail)).toEqual([]);
+  });
+
+  it('flags a stop dated before the booked arrival flight lands, inside the trip dates (Plan 12 G6)', () => {
+    // G6 measures "before trip arrival / after departure", so booked anchors can narrow the
+    // range as well as widen it: the arrival lands May 2, the museum is on May 1.
+    const detail = tripDetail({
+      trip: { startDate: '2026-05-01', endDate: '2026-05-05' },
+      days: [
+        day({ id: 'd1', date: '2026-05-01', stops: [stop({ id: 'museum', title: 'Museum' })] }),
+        day({ id: 'd2', date: '2026-05-02', stops: [stop({ id: 'arrive', type: 'transit', bookingId: 'b-in' })] }),
+        day({ id: 'd5', date: '2026-05-05', stops: [stop({ id: 'depart', type: 'transit', bookingId: 'b-out' })] }),
+      ],
+    });
+    const findings = runTripHealthChecks(detail).filter((f) => f.check === 'activity_outside_range');
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatchObject({ dayId: 'd1', stopId: 'museum' });
+  });
+
+  it('a mid-trip transit stop with no booking never narrows the range (Plan 39 O-39-6)', () => {
+    // A co-pilot "Tube · Westminster → Tower Hill" stop on day 2 of a three-day trip is not
+    // the traveller's arrival or departure: the first and last days stay inside the range.
+    const detail = tripDetail({
+      trip: { startDate: '2026-05-01', endDate: '2026-05-03' },
+      days: [
+        day({ id: 'd1', date: '2026-05-01', stops: [stop({ id: 's1', title: 'British Museum' })] }),
+        day({
+          id: 'd2', date: '2026-05-02',
+          stops: [stop({ id: 'tube', type: 'transit', title: 'Tube · Westminster → Tower Hill' })],
+        }),
+        day({ id: 'd3', date: '2026-05-03', stops: [stop({ id: 's3', title: 'Borough Market' })] }),
+      ],
+      bookings: [{ id: 'b1', type: 'hotel', startDatetime: '2026-05-01T15:00', endDatetime: '2026-05-03T11:00' }],
     });
     expect(runTripHealthChecks(detail)).toEqual([]);
   });

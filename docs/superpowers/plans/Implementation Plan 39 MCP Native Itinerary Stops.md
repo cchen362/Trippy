@@ -155,7 +155,9 @@ Every tool call writes one secret-free log line as today; operation contents and
 - **O-39-4 — An unconfirmed hint: answered, and the plan's assumption was wrong.** F-39-23. The hint is dropped and the stop has no pin. This raises Q-39-7.
 - **O-39-5 — REST guard (F-39-9).** Still an open owner question, not blocking: should the app's own stop routes refuse to delete or edit a booking-linked stop? Out of scope unless ruled in.
 
-- **O-39-6 — Native transit defects (F-39-25, F-39-26).** Not reachable from this plan after D-39-12, and not fixed in it. They affect transit stops the co-pilot creates. A separate small fix: a transit stop with no booking should not change the map's running city, and trip health should only widen its active range.
+- **O-39-6 — Native transit defects (F-39-25, F-39-26): RESOLVED 2026-12-21** outside this plan, by the commit "fix: a transit stop with no booking no longer moves the map city or the health range" on branch `fix/native-transit-stop-map-health`. Both fixes apply one rule: only a transit stop with a booking counts as a journey between places.
+  - **Map (F-39-25).** `buildSegmentsForDay` changes the running city only for a booking-backed transit stop, matching `deriveDayGeo`'s layer 3. A transit stop with no booking still splits the route. Checked at 375px on a dev trip with a co-pilot-applied "Train · Inari → Gion-Shijo" stop: the chips read `Kyoto AM · Transit · Kyoto PM`. With the fix removed, the API returned `Inari Station PM`.
+  - **Trip health (F-39-26).** Only booked transit stops define arrival and departure, so a co-pilot "Tube" stop never moves the range. The first draft of this item said trip health "should only widen its active range". That was corrected before the fix: Plan 12 G6 (owner-confirmed) measures "before trip arrival / after departure", so a booked arrival inside the trip dates still flags a stop before it lands. Widen-only would have reversed part of G6. A test keeps that case (trip May 1–5, arrival lands May 2, May 1 museum flagged).
 
 ### Q-39-7 — What a stop gets when its pin cannot be confirmed: RULED 2026-12-21
 
