@@ -319,3 +319,69 @@ describe('StopCard — Navigate (Plan 39 W3)', () => {
     expect(screen.queryByRole('link', { name: /navigate to/i })).not.toBeInTheDocument();
   });
 });
+
+describe('StopCard — editing the time (Plan 39 W3b, D-39-18)', () => {
+  const TIMED = { ...STOP, time: '14:00' };
+
+  it('an expanded unlinked stop shows a time button that opens the editor', () => {
+    renderCard({ stop: TIMED });
+    const trigger = screen.getByRole('button', { name: 'Change time, now 14:00' });
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByLabelText('Time')).toHaveValue('14:00');
+  });
+
+  it('Flexible sends exactly { time: null } and closes the editor', async () => {
+    const onUpdate = vi.fn(() => Promise.resolve());
+    renderCard({ stop: TIMED, onUpdate });
+    fireEvent.click(screen.getByRole('button', { name: /change time/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Flexible' }));
+    expect(onUpdate).toHaveBeenCalledWith('stop-1', { time: null });
+    await waitFor(() => expect(screen.queryByLabelText('Time')).not.toBeInTheDocument());
+  });
+
+  it('a flexible stop can be given a time', () => {
+    const onUpdate = vi.fn(() => Promise.resolve());
+    renderCard({ onUpdate });
+    fireEvent.click(screen.getByRole('button', { name: 'Set a time, now flexible' }));
+    expect(screen.queryByRole('button', { name: 'Flexible' })).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Time'), { target: { value: '10:15' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Set' }));
+    expect(onUpdate).toHaveBeenCalledWith('stop-1', { time: '10:15' });
+  });
+
+  it('a booking-linked stop shows its time as plain text with no button', () => {
+    renderCard({ stop: { ...TIMED, bookingId: 'b-1' } });
+    expect(screen.getByText('14:00')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /change time|set a time/i })).not.toBeInTheDocument();
+  });
+
+  it('a collapsed card shows no time button', () => {
+    renderCard({ expanded: false, stop: TIMED });
+    expect(screen.queryByRole('button', { name: /change time|set a time/i })).not.toBeInTheDocument();
+  });
+
+  it('collapsing the card closes the editor', () => {
+    const { rerender } = renderCard({ stop: TIMED });
+    fireEvent.click(screen.getByRole('button', { name: /change time/i }));
+    expect(screen.getByLabelText('Time')).toBeInTheDocument();
+    rerender(
+      <MemoryRouter>
+        <StopCard stop={TIMED} expanded={false} onToggle={() => {}} onDelete={() => {}} onUpdate={() => {}} days={DAYS} onMove={() => Promise.resolve()} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByLabelText('Time')).not.toBeInTheDocument();
+  });
+
+  it('the note save still sends exactly { note } with no time key', async () => {
+    const onUpdate = vi.fn(() => Promise.resolve());
+    renderCard({ stop: { ...TIMED, note: 'old' }, onUpdate });
+    fireEvent.click(screen.getByRole('button', { name: /edit note/i }));
+    const box = screen.getByRole('textbox');
+    fireEvent.change(box, { target: { value: 'new' } });
+    fireEvent.blur(box);
+    await waitFor(() => expect(onUpdate).toHaveBeenCalledTimes(1));
+    expect(onUpdate).toHaveBeenCalledWith('stop-1', { note: 'new' });
+  });
+});

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { dayDisplayLabel } from '../../utils/dayGeo.js';
 import NavigateIcon from '../today/NavigateIcon.jsx';
 import NoteText from './NoteText.jsx';
+import StopTimeEditor from './StopTimeEditor.jsx';
 import { noteEditRows } from '../../utils/noteLinks.js';
 import { unsplashService } from '../../services/unsplashService';
 
@@ -69,6 +70,7 @@ export default function StopCard({ stop, expanded, onToggle, onDelete, onUpdate,
   const [noteDirty, setNoteDirty] = useState(false);
   const [editingNote, setEditingNote] = useState(false);
   const [focusNote, setFocusNote] = useState(false);
+  const [editingTime, setEditingTime] = useState(false);
   const [moving, setMoving] = useState(false);
   const [photoCandidates, setPhotoCandidates] = useState([]);
   const [photoLoading, setPhotoLoading] = useState(false);
@@ -84,6 +86,7 @@ export default function StopCard({ stop, expanded, onToggle, onDelete, onUpdate,
   useEffect(() => {
     if (!expanded) {
       setAction(null);
+      setEditingTime(false);
       // A dirty note is saved by its own blur; only a clean one leaves edit mode here.
       if (!noteDirty) { setEditingNote(false); setFocusNote(false); }
     }
@@ -131,6 +134,11 @@ export default function StopCard({ stop, expanded, onToggle, onDelete, onUpdate,
       // Failed save: keep noteDirty true so the value isn't silently discarded.
       // The failure is surfaced by the shared TripPage banner via useStops onError.
     }
+  };
+
+  const handleTimeSave = async (next) => {
+    await onUpdate(stop.id, { time: next });
+    setEditingTime(false);
   };
 
   // Per-stop pending guard (Wave 4 §4.2) — disables this stop's move controls
@@ -237,9 +245,35 @@ export default function StopCard({ stop, expanded, onToggle, onDelete, onUpdate,
 
             <div className="flex items-end justify-between gap-3">
               <div>
-                <p className="font-mono text-xs tracking-[0.22em] uppercase" style={{ color: 'var(--cream-dim)' }}>
-                  {stop.time || 'Flexible'}
-                </p>
+                {expanded && !stop.bookingId ? (
+                  /* D-39-18: an open, unlinked stop's time is tappable; booking sync owns a linked stop's time. */
+                  <button
+                    type="button"
+                    onClick={() => setEditingTime((open) => !open)}
+                    aria-expanded={editingTime}
+                    aria-label={stop.time ? `Change time, now ${stop.time}` : 'Set a time, now flexible'}
+                    className="font-mono text-xs tracking-[0.22em] uppercase"
+                    style={{
+                      color: 'var(--cream-dim)',
+                      background: 'none',
+                      border: 'none',
+                      cursor: 'pointer',
+                      display: 'block',
+                      padding: '14px 0',
+                      margin: '-14px 0',
+                      textDecorationLine: 'underline',
+                      textDecorationStyle: 'dotted',
+                      textDecorationColor: 'var(--cream-mute)',
+                      textUnderlineOffset: '4px',
+                    }}
+                  >
+                    {stop.time || 'Flexible'}
+                  </button>
+                ) : (
+                  <p className="font-mono text-xs tracking-[0.22em] uppercase" style={{ color: 'var(--cream-dim)' }}>
+                    {stop.time || 'Flexible'}
+                  </p>
+                )}
                 {stop.duration && (
                   <p className="font-body text-base" style={{ color: 'var(--cream-dim)' }}>{stop.duration}</p>
                 )}
@@ -262,6 +296,10 @@ export default function StopCard({ stop, expanded, onToggle, onDelete, onUpdate,
                 <NavigateIcon stop={stop} label={stop.title} mapConfig={mapConfig} tone="quiet" />
               </div>
             </div>
+
+            {expanded && !stop.bookingId && editingTime && (
+              <StopTimeEditor time={stop.time || null} onSave={handleTimeSave} onCancel={() => setEditingTime(false)} />
+            )}
 
             {!expanded && stop.note && <NoteText text={stop.note} clampLines={2} />}
 

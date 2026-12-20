@@ -166,7 +166,9 @@ async function resolveLocationForStop({ day, title, input, existing = null }) {
   }
 
   const existingQuery = existing?.location_query || existing?.title || '';
-  const queryChanged = Boolean(existing) && normalizeText(locationQuery) !== normalizeText(existingQuery);
+  // D-39-18: only a query this input supplies can re-resolve; a time, note or move never moves a pin.
+  const inputSuppliesQuery = input.title !== undefined || Boolean(explicitLocationQuery) || Boolean(input.resolvedName);
+  const queryChanged = Boolean(existing) && inputSuppliesQuery && normalizeText(locationQuery) !== normalizeText(existingQuery);
   const protectedUserPin = existing?.location_status === 'user_confirmed'
     && !input.reResolveLocation
     && !trustedCoordinates;
@@ -553,10 +555,24 @@ async function resolveUpdateLocation(userId, stopId, input) {
   return { existing, isMoving, targetDayId, day, title, location };
 }
 
+// 24-hour clock, the only shape a stop's time may take (the optional-ness is the caller's: see resolveUpdateTime).
+export const STOP_TIME_RE = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
+
+// D-39-18: an absent time is kept, null clears it to NULL, "HH:MM" sets it; nothing else is accepted.
+function resolveUpdateTime(requested, existingTime) {
+  if (requested === undefined) return existingTime;
+  if (requested === null) return null;
+  if (typeof requested === 'string' && STOP_TIME_RE.test(requested)) return requested;
+  throw Object.assign(new Error('Stop time must be 24-hour "HH:MM" or null.'), { status: 400 });
+}
+
 export async function resolveUpdateStopData(userId, stopId, input, { photoDescriptor = true } = {}) {
+  // Validated first so a bad value fails before any provider lookup.
+  resolveUpdateTime(input.time, undefined);
   const { existing, isMoving, targetDayId, day, title, location } = await resolveUpdateLocation(userId, stopId, input);
 
   const type = input.type ?? existing.type;
+  const time = resolveUpdateTime(input.time, existing.time);
   const dayGeo = getDayGeo(day.id);
   const hasExplicitPhoto = input.unsplashPhotoUrl !== undefined;
   const isUserPinned = existing.photo_source === 'user';
@@ -597,7 +613,7 @@ export async function resolveUpdateStopData(userId, stopId, input, { photoDescri
     trackDownload({ downloadLocation: input.photoDownloadLocation });
   }
 
-  return { userId, stopId, existing, input, isMoving, targetDayId, title, type, location, photo, photoSource };
+  return { userId, stopId, existing, input, isMoving, targetDayId, title, type, time, location, photo, photoSource };
 }
 
 // D-39-16: the location half of an add (dayId) or an update (stopId), resolved exactly as the real
@@ -609,7 +625,7 @@ export async function previewStopLocation(userId, { dayId, stopId, input }) {
 }
 
 export function writeUpdateStop(resolved) {
-  const { stopId, existing, input, isMoving, targetDayId, title, type, location, photo, photoSource } = resolved;
+  const { stopId, existing, input, isMoving, targetDayId, title, type, time, location, photo, photoSource } = resolved;
   const db = getDb();
 
   const sortOrder = isMoving ? nextSortOrder(targetDayId) : (input.sortOrder ?? existing.sort_order);
@@ -649,7 +665,7 @@ export function writeUpdateStop(resolved) {
     RETURNING *
   `).get(
     targetDayId,
-    input.time ?? existing.time,
+    time,
     title,
     type,
     input.note ?? existing.note,

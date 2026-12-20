@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { dayDisplayLabel } from '../../utils/dayGeo.js';
 import NavigateIcon from '../today/NavigateIcon.jsx';
 import NoteText from './NoteText.jsx';
+import StopTimeEditor from './StopTimeEditor.jsx';
 import { noteEditRows } from '../../utils/noteLinks.js';
 
 const monoStyle = {
@@ -21,10 +22,12 @@ export default function TransitStop({ stop, index, expanded, onExpand, onDelete,
   const [noteDirty, setNoteDirty] = useState(false);
   const [editingNote, setEditingNote] = useState(false);
   const [focusNote, setFocusNote] = useState(false);
+  const [editingTime, setEditingTime] = useState(false);
 
   useEffect(() => {
     if (!expanded) {
       setAction(null);
+      setEditingTime(false);
       // A dirty note is saved by its own blur; only a clean one leaves edit mode here.
       if (!noteDirty) { setEditingNote(false); setFocusNote(false); }
     }
@@ -45,6 +48,11 @@ export default function TransitStop({ stop, index, expanded, onExpand, onDelete,
       // Failed save: keep noteDirty true so the value isn't silently discarded.
       // The failure is surfaced by the shared TripPage banner via useStops onError.
     }
+  };
+
+  const handleTimeSave = async (next) => {
+    await onUpdate(stop.id, { time: next });
+    setEditingTime(false);
   };
 
   const otherDays = days ? days.filter((d) => d.id !== stop.dayId) : [];
@@ -99,7 +107,34 @@ export default function TransitStop({ stop, index, expanded, onExpand, onDelete,
               </button>
               <span style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
                 <NavigateIcon stop={stop} label={stop.title} mapConfig={mapConfig} tone="quiet" />
-                {stop.time && (
+                {expanded && !stop.bookingId ? (
+                  /* D-39-18: an open, unlinked stop's time is tappable; booking sync owns a linked stop's time. */
+                  <button
+                    type="button"
+                    onClick={() => setEditingTime((open) => !open)}
+                    aria-expanded={editingTime}
+                    aria-label={stop.time ? `Change time, now ${stop.time}` : 'Set a time, now flexible'}
+                    style={{
+                      fontFamily: "'DM Mono', monospace",
+                      fontSize: '11px',
+                      letterSpacing: '0.18em',
+                      textTransform: 'uppercase',
+                      color: 'var(--cream-dim)',
+                      background: 'none',
+                      border: 'none',
+                      cursor: 'pointer',
+                      whiteSpace: 'nowrap',
+                      padding: '15px 0',
+                      margin: '-11px 0 -15px',
+                      textDecorationLine: 'underline',
+                      textDecorationStyle: 'dotted',
+                      textDecorationColor: 'var(--cream-mute)',
+                      textUnderlineOffset: '4px',
+                    }}
+                  >
+                    {stop.time || 'Flexible'}
+                  </button>
+                ) : stop.time && (
                   <span style={{
                     fontFamily: "'DM Mono', monospace",
                     fontSize: '11px',
@@ -132,6 +167,11 @@ export default function TransitStop({ stop, index, expanded, onExpand, onDelete,
                 </span>
               </span>
             </div>
+            {expanded && !stop.bookingId && editingTime && (
+              <div style={{ marginTop: '8px' }}>
+                <StopTimeEditor time={stop.time || null} onSave={handleTimeSave} onCancel={() => setEditingTime(false)} />
+              </div>
+            )}
             {!expanded && stop.note && <NoteText text={stop.note} clampLines={2} />}
           </div>
 

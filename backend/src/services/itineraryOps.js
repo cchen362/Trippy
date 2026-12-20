@@ -2,6 +2,7 @@
 import { createHash } from 'crypto';
 import { getDb } from '../db/database.js';
 import {
+  STOP_TIME_RE,
   resolveCreateStopData,
   writeCreateStop,
   resolveUpdateStopData,
@@ -19,8 +20,6 @@ import { buildTripScopes, listTripScopes } from './trips.js';
 // loudly; D11/D12: the whole set is all-or-nothing). Apply is atomic (Plan 11 D4): every external
 // call happens in resolveOperations, before a single better-sqlite3 transaction in which
 // writeOperations commits all writes (and the caller's own status flip) or nothing.
-
-const HHMM_RE = /^([01][0-9]|2[0-3]):[0-5][0-9]$/;
 
 // What the co-pilot may do, exactly as before this module existed. Every function below takes a
 // rules profile explicitly so a caller can never silently get the wrong set.
@@ -42,6 +41,8 @@ export const COPILOT_RULES = Object.freeze({
   }),
   addStopKeys: Object.freeze(['title', 'type', 'time', 'note', 'lat', 'lng']),
   updateFields: Object.freeze(['title', 'type', 'time', 'note', 'duration', 'estimatedCost', 'bestTime']),
+  // How an invalid time is described to this caller (the co-pilot's text is unchanged).
+  timeFormat: '24-hour "HH:MM" or null',
   photoDescriptor: true,
   oneOperationPerStop: false,
   coordinateTag: 'copilot',
@@ -70,6 +71,8 @@ export const MCP_RULES = Object.freeze({
   }),
   addStopKeys: Object.freeze(['title', 'type', 'time', 'note', 'duration', 'locationQuery', 'lat', 'lng', 'photoQuery']),
   updateFields: Object.freeze(['title', 'type', 'time', 'note', 'duration', 'locationQuery']),
+  // The MCP's wire value for no time is "flexible" (D-39-18); itineraryDraft.js translates it before validation.
+  timeFormat: '24-hour "HH:MM", or "flexible" for no time',
   // D-39-4: the MCP path never calls Anthropic for a photo descriptor (Plan 28 cost boundary).
   photoDescriptor: false,
   oneOperationPerStop: true,
@@ -94,7 +97,7 @@ export function isPlainObject(v) {
 }
 
 function isTimeValid(value) {
-  return value === null || value === undefined || (typeof value === 'string' && HHMM_RE.test(value));
+  return value === null || value === undefined || (typeof value === 'string' && STOP_TIME_RE.test(value));
 }
 
 function isNullableString(value) {
@@ -227,7 +230,7 @@ function firstOperationIssue(op, label, tripId, rules) {
       return { code: 'invalid_type', message: `${label} (add_stop) has an invalid stop type "${stop.type}".` };
     }
     if (!isTimeValid(stop.time)) {
-      return { code: 'invalid_time', message: `${label} (add_stop) time must be 24-hour "HH:MM" or null.` };
+      return { code: 'invalid_time', message: `${label} (add_stop) time must be ${rules.timeFormat}.` };
     }
     if (!isNullableString(stop.note)) {
       return { code: 'invalid_note', message: `${label} (add_stop) note must be text or null.` };
@@ -309,7 +312,7 @@ function firstOperationIssue(op, label, tripId, rules) {
       return { code: 'invalid_type', message: `${label} (update_stop) has an invalid stop type "${fields.type}".` };
     }
     if ('time' in fields && !isTimeValid(fields.time)) {
-      return { code: 'invalid_time', message: `${label} (update_stop) time must be 24-hour "HH:MM" or null.` };
+      return { code: 'invalid_time', message: `${label} (update_stop) time must be ${rules.timeFormat}.` };
     }
     if ('title' in fields && (typeof fields.title !== 'string' || !fields.title.trim())) {
       return { code: 'empty_title', message: `${label} (update_stop) title cannot be empty.` };

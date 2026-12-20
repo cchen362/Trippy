@@ -680,3 +680,101 @@ describe('logging stays secret-free', () => {
     expect(logLines.find((line) => line.includes('tool=apply_draft'))).toContain(`draft=${draftId}`);
   });
 });
+
+describe('time "flexible" removes a stop\'s time (D-39-18)', () => {
+  function seedPinned(title, time) {
+    return getDb().prepare(`
+      INSERT INTO stops (
+        day_id, title, type, sort_order, time, note, lat, lng, location_status, coordinate_source,
+        coordinate_system, provider_id, resolved_name, location_query, country_code,
+        unsplash_photo_url, unsplash_photo_id, photo_attribution_json, photo_source
+      ) VALUES (?, ?, 'experience', 9, ?, 'keep this note', 34.7, 135.5, 'user_confirmed', 'user',
+        'wgs84', 'osm:7', 'Pinned', ?, 'JP', 'https://img/p.jpg', 'ph9', '{"name":"A"}', 'user')
+      RETURNING id
+    `).get(d3, title, time, title).id;
+  }
+  const rowOf = (id) => getDb().prepare('SELECT * FROM stops WHERE id = ?').get(id);
+  const withoutTime = ({ time: _time, ...rest }) => rest;
+  const update = (stopId, fields) => ({ action: 'update_stop', stopId, fields });
+
+  it('previews "14:00 → Flexible", applies NULL, and leaves note, pin and photo alone', async () => {
+    const { client } = await connect();
+    const id = seedPinned('Gion walk', '14:00');
+    const before = rowOf(id);
+    const prepared = await prepareVia(client, [update(id, { time: 'flexible' })], 'flex-1');
+    const preview = prepared.structuredContent;
+    expect(preview.applyAllowed).toBe(true);
+    expect(preview.summary).toContain('updates "Gion walk" (14:00 → Flexible)');
+    expect(preview.operations[0].time).toEqual({ from: '14:00', to: null });
+    expect(getDb().prepare('SELECT operations_json FROM mcp_drafts WHERE id = ?').get(preview.draftId).operations_json).toContain('"time":null');
+    expect(rowOf(id)).toEqual(before);
+    const applied = await client.callTool({ name: 'apply_draft', arguments: { draftId: preview.draftId } });
+    expect(applied.isError).toBeFalsy();
+    expect(rowOf(id).time).toBeNull();
+    expect(withoutTime(rowOf(id))).toEqual(withoutTime(before));
+  });
+
+  it('combines the time change with a no-pin note in one parenthetical', async () => {
+    const { client } = await connect();
+    const id = seedPinned('Lunch spot', '14:00');
+    getDb().prepare("UPDATE stops SET location_status = 'unresolved', lat = NULL, lng = NULL WHERE id = ?").run(id);
+    const prepared = await prepareVia(client, [update(id, { time: 'flexible', locationQuery: 'Nowhere Land' })], 'flex-nopin');
+    expect(prepared.structuredContent.summary).toContain('updates "Lunch spot" (14:00 → Flexible, no pin)');
+  });
+
+  it('sets a time on a flexible stop and previews "Flexible → 10:15"', async () => {
+    const { client } = await connect();
+    const id = seedPinned('Lunch', null);
+    const prepared = await prepareVia(client, [update(id, { time: '10:15' })], 'flex-set');
+    expect(prepared.structuredContent.summary).toContain('updates "Lunch" (Flexible → 10:15)');
+    expect(prepared.structuredContent.operations[0].time).toEqual({ from: null, to: '10:15' });
+    await client.callTool({ name: 'apply_draft', arguments: { draftId: prepared.structuredContent.draftId } });
+    expect(rowOf(id).time).toBe('10:15');
+  });
+
+  it('keeps the time when the wire value is null next to another field, and blocks null alone', async () => {
+    const { client } = await connect();
+    const id = seedPinned('Keeper', '14:00');
+    const prepared = await prepareVia(client, [update(id, { time: null, note: 'n' })], 'flex-null');
+    expect(prepared.structuredContent.operations[0].time).toBeUndefined();
+    expect(prepared.structuredContent.summary).not.toContain('→');
+    await client.callTool({ name: 'apply_draft', arguments: { draftId: prepared.structuredContent.draftId } });
+    expect(rowOf(id).time).toBe('14:00');
+    expect(rowOf(id).note).toBe('n');
+
+    const alone = await prepareVia(client, [update(id, { time: null })], 'flex-null-alone');
+    expect(alone.structuredContent.applyAllowed).toBe(false);
+    expect(alone.structuredContent.issues.map((i) => i.code)).toContain('no_fields');
+  });
+
+  it('refuses a wrong-case word or a loose time with the MCP wording', async () => {
+    const { client } = await connect();
+    const id = seedPinned('Strict', '14:00');
+    for (const bad of ['Flexible', '2pm', '']) {
+      const prepared = await prepareVia(client, [update(id, { time: bad })], `flex-bad-${bad || 'empty'}`);
+      expect(prepared.structuredContent.applyAllowed).toBe(false);
+      const issue = prepared.structuredContent.issues.find((i) => i.code === 'invalid_time');
+      expect(issue.message).toBe('Operation 1 (update_stop) time must be 24-hour "HH:MM", or "flexible" for no time.');
+    }
+    expect(rowOf(id).time).toBe('14:00');
+  });
+
+  it('accepts "flexible" on add_stop as a stop with no time', async () => {
+    const { client } = await connect();
+    const prepared = await prepareVia(client, [add(d3, 'Open Ended', {}, { time: 'flexible' })], 'flex-add');
+    expect(prepared.structuredContent.applyAllowed).toBe(true);
+    await client.callTool({ name: 'apply_draft', arguments: { draftId: prepared.structuredContent.draftId } });
+    const created = getDb().prepare("SELECT time FROM stops WHERE title = 'Open Ended'").get();
+    expect(created.time).toBeNull();
+  });
+
+  it('tells the client about "flexible" in tools/list', async () => {
+    const { client } = await connect();
+    const { tools } = await client.listTools();
+    const tool = tools.find((t) => t.name === 'prepare_itinerary_draft');
+    const item = tool.inputSchema.properties.operations.items;
+    expect(item.properties.fields.properties.time.description).toBe('24-hour "HH:MM", or "flexible" to remove the stop\'s time. Leaving it out or null keeps the current time.');
+    expect(item.properties.stop.properties.time.description).toContain('"flexible"');
+    expect(tool.description).toContain('time "flexible" removes a stop\'s time');
+  });
+});
