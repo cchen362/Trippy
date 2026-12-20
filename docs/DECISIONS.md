@@ -236,3 +236,6 @@ Binding on Plan 39 (`docs/superpowers/plans/Implementation Plan 39 MCP Native It
 - **D-39-4: the MCP client supplies the photo search phrase.** Trippy never calls a model to write one on the MCP path, and a missing phrase is never a failure.
 - **D-39-5: a booking-linked stop may be repositioned within its day over MCP, never changed or removed.**
 - **D-39-6: stop notes are capped at 4,000 characters over MCP.** The cap is declared in the tool schema, and a preview reports every violation in one pass. The reason is card length on a phone and the size of every later read, not storage or latency.
+- **D-39-12: no transit stops over MCP.** A Tube or bus hop is written into the note of the stop it leads to, never added as its own stop. Booked transport stays a booking.
+- **D-39-15: a stop whose pin cannot be confirmed is saved with no pin, and the result says so.** The client's position is never stored unconfirmed. The owner's condition is that unpinned stops stay rare, which is why pins are checked at preview (D-39-16) and a stop can name the one real place to pin separately from its title.
+- **D-39-17: a place to visit belongs in Plan as a stop, not in Logistics as an `other` booking.** A legacy entry is converted by retiring the booking and adding a stop; nothing has to be preserved in place.

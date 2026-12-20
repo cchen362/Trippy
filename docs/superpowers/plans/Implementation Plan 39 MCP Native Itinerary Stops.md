@@ -1,6 +1,6 @@
 # Implementation Plan 39 — MCP Native Itinerary Stops
 
-**Status:** 2026-12-21 — **APPROVED (owner, 2026-12-21). W0 COMPLETE** (§4: all four open items answered; D-39-10's test accepts the seven London sightseeing bookings and rejects every flight and the hotel). **One owner question is open, Q-39-7 (§4): what a stop gets when its pin cannot be confirmed.** It must be ruled before W1 starts. Owner rulings Q-39-1 … Q-39-6 are recorded as D-39-1 … D-39-6 (§2) and in `docs/DECISIONS.md`. No code changed. Production access was read-only (two listings of the London trip, nothing written). W0's answers to O-39-2, O-39-3 and O-39-4 come from reading the code, which is unambiguous on each; nothing was run against a database copy. W1 is next.
+**Status:** 2026-12-21 — **APPROVED (owner, 2026-12-21). W0 COMPLETE** (§4: all four open items answered; D-39-10's test accepts the seven London sightseeing bookings and rejects every flight and the hotel). **Q-39-7 ruled 2026-12-21 (D-39-15), with two further rulings the same day (D-39-12 revised, D-39-16); nothing is open.** Owner rulings are recorded as D-39-1 … D-39-6, D-39-12, D-39-15 and D-39-16 (§2) and in `docs/DECISIONS.md`. No code changed. Production access was read-only (two listings of the London trip, nothing written). W0's answers to O-39-2, O-39-3 and O-39-4 come from reading the code, which is unambiguous on each; nothing was run against a database copy. W1 is next.
 
 **Origin.** The hosted MCP (Plans 28 and 29) can read trips and write bookings, and nothing else. An external assistant asked to plan a day therefore had one way to put something on the itinerary: create a booking of type `other`. The production trip "London Business Trip" (2027-01-23 → 2027-01-29) carries seven such sightseeing entries for the 24 January Citywalk. They sit in Logistics as if they were reservations, and their itinerary stops are booking-linked, so the co-pilot refuses to touch them and their notes are overwritten whenever the booking is saved.
 
@@ -8,7 +8,7 @@
 
 **Not in scope.**
 - No automatic bulk data migration of `other` bookings. Conversion is per booking, named in a preview the owner confirms (D-39-10).
-- No structured transit fields (mode, from, to). A transit stop stays title, time, duration and note (D-39-12).
+- No transit stops over MCP. A Tube or bus hop is written into the note of the stop it leads to (D-39-12).
 - No new token scope. `trips:read` and `trips:write` cover it (D-28-6 stands).
 - No model call on the MCP path, and no Discovery generation started from it (D-39-4, D-39-13).
 - No markdown renderer. Notes are plain text with line breaks and clickable links (D-39-11).
@@ -21,9 +21,9 @@
 
 **What you see today.** Ask an assistant to plan the London Citywalk and it can only file each sight as a booking. Tower Bridge appears in Logistics next to your flight. You cannot reorder it with the co-pilot, and the note you type on it is replaced the next time the booking is saved.
 
-**What changes.** The assistant reads the day, including which stops belong to a flight or hotel. It sends one batch: "retire these 7 sightseeing bookings, add these 16 stops in this order". You see one preview naming every booking that goes and every stop that arrives, and you confirm once. Flights and the hotel cannot be part of that batch. In the app, each stop's note keeps its line breaks, links are tappable, and Plan cards get the Navigate button that Today and Map already have.
+**What changes.** The assistant reads the day, including which stops belong to a flight or hotel. It sends one batch: "retire these 7 sightseeing bookings, add these 14 stops in this order". You see one preview naming every booking that goes and every stop that arrives, and you confirm once. Flights and the hotel cannot be part of that batch. In the app, each stop's note keeps its line breaks, links are tappable, and Plan cards get the Navigate button that Today and Map already have.
 
-**Cost.** One small migration, two new MCP tools (seven become nine), a shared module so the co-pilot and the MCP use one set of stop rules, and a notes view. No model call is added. Applying a 16-stop day takes roughly 20 to 40 seconds because each new pin is checked at one lookup per second; the existing progress stream already keeps that connection alive.
+**Cost.** One small migration, two new MCP tools (seven become nine), a shared module so the co-pilot and the MCP use one set of stop rules, and a notes view. No model call is added. Previewing a day of about 14 new stops takes roughly 15 to 30 seconds because each new pin is checked at one lookup per second (D-39-16); applying it afterwards reuses those lookups.
 
 ---
 
@@ -81,7 +81,10 @@
 - **D-39-9 — Migration 041 rebuilds `mcp_drafts`.** It adds `'itinerary'` to the `kind` check and a nullable `operations_json` column, copying every existing row. Applied draft rows are the only record of what the MCP created (F-39-19), so the rebuild must preserve them and is proven on a production copy.
 - **D-39-10 — `retire_booking` has a narrow, checkable test.** It is accepted only when the booking is on this trip, is type `other`, and has no confirmation reference, no attachment, no linked expense and no `importedFrom`. Anything else is a blocker that names the failed condition and leaves `prepare_delete` as the route. A booking with a linked cost is refused, not unlinked, so no expense changes. The preview shows each retired booking's title, start and end time, origin, destination and the free text in its `details_json`, and raises a loss warning when that text is not empty, because it is deleted with the booking (F-39-22). Retirements run first in the transaction, which also prevents F-39-17's adoption from capturing a stop added by the same draft.
 - **D-39-11 — Notes are plain text with line breaks and links.** One read view, `NoteText`, renders with `white-space: pre-wrap`, turns `http://` and `https://` URLs into links by tokenising to React nodes (never `dangerouslySetInnerHTML`), clamps when collapsed and expands on tap. Editing stays a textarea. The tool description states the format, so an assistant does not send markdown.
-- **D-39-12 — Transit gets no new columns.** A Tube journey is `type: 'transit'` with a title such as "Tube · Westminster → Tower Hill", a time, a `duration` and a note. `TransitStop` starts showing `duration`. Two defects that a native transit stop triggers are fixed in W1, before any is created over MCP: a transit stop with no booking no longer changes the map's running city (F-39-25), and trip health only ever widens its active range (F-39-26). Both also affect transit stops the co-pilot creates today.
+- **D-39-12 — No transit stops over MCP; a local journey lives in the next stop's note (owner ruling, 2026-12-21, replacing the first draft of this decision).** A Tube ride is not its own stop. Its station, line and direction are written at the top of the note of the stop it leads to, so the Tower Bridge stop's note opens with how to get there. `add_stop` and `update_stop` over MCP accept `experience`, `food` and `explore` only, and the tool description says where journey directions go. Booked transport (flights, trains) stays a booking. The two defects W0 found in native transit stops (F-39-25, F-39-26) are therefore not reachable from this plan and are not fixed in it; they still affect transit stops the co-pilot creates and are recorded as O-39-6.
+- **D-39-15 — A stop whose pin cannot be confirmed is saved with no pin, and the result says so (owner ruling on Q-39-7, 2026-12-21).** The assistant's position is never stored unconfirmed. The owner's condition is that unpinned stops stay rare, so that pins do not have to be found by hand afterwards. D-39-16 and `locationQuery` (D-39-3) are how that condition is met.
+- **D-39-16 — Pins are checked at preview, not first at apply.** `prepare_itinerary_draft` runs the same name lookup apply would run for every added or re-located stop and reports, per stop, `pinned` or `no_pin` in the preview. The assistant can correct a `locationQuery` and prepare again before the owner confirms anything, and the owner sees which stops will have no pin before saying yes. The lookups land in the resolver cache, so apply does not repeat them. A stop added from a verified catalogue place is pinned without a lookup. The cost is a preview of roughly one second per new stop, streamed with progress notifications like apply. This is the one place a prepare call makes provider requests; it writes nothing to the trip.
+- **D-39-17 — A stop is the right home for a place to visit, and existing entries may be replaced, not patched (owner ruling, 2026-12-21).** The goal is that what an assistant adds to a day appears in Plan, not as `other` rows crowding Logistics. Converting a legacy entry is "retire the booking, add a stop" (D-39-10); nothing has to be preserved in place.
 - **D-39-13 — Catalogue lookup over MCP reads stored rows only.** `search_places` shares the co-pilot's scope matching and ranking but never calls `kickBackgroundGeneration` and never creates a destination row. An unbuilt or stale catalogue is reported as a fact in the result (D-29-4), with whatever rows are stored.
 - **D-39-14 — `other` bookings that look like sightseeing get an info note.** `prepare_draft` adds an `info` issue to an `other` booking with no confirmation reference and no source document, stating that it has no reservation details. The tool descriptions say that a place to visit belongs in an itinerary draft. Nothing is refused.
 
@@ -112,7 +115,7 @@ Input `{ idempotencyKey, tripId, operations }`, at most 60 operations. Scope `tr
 { "action": "add_stop", "dayId", "ref": "a1", "position": 3,
   "stop": { "title", "type", "time", "duration", "note", "locationQuery", "lat", "lng", "photoQuery" },
   "placeId": 123 }
-{ "action": "update_stop", "stopId", "fields": { "title", "type", "time", "note", "duration" } }
+{ "action": "update_stop", "stopId", "fields": { "title", "type", "time", "note", "duration", "locationQuery" } }
 { "action": "move_stop", "stopId", "toDayId", "position" }
 { "action": "remove_stop", "stopId" }
 { "action": "order_day", "dayId", "order": ["<stopId>", { "ref": "a1" }] }
@@ -122,7 +125,7 @@ Input `{ idempotencyKey, tripId, operations }`, at most 60 operations. Scope `tr
 - `ref` is a client label for a stop that does not exist yet, so `order_day` can place it. `order_day` must list every stop the day will hold after the draft, exactly once.
 - `note` carries `maxLength: 4000`; `title`, `duration` and `photoQuery` carry their own limits. All limits are in the schema (D-39-6). Optional properties accept `null` (D-29-3).
 - One operation per existing stop, apart from `order_day`. A draft that edits and removes the same stop is refused.
-- The preview returns `draftId`, `expiresAt`, a plain-language summary that names each retired booking and each removed stop (D-29-2), `issues`, loss warnings for a removed or rewritten stop that carries a note or a user-chosen photo, and `applyAllowed`. The structured object is repeated as a second text block (D-29-1).
+- The preview returns the pin outcome of every added or re-located stop (D-39-16), `draftId`, `expiresAt`, a plain-language summary that names each retired booking and each removed stop (D-29-2), `issues`, loss warnings for a removed or rewritten stop that carries a note or a user-chosen photo, and `applyAllowed`. The structured object is repeated as a second text block (D-29-1).
 
 ### 3.4 Apply
 
@@ -131,7 +134,7 @@ Input `{ idempotencyKey, tripId, operations }`, at most 60 operations. Scope `tr
 1. Load the draft; replay `already_applied` with the stored result; refuse a terminal status.
 2. Re-validate against the live trip. Blockers mark the draft `invalid`.
 3. Check the itinerary fingerprint. A mismatch marks it `stale`.
-4. Emit the first progress notification, then resolve each added or re-titled stop (pin check, Unsplash). The client's abort signal is honoured between stops.
+4. Emit the first progress notification, then resolve each added or re-titled stop (pin from the resolver cache filled at preview, Unsplash). The client's abort signal is honoured between stops.
 5. One transaction: re-check the fingerprint, then retire bookings, remove, move, update, add, apply day orders, and flip the draft to `applied` with `result_json` holding `ref → stopId` with each new stop's `locationStatus`, removed stop ids and retired booking ids. The result text names every new stop that has no pin.
 
 Every tool call writes one secret-free log line as today; operation contents and notes are never logged.
@@ -140,30 +143,23 @@ Every tool call writes one secret-free log line as today; operation contents and
 
 - `NoteText` is used on the collapsed and expanded `StopCard` and `TransitStop`, and on the share page.
 - `StopCard` and `TransitStop` show `NavigateIcon` when `resolveDeepLinkTarget` returns a target.
-- `TransitStop` shows `duration`.
 - Tokens only from `frontend/src/index.css`; DM Mono for the "more" control, Cormorant Garamond for note text, one gold element per card. Verified at 375px first.
 
 ---
 
 ## 4. W0 results (2026-12-21)
 
-- **O-39-1 — The London rows: answered.** F-39-22. D-39-10's test accepts all seven sightseeing bookings (type `other`; no confirmation reference, attachment, linked expense or import origin) and rejects all four flights and the hotel, on type alone and again on confirmation reference. `booking_source` is set on all seven and is correctly not part of the test. Two consequences were added to the design: the retire preview shows the notes held in `details_json` (D-39-10), and the acceptance day ends with about 18 stops, the 16 new ones plus the flight and hotel stops.
+- **O-39-1 — The London rows: answered.** F-39-22. D-39-10's test accepts all seven sightseeing bookings (type `other`; no confirmation reference, attachment, linked expense or import origin) and rejects all four flights and the hotel, on type alone and again on confirmation reference. `booking_source` is set on all seven and is correctly not part of the test. Two consequences were added to the design: the retire preview shows the notes held in `details_json` (D-39-10), and the acceptance day ends with about 16 stops, the 14 or so new ones plus the flight and hotel stops.
 - **O-39-2 — The non-model photo path: answered.** F-39-24. The fallback exists; the work is one switch that skips the descriptor for the MCP caller (D-39-4). A compound title such as "Westminster Abbey, Big Ben & London Eye views" is a poor Unsplash query, which is why the assistant's phrase is the main path.
-- **O-39-3 — Native transit and the map: answered, and it is a defect.** F-39-25 and F-39-26. Both fixes are in W1 (D-39-12).
+- **O-39-3 — Native transit and the map: answered, and it is a defect.** F-39-25 and F-39-26. After the owner's ruling in D-39-12 neither is reachable from this plan; see O-39-6.
 - **O-39-4 — An unconfirmed hint: answered, and the plan's assumption was wrong.** F-39-23. The hint is dropped and the stop has no pin. This raises Q-39-7.
 - **O-39-5 — REST guard (F-39-9).** Still an open owner question, not blocking: should the app's own stop routes refuse to delete or edit a booking-linked stop? Out of scope unless ruled in.
 
-### Q-39-7 — What a stop gets when its pin cannot be confirmed (open, blocks W1)
+- **O-39-6 — Native transit defects (F-39-25, F-39-26).** Not reachable from this plan after D-39-12, and not fixed in it. They affect transit stops the co-pilot creates. A separate small fix: a transit stop with no booking should not change the map's running city, and trip health should only widen its active range.
 
-**In plain language.** The assistant sends a stop with a map position. Trippy looks the place up by name to check it. Sometimes the lookup finds nothing, usually because the name is not a single real place.
+### Q-39-7 — What a stop gets when its pin cannot be confirmed: RULED 2026-12-21
 
-**Example.** "Sunday roast near Westminster" with coordinates near Westminster Bridge. No map service knows a place by that name.
-
-**The choice.**
-- **(a) No pin, and say so (recommended).** The stop is saved without a pin, shows "No map pin" in the app, and the apply result names it so the assistant can tell you or retry with a `locationQuery`. This is what the co-pilot does today. Nothing wrong is ever shown as right.
-- **(b) Keep the assistant's position, marked estimated.** Every stop gets a pin and a working Navigate button. A wrong position from the assistant would be shown and navigated to, with only the "estimated" marker as a warning.
-
-**Recommendation: (a),** because the reason you ruled D-39-3 was that a wrong pin is silent and durable. With `locationQuery` in the tool, the assistant has a direct way to get a confirmed pin, so unpinned stops should be rare.
+No pin, and the result says so (D-39-15). The owner's condition is that this stays rare; D-39-16 checks pins at preview so a miss is corrected before anything is saved.
 
 ---
 
@@ -182,8 +178,7 @@ Every tool call writes one secret-free log line as today; operation contents and
 - Extract `itineraryOps.js` from `copilotProposals.js` (D-39-7). The co-pilot suite passes unchanged.
 - Add `position` and `duration` to `add_stop`, add `order_day`, and add the content rule for linked stops (D-39-5), enabled for the MCP caller only.
 - `get_trip` `stops` section (§3.1) and `search_places` with the read-only catalogue query (§3.2, D-39-13).
-- The `mapData.js` fix (F-39-25) and the `tripHealth.js` fix (F-39-26), each with a test that fails before it.
-- The descriptor switch in `resolvePhotoUrl` (F-39-24, D-39-4) and `locationQuery` on `add_stop` (D-39-3).
+- The descriptor switch in `resolvePhotoUrl` (F-39-24, D-39-4), `locationQuery` on `add_stop` and `update_stop` (D-39-3), and the MCP type list without `transit` (D-39-12).
 
 **Orchestrator:** Opus 5.5 at high effort. One Sonnet subagent on backend; the extraction and the new tools touch the same files, so they are sequential, not parallel.
 
@@ -192,7 +187,7 @@ Every tool call writes one secret-free log line as today; operation contents and
 ### W2 — The itinerary draft
 
 - Migration 041 (D-39-9), proven on a production copy.
-- `prepare_itinerary_draft`, the `apply_draft` branch, `computeItineraryFingerprint` (D-39-8), limits in the schema (D-39-6), `get_apply_status` for the new kind, log lines.
+- `prepare_itinerary_draft` with the preview pin check (D-39-16), the `apply_draft` branch, `computeItineraryFingerprint` (D-39-8), limits in the schema (D-39-6), `get_apply_status` for the new kind, log lines.
 - `docs/ENGINEERING.md` (tool list, cost boundary wording, next migration 042) and `docs/DECISIONS.md` updated; markers stamped.
 
 **Orchestrator:** Opus 5.5 at high effort. One Sonnet subagent on backend. Runs alongside W3, which touches only frontend files.
@@ -201,7 +196,7 @@ Every tool call writes one secret-free log line as today; operation contents and
 
 ### W3 — Notes and navigation in the app
 
-`NoteText`, its use on `StopCard`, `TransitStop` and the share page, `NavigateIcon` on Plan cards, `duration` on transit (§3.5).
+`NoteText`, its use on `StopCard`, `TransitStop` and the share page, and `NavigateIcon` on Plan cards (§3.5).
 
 **Orchestrator:** Opus 5.5 at medium effort. One Sonnet subagent on frontend. The risk is visual, so the orchestrator's browser pass at 375px and desktop is the gate.
 
@@ -225,11 +220,11 @@ Every tool call writes one secret-free log line as today; operation contents and
 Driven through a real MCP client against a production copy, then by the owner on production.
 
 1. `get_trip` with `stops` and `bookings` shows the seven sightseeing `other` bookings and their linked stops, and marks the hotel stop as booking-linked.
-2. One `prepare_itinerary_draft`: seven `retire_booking`, about sixteen `add_stop` (each with a `locationQuery` where its title is not a single place) (two of them `transit` Tube journeys with durations; photography instructions and walking directions in notes; a sunset-timed stop), and one `order_day`.
-3. The preview names all seven bookings and all new stops, shows each booking's stored notes with a loss warning, and has no blocker.
+2. One `prepare_itinerary_draft`: seven `retire_booking`, about fourteen `add_stop` (each with a `locationQuery` where its title is not a single place; no transit stops, with the two Tube journeys written at the top of the note of the stop each leads to; photography instructions and walking directions in notes; a sunset-timed stop), and one `order_day`.
+3. The preview names all seven bookings and all new stops, shows each booking's stored notes with a loss warning, reports every new stop as `pinned`, and has no blocker. If one reports `no_pin`, the assistant corrects its `locationQuery` and prepares again before anything is applied.
 4. `apply_draft` completes in one transaction.
-5. Afterwards: zero `other` sightseeing bookings on the trip; about sixteen native stops on the day in the requested order, around the untouched EK007 and Citadines Barbican stops; every flight and hotel booking row byte-identical to before; every expense row unchanged; attachments and document facts unchanged.
-6. In the app at 375px: notes keep their line breaks, links are tappable, Navigate opens the right place, the two Tube stops show their duration, and the Map and day city are unaffected by them.
+5. Afterwards: zero `other` sightseeing bookings on the trip; about fourteen native stops on the day in the requested order, every one with a pin, around the untouched EK007 and Citadines Barbican stops; every flight and hotel booking row byte-identical to before; every expense row unchanged; attachments and document facts unchanged.
+6. In the app at 375px: notes keep their line breaks, links are tappable, Navigate opens the right place, the Tube directions read clearly at the top of the Tower Bridge stop's note, and Logistics lists only the four flights and the hotel.
 7. A second `apply_draft` returns `already_applied` and writes nothing.
 
 ---
@@ -255,7 +250,6 @@ Driven through a real MCP client against a production copy, then by the owner on
 - `backend/src/services/copilotProposals.js`, `copilotGrounding.js`
 - `backend/src/services/mcp/tools.js`, `apply.js`, `drafts.js`, `validate.js`, new `itineraryDraft.js`
 - `backend/src/services/stops.js` (the descriptor switch, F-39-24)
-- `backend/src/services/mapData.js` (F-39-25), `tripHealth.js` (F-39-26)
 - `backend/src/db/migrations/041_mcp_itinerary_drafts.js`
 - tests alongside each
 
