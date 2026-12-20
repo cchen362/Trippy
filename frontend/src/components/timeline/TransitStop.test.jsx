@@ -162,3 +162,29 @@ describe('TransitStop — editing the time (Plan 39 W3b, D-39-18)', () => {
     expect(onUpdate).toHaveBeenCalledWith('stop-1', { note: 'new' });
   });
 });
+
+describe('TransitStop — a booking\'s own stop (D-39-20)', () => {
+  const LINKED = { ...STOP, bookingId: 'b-1', note: 'HND • KIX • ABC' };
+
+  it('keeps Remove for a flight or train and confirms that the booking stays in Logistics', () => {
+    const onDelete = vi.fn();
+    renderTransitStop({ stop: LINKED, onDelete });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(screen.getByText(/booking stays in Logistics/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove?' }));
+    expect(onDelete).toHaveBeenCalledWith('stop-1');
+  });
+
+  it('shows the note read-only, with no way to edit it', () => {
+    renderTransitStop({ stop: LINKED });
+    expect(screen.getByText('HND • KIX • ABC')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit note' })).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText(/add notes/i)).not.toBeInTheDocument();
+  });
+
+  it('a native transit stop gets the plain confirmation', () => {
+    renderTransitStop();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(screen.queryByText(/booking stays in Logistics/i)).not.toBeInTheDocument();
+  });
+});

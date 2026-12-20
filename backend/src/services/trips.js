@@ -259,10 +259,11 @@ function parseScopeBounds(scope) {
  * Reuses parseScopeBounds hygiene. Longitude midpoint handles an antimeridian-
  * crossing box (low.lng > high.lng) by adding 360 before halving, then re-wrapping.
  * @param {string|null} boundsJson
+ * @param {string} [label]  the scope's label, so the once-per-string hygiene warn names it
  * @returns {{lat:number, lng:number}|null}
  */
-export function boundsCentroid(boundsJson) {
-  const bounds = parseScopeBounds({ boundsJson, label: '' });
+export function boundsCentroid(boundsJson, label = '') {
+  const bounds = parseScopeBounds({ boundsJson, label });
   if (!bounds) return null;
   const lat = (bounds.low.lat + bounds.high.lat) / 2;
   let lng;
@@ -775,7 +776,7 @@ export function buildDestinationsGeo(storedScopes, dayDerivedPairs, stopCoordByC
   const pairs = mergeDestinationPairs(storedScopes, dayDerivedPairs);
   return pairs.map((pair) => {
     let lat = null; let lng = null; let coordinateSystem = null;
-    const centroid = pair.scope ? boundsCentroid(pair.scope.boundsJson) : null;
+    const centroid = pair.scope ? boundsCentroid(pair.scope.boundsJson, pair.scope.label) : null;
     if (centroid) {
       lat = centroid.lat; lng = centroid.lng; coordinateSystem = 'wgs84';
     } else {
@@ -784,6 +785,39 @@ export function buildDestinationsGeo(storedScopes, dayDerivedPairs, stopCoordByC
     }
     return { name: pair.city, countryCode: pair.countryCode || null, lat, lng, coordinateSystem };
   });
+}
+
+// The one place a trip's destinationsGeo is built, shared by the trips list and the trip
+// detail (and so the MCP get_trip), so the two can never disagree.
+//
+// Representative stop coordinate per resolved-city key — first usable stop wins
+// (date, then sort order). Skips non-finite coords and 'unknown'/null coordinate
+// systems (a schematic node needs a trustworthy point; unknown-system coords are
+// not render-trustworthy per coordinates.js's own toDisplayCoordinates rule).
+// Also skips 'transit' stops (flights/trains): a transit pin is the *route*, not a
+// place — its coordinate is the origin/arrival end (e.g. a train "Chengdu → Chongqing"
+// pinned at the Chengdu end), so it must never stand in for a destination centroid.
+// This is a Trips-Home-cover concern ONLY; the day's resolvedCity (its header) is
+// already decided upstream in listDaysForTrip and is not affected by this filter.
+function buildTripDestinationsGeo(db, tripId, days, storedScopes, dayDerivedPairs) {
+  const dayCityKeyById = new Map(days.map((d) => [d.id, canonicalGeoKey(d.resolvedCity)]));
+  const stopRows = db.prepare(`
+    SELECT s.day_id, s.lat, s.lng, s.coordinate_system, s.type
+    FROM stops s
+    JOIN days d ON d.id = s.day_id
+    WHERE d.trip_id = ?
+    ORDER BY d.date ASC, s.sort_order ASC, s.created_at ASC
+  `).all(tripId);
+  const stopCoordByCityKey = new Map();
+  for (const s of stopRows) {
+    const key = dayCityKeyById.get(s.day_id);
+    if (!key || stopCoordByCityKey.has(key)) continue;
+    if (s.type === 'transit') continue;
+    if (!Number.isFinite(s.lat) || !Number.isFinite(s.lng)) continue;
+    if (!s.coordinate_system || s.coordinate_system === 'unknown') continue;
+    stopCoordByCityKey.set(key, { lat: s.lat, lng: s.lng, coordinateSystem: s.coordinate_system });
+  }
+  return buildDestinationsGeo(storedScopes, dayDerivedPairs, stopCoordByCityKey);
 }
 
 export function assertTripAccess(userId, tripId) {
@@ -881,34 +915,7 @@ export function listTripsForUser(userId, { today = toIsoDate(new Date()) } = {})
     );
     const { destinations, destinationCountries } = mergeDestinationsWithScopes(storedScopes, dayDerivedPairs);
 
-    // Representative stop coordinate per resolved-city key — first usable stop wins
-    // (date, then sort order). Skips non-finite coords and 'unknown'/null coordinate
-    // systems (a schematic node needs a trustworthy point; unknown-system coords are
-    // not render-trustworthy per coordinates.js's own toDisplayCoordinates rule).
-    // Also skips 'transit' stops (flights/trains): a transit pin is the *route*, not a
-    // place — its coordinate is the origin/arrival end (e.g. a train "Chengdu → Chongqing"
-    // pinned at the Chengdu end), so it must never stand in for a destination centroid.
-    // This is a Trips-Home-cover concern ONLY; the day's resolvedCity (its header) is
-    // already decided upstream in listDaysForTrip and is not affected by this filter.
-    const dayCityKeyById = new Map(days.map((d) => [d.id, canonicalGeoKey(d.resolvedCity)]));
-    const stopRows = db.prepare(`
-      SELECT s.day_id, s.lat, s.lng, s.coordinate_system, s.type
-      FROM stops s
-      JOIN days d ON d.id = s.day_id
-      WHERE d.trip_id = ?
-      ORDER BY d.date ASC, s.sort_order ASC, s.created_at ASC
-    `).all(row.id);
-    const stopCoordByCityKey = new Map();
-    for (const s of stopRows) {
-      const key = dayCityKeyById.get(s.day_id);
-      if (!key || stopCoordByCityKey.has(key)) continue;
-      if (s.type === 'transit') continue;
-      if (!Number.isFinite(s.lat) || !Number.isFinite(s.lng)) continue;
-      if (!s.coordinate_system || s.coordinate_system === 'unknown') continue;
-      stopCoordByCityKey.set(key, { lat: s.lat, lng: s.lng, coordinateSystem: s.coordinate_system });
-    }
-
-    const destinationsGeo = buildDestinationsGeo(storedScopes, dayDerivedPairs, stopCoordByCityKey);
+    const destinationsGeo = buildTripDestinationsGeo(db, row.id, days, storedScopes, dayDerivedPairs);
     return mapTrip(row, today, destinations, destinationCountries, destinationsGeo);
   });
 }
@@ -1285,7 +1292,8 @@ export function getTripDetail(tripId, userId, { today = toIsoDate(new Date()) } 
     days.map((d) => ({ city: d.resolvedCity, cityCountry: d.resolvedCountry })),
   );
   const { destinations, destinationCountries } = mergeDestinationsWithScopes(storedScopes, dayDerivedPairs);
-  const trip = mapTrip(tripRow, today, destinations, destinationCountries);
+  const destinationsGeo = buildTripDestinationsGeo(db, tripId, days, storedScopes, dayDerivedPairs);
+  const trip = mapTrip(tripRow, today, destinations, destinationCountries, destinationsGeo);
   trip.scopes = storedScopes.map((scope) => ({
     label: scope.label,
     countryCode: scope.countryCode,

@@ -239,6 +239,28 @@ describe('get_trip', () => {
     }
   });
 
+  it('returns the same destinations as list_trips for a multi-city trip (O-39-7)', async () => {
+    const created = await createTrip(owner.id, {
+      title: 'Japan Loop', startDate: '2099-05-01', endDate: '2099-05-05',
+      destinations: [{ city: 'Tokyo', countryCode: 'JP' }, { city: 'Kyoto', countryCode: 'JP' }, { city: 'Osaka', countryCode: 'JP' }],
+    });
+    const tripId = created.trip.id;
+
+    const { client, server } = await connectClient(authInfoFor(owner.id, ['trips:read']));
+    try {
+      const list = await client.callTool({ name: 'list_trips', arguments: {} });
+      const listed = list.structuredContent.trips.find((t) => t.id === tripId);
+      const detail = await client.callTool({ name: 'get_trip', arguments: { tripId } });
+      expect(listed.destinations).toHaveLength(3);
+      expect(listed.destinations.map((d) => d.city)).toEqual(['Tokyo', 'Kyoto', 'Osaka']);
+      expect(detail.structuredContent.trip.destinations).toEqual(listed.destinations);
+      expectTextMirrorsStructured(detail);
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
   it('isolates trips a token owner cannot access, including a shared-but-not-with-them trip', async () => {
     const ownerOnly = await createTrip(owner.id, { title: 'Owner Only', startDate: '2099-06-01', endDate: '2099-06-03' });
     const sharedWithStranger = await createTrip(owner.id, { title: 'Shared With Stranger', startDate: '2099-07-01', endDate: '2099-07-03' });

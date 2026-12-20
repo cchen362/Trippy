@@ -5,6 +5,7 @@ import { resolvePlace } from './placeResolver.js';
 import { lookupHotelDetails } from './lookups.js';
 import { countryNameFromCode } from '../utils/countries.js';
 import { generatePhotoDescriptor } from './claude.js';
+import { updateBooking } from './bookings.js';
 
 function parseJson(value, fallback) {
   if (!value) return fallback;
@@ -707,14 +708,54 @@ export function writeUpdateStop(resolved) {
   return formatStop(row);
 }
 
+// D-39-20: Remove on a booking's own stop hides its booking from the Plan (show in itinerary off); the booking stays in Logistics. Edits stay locked.
+// On the user-facing routes a booking's stop may be reordered, have its photo changed and its map pin
+// corrected (D-25-1: a confirmed pin outlives booking sync), and nothing else. Edit refusals sit on
+// updateStop; deleteStop is the raw delete for native stops and refuses a booking's stop, and the route
+// reaches a booking's stop through removeStopFromPlan. Booking sync, deleteBooking and the MCP/co-pilot
+// apply path (itineraryOps has its own booking-linked check and calls deleteStop only for native stops,
+// and resolveUpdateStopData/writeUpdateStop directly) never pass through updateStop.
+const BOOKING_STOP_EDITABLE_FIELDS = new Set([
+  'sortOrder',
+  'unsplashPhotoUrl', 'unsplashPhotoId', 'photoAttribution', 'photoQuery', 'sceneType', 'photoDownloadLocation',
+  'lat', 'lng', 'coordinateSystem', 'coordinateSource', 'locationStatus', 'locationConfidence',
+  'providerId', 'resolvedName', 'resolvedAddress', 'countryCode',
+]);
+
+function bookingStopRefusal(action) {
+  return Object.assign(
+    new Error(`This stop belongs to its booking, so it can't be ${action} here. Change it in Logistics.`),
+    { status: 409 },
+  );
+}
+
 export async function updateStop(userId, stopId, input) {
+  const existing = assertStopAccess(userId, stopId);
+  if (existing.booking_id) {
+    const locked = Object.keys(input || {}).some((key) => input[key] !== undefined && !BOOKING_STOP_EDITABLE_FIELDS.has(key));
+    if (locked) throw bookingStopRefusal('edited');
+  }
   return writeUpdateStop(await resolveUpdateStopData(userId, stopId, input));
 }
 
 export function deleteStop(userId, stopId) {
   const db = getDb();
-  assertStopAccess(userId, stopId);
+  const existing = assertStopAccess(userId, stopId);
+  if (existing.booking_id) throw bookingStopRefusal('removed');
   db.prepare('DELETE FROM stops WHERE id = ?').run(stopId);
+  return { ok: true };
+}
+
+// The user-facing Remove. A native stop is deleted. A booking's stop is never deleted on its own: its
+// booking's "show in itinerary" is turned off through updateBooking, the path the Logistics checkbox
+// uses, and booking sync then removes the stop. The booking itself stays.
+export async function removeStopFromPlan(userId, stopId) {
+  const existing = assertStopAccess(userId, stopId);
+  if (!existing.booking_id) return deleteStop(userId, stopId);
+  await updateBooking(userId, existing.booking_id, { showInItinerary: false });
+  // Sync handles the one stop it finds for the booking. If this stop is still here (an adopted native
+  // stop, which sync only unlinks, or a second stop on the same booking), the traveller asked for it gone.
+  getDb().prepare('DELETE FROM stops WHERE id = ?').run(stopId);
   return { ok: true };
 }
 

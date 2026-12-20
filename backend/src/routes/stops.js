@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.js';
 import { requireDayAccess } from '../middleware/tripAccess.js';
-import { backfillTripPhotos, createStop, deleteStop, reorderStops, updateStop } from '../services/stops.js';
+import { backfillTripPhotos, createStop, reorderStops, removeStopFromPlan, updateStop } from '../services/stops.js';
 
 const router = Router();
 
@@ -30,11 +30,9 @@ router.patch('/stops/:stopId', (req, res, next) => {
 });
 
 router.delete('/stops/:stopId', (req, res, next) => {
-  try {
-    res.json(deleteStop(req.user.id, req.params.stopId));
-  } catch (error) {
-    next(error);
-  }
+  removeStopFromPlan(req.user.id, req.params.stopId)
+    .then((result) => res.json(result))
+    .catch(next);
 });
 
 router.post('/trips/:tripId/refresh-photos', (req, res, next) => {

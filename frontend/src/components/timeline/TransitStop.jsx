@@ -177,7 +177,7 @@ export default function TransitStop({ stop, index, expanded, onExpand, onDelete,
 
           {expanded && (
             <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid rgba(240,234,216,0.10)' }}>
-              {(editingNote || noteDirty || !noteValue.trim()) ? (
+              {!stop.bookingId && (editingNote || noteDirty || !noteValue.trim()) ? (
                 <textarea
                   value={noteValue}
                   onChange={(e) => { setNoteValue(e.target.value); setNoteDirty(true); }}
@@ -206,14 +206,16 @@ export default function TransitStop({ stop, index, expanded, onExpand, onDelete,
                 />
               ) : (
                 <div style={{ marginBottom: '8px' }}>
-                  <NoteText text={noteValue} clampLines={6} />
-                  <button
-                    type="button"
-                    onClick={() => { setFocusNote(true); setEditingNote(true); }}
-                    style={{ ...monoStyle, fontSize: '10px', letterSpacing: '0.2em', color: 'var(--cream-mute)', minHeight: '44px', display: 'block' }}
-                  >
-                    Edit note
-                  </button>
+                  {noteValue.trim() && <NoteText text={noteValue} clampLines={6} />}
+                  {!stop.bookingId && (
+                    <button
+                      type="button"
+                      onClick={() => { setFocusNote(true); setEditingNote(true); }}
+                      style={{ ...monoStyle, fontSize: '10px', letterSpacing: '0.2em', color: 'var(--cream-mute)', minHeight: '44px', display: 'block' }}
+                    >
+                      Edit note
+                    </button>
+                  )}
                 </div>
               )}
 
@@ -221,9 +223,9 @@ export default function TransitStop({ stop, index, expanded, onExpand, onDelete,
                 {action === null && (
                   <div style={{ display: 'flex', gap: '16px', alignItems: 'center' }}>
                     <button type="button" onClick={() => setAction('delete')}
-                      style={{ ...monoStyle, color: 'rgba(240,234,216,0.35)' }}>
-                      Remove
-                    </button>
+                        style={{ ...monoStyle, color: 'rgba(240,234,216,0.35)' }}>
+                        Remove
+                      </button>
                     {canMove && (
                       <button type="button" onClick={() => setAction('move')}
                         style={{ ...monoStyle, color: 'rgba(240,234,216,0.35)' }}>
@@ -233,8 +235,15 @@ export default function TransitStop({ stop, index, expanded, onExpand, onDelete,
                   </div>
                 )}
 
+                {/* D-39-20: Remove on a booking's own stop hides its booking from the Plan; the booking stays in Logistics. */}
                 {action === 'delete' && (
-                  <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                  <div>
+{stop.bookingId && (
+<p style={{ fontFamily: "'DM Mono', monospace", fontSize: '10px', letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--cream-mute)', margin: '0 0 8px 0' }}>
+Hides it from the plan. The booking stays in Logistics.
+</p>
+)}
+<div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
                     <button type="button" onClick={() => onDelete(stop.id)}
                       style={{ ...monoStyle, color: '#e05a5a' }}>
                       Remove?
@@ -244,6 +253,7 @@ export default function TransitStop({ stop, index, expanded, onExpand, onDelete,
                       Cancel
                     </button>
                   </div>
+</div>
                 )}
 
                 {action === 'move' && (

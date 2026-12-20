@@ -494,3 +494,32 @@ describe('StopCard — editing the time (Plan 39 W3b, D-39-18)', () => {
     expect(onUpdate).toHaveBeenCalledWith('stop-1', { note: 'new' });
   });
 });
+
+describe('StopCard — a booking\'s own stop (D-39-20)', () => {
+  const LINKED = { ...STOP, bookingId: 'b-1', note: 'Hotel Gion • ABC' };
+
+  it('keeps Remove, confirms that the booking stays in Logistics, and removes on confirm', () => {
+    const onDelete = vi.fn();
+    renderCard({ stop: LINKED, onDelete });
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(screen.getByText(/booking stays in Logistics/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove?' }));
+    expect(onDelete).toHaveBeenCalledWith('stop-1');
+  });
+
+  it('a native stop gets the plain confirmation, with no Logistics line', () => {
+    renderCard();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(screen.queryByText(/booking stays in Logistics/i)).not.toBeInTheDocument();
+  });
+
+  it('shows the note read-only, with no Edit note button or text area, and keeps Photo and Ask co-pilot', () => {
+    renderCard({ stop: LINKED, onOpenCopilot: () => {} });
+    expect(screen.getByText('Hotel Gion • ABC')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit note' })).not.toBeInTheDocument();
+    expect(screen.queryByPlaceholderText(/add notes/i)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Photo/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Ask co-pilot/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Move to/ })).not.toBeInTheDocument();
+  });
+});
