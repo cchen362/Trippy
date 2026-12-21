@@ -452,6 +452,18 @@ describe('computeToday: the cases Plan 3 pinned, re-expressed (Plan 41 section 7
     expect(without.tomorrow).toBeNull();
   });
 
+  it('10b. a check-out that comes first tomorrow is a deadline, and the next timed thing follows it (F-41-50)', () => {
+    const stays = [hotel(YESTERDAY, TOMORROW)];
+    const later = [plainDay(TODAY, []), plainDay(TOMORROW, [stop('m', 1, { time: '14:00', title: 'Museum' })])];
+    expect(run(later, stays, at('10:00')).tomorrow).toMatchObject({
+      kind: 'checkout', time: '11:00', title: stays[0].title, then: { time: '14:00', title: 'Museum' },
+    });
+    const bare = [plainDay(TODAY, []), plainDay(TOMORROW, [])];
+    expect(run(bare, stays, at('10:00')).tomorrow).toMatchObject({ kind: 'checkout', time: '11:00', then: null });
+    const early = [plainDay(TODAY, []), plainDay(TOMORROW, [stop('b', 1, { time: '09:00', title: 'Breakfast' })])];
+    expect(run(early, stays, at('10:00')).tomorrow).toMatchObject({ kind: 'first', time: '09:00', title: 'Breakfast' });
+  });
+
   it('11. trailing untimed places after the last passed time stay in the rest, not earlier', () => {
     const days = [plainDay(TODAY, [stop('morning', 1, { time: '08:00' }), stop('later', 2)])];
     const t = run(days, [], at('20:00'));

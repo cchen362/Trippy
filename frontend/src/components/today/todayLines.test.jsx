@@ -93,6 +93,14 @@ describe('Today below the Now block', () => {
     expect(within(rail).queryByText(/Citadines/)).not.toBeInTheDocument();
   });
 
+  it('tomorrow\'s check-out reads as a deadline, naming what follows it when there is something (F-41-50)', () => {
+    const checkout = { kind: 'checkout', time: '11:00', title: 'Test Hotel', zoneLabel: null, then: null };
+    const { rerender } = render(<TodayLines tomorrow={checkout} />);
+    expect(screen.getByText('Check out by 11:00 from Test Hotel.')).toBeInTheDocument();
+    rerender(<TodayLines tomorrow={{ ...checkout, then: { time: '14:00', title: 'Museum', zoneLabel: 'London time' } }} />);
+    expect(screen.getByText('Check out by 11:00 from Test Hotel. Then Museum at 14:00 (London time).')).toBeInTheDocument();
+  });
+
   it('after landing: the arrival line sits on the rail, no tick', () => {
     renderAll(model('2027-01-24T07:40:00+00:00'));
     expect(screen.getByText('London')).toBeInTheDocument();

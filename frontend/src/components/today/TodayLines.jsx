@@ -4,10 +4,15 @@ import NavigateIcon from './NavigateIcon.jsx';
 export default function TodayLines({ tonight, tomorrow, mapConfig = null, onOpenBooking }) {
   if (!tonight && !tomorrow) return null;
 
+  const zone = (label) => (label ? ` (${label})` : '');
   let tomorrowText = '';
   if (tomorrow?.kind === 'lands') tomorrowText = tomorrow.text;
   else if (tomorrow?.kind === 'first') {
-    tomorrowText = `Starts at ${tomorrow.time} with ${tomorrow.title}${tomorrow.zoneLabel ? ` (${tomorrow.zoneLabel})` : ''}.`;
+    tomorrowText = `Starts at ${tomorrow.time} with ${tomorrow.title}${zone(tomorrow.zoneLabel)}.`;
+  } else if (tomorrow?.kind === 'checkout') {
+    const { then } = tomorrow;
+    tomorrowText = `Check out by ${tomorrow.time} from ${tomorrow.title}${zone(tomorrow.zoneLabel)}.`;
+    if (then) tomorrowText += ` Then ${then.title} at ${then.time}${zone(then.zoneLabel)}.`;
   }
 
   return (

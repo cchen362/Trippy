@@ -33,7 +33,8 @@ import {
  *   restZoneLabel,             // "London time" when the day's zone is not the one you are in, else null
  *   calm,                      // 'nothing-fixed' | 'nothing-else' | null
  *   tonight: { booking, stop, checkInToday, checkInTime } | null,   // null when the hotel is Now
- *   tomorrow: { kind: 'lands', text } | { kind: 'first', time, title, zoneLabel, item } | null,
+ *   tomorrow: { kind: 'lands', text } | { kind: 'first', time, title, zoneLabel, item }
+ *             | { kind: 'checkout', time, title, zoneLabel, item, then: { time, title, zoneLabel } | null } | null,
  * }
  *
  * Item: { kind, id, title, time, instant, zone, zoneLabel, stop, booking, journey, legs, tickable, ticked,
@@ -390,6 +391,8 @@ function dueWithin24h(ctx) {
 
 // Section 3.2 and the mockup: a journey landing tomorrow reads "Lands 07:10 in London."; otherwise tomorrow's first thing
 // with a clock time, a journey named by its title. EK007 is never "tomorrow's start" (S-41-1): folded legs never appear.
+// A check-out is a deadline, not a start (F-41-50): when it comes first it is its own kind, and `then` is the next timed
+// thing that is not another check-out.
 function tomorrowOf(ctx, idx) {
   const today = ctx.days[idx];
   const tomorrowDate = addDays(today.date, 1);
@@ -402,10 +405,16 @@ function tomorrowOf(ctx, idx) {
     }
   }
   if (!ctx.days[idx + 1] || ctx.days[idx + 1].date !== tomorrowDate) return null;
-  const first = buildItems(ctx, idx + 1)
+  // The sort is stable, so things at the same instant keep Plan order.
+  const timed = buildItems(ctx, idx + 1)
     .filter((item) => item.kind !== 'arrival' && item.instant)
-    .reduce((best, item) => (!best || item.instant < best.instant ? item : best), null);
-  return first ? { kind: 'first', time: first.time, title: first.title, zoneLabel: first.zoneLabel, item: first } : null;
+    .sort((a, b) => a.instant - b.instant);
+  const [first] = timed;
+  if (!first) return null;
+  const line = { time: first.time, title: first.title, zoneLabel: first.zoneLabel, item: first };
+  if (first.kind !== 'checkout') return { kind: 'first', ...line };
+  const next = timed.find((item) => item.kind !== 'checkout');
+  return { kind: 'checkout', ...line, then: next ? { time: next.time, title: next.title, zoneLabel: next.zoneLabel } : null };
 }
 
 function withNowDetails(ctx, item) {
