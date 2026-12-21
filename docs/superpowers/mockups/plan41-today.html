@@ -237,6 +237,25 @@ svg { display: block; }
 .mk-shot { width: 260px; max-width: 100%; }
 .mk-shot img { display: block; width: 100%; height: auto; border: 1px solid var(--ink-border-strong); border-radius: 18px; }
 .mk-shot .mk-note { max-width: 260px; }
+
+/* D-41-7: the tick. A quiet check, never gold, only on a place. */
+.td-tick-btn { position: absolute; right: -12px; top: -9px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: var(--cream-mute); }
+.td-tick-btn i { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--ink-border-strong); border-radius: 50%; }
+.plan-line.has-tick { padding-right: 34px; }
+.td-earlier svg { display: inline-block; vertical-align: -2px; margin: 0 2px; }
+.td-earlier { line-height: 1.7; }
+/* D-41-3: the next fixed time is always on screen, directly under the Now block. */
+.td-next { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 14px; padding: 0 2px; }
+.td-next-label { color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.22em; text-transform: uppercase; }
+.td-next-time { color: var(--cream); font-family: 'DM Mono', monospace; font-size: 12px; font-weight: 500; letter-spacing: 0.08em; }
+.td-next-name { color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-size: 16px; }
+.td-next-count { color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; }
+.td-next-count.is-soon { color: var(--gold); }
+.td-now-eyebrow.is-mute span:first-child { color: var(--cream-mute); }
+.mk-ruled { display: inline-block; margin-left: 10px; padding: 3px 9px; border: 1px solid var(--gold-line); border-radius: 4px; color: var(--gold); font-family: 'DM Mono', monospace; font-style: normal; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; vertical-align: middle; }
+.mk-cap .mk-ruled { padding: 0 7px; line-height: 13px; }
+.mk-ruled-note { color: var(--cream-mute) !important; font-family: 'DM Mono', monospace; font-size: 11px !important; letter-spacing: 0.22em; text-transform: uppercase; }
+.mk-call h3 span .mk-ruled { margin-left: 12px; padding: 0 7px; line-height: 14px; }
 </style>
 </head>
 <body>
@@ -246,15 +265,15 @@ svg { display: block; }
     <p class="mk-eyebrow">Trippy · Plan 41 · wave 1</p>
     <h1>Today, redesigned</h1>
     <p class="mk-lede">Today tells you where you are in your day: what is happening now, what comes next and what you need for it, without opening another tab. It is read on a phone, in one hand, often while walking.</p>
-    <p class="mk-lede">Nothing on this page is built yet. Every screen is your London trip as Trippy holds it, at a moment you would open Today. Section 7 lists the eight decisions this page is meant to help you make.</p>
+    <p class="mk-lede">All eight decisions are ruled (22 December 2026), and section 7 records them. This page is what waves W2 and W3 build against. Every screen is your London trip as Trippy holds it, at a moment you would open Today. Nothing here is built yet.</p>
     <nav class="mk-nav" aria-label="Sections">
       <a href="#now">1 · Today as it is</a>
       <a href="#journey">2 · A travel day</a>
       <a href="#ordinary">3 · An ordinary day</a>
-      <a href="#panel">4 · Panel or text?</a>
-      <a href="#photo">5 · Photo or not?</a>
+      <a href="#panel">4 · Panel · ruled</a>
+      <a href="#photo">5 · Photo · ruled</a>
       <a href="#desktop">6 · On desktop</a>
-      <a href="#decisions">7 · Eight decisions</a>
+      <a href="#decisions">7 · Eight decisions, ruled</a>
     </nav>
   </header>
 
@@ -293,12 +312,9 @@ svg { display: block; }
     <div class="mk-section-head">
       <p class="mk-index">3 · Ordinary day</p>
       <h2>An ordinary day</h2>
-      <p>Tuesday 26 January in London, at 08:00, 14:00 and 21:30, then the morning you leave. The shape that works today stays: one clear next thing, the rest listed, the hotel at the end.</p>
+      <p>Tuesday 26 January in London from 08:00 to 21:30, a day with nothing timed, then the morning you leave. Plan order leads (D-41-3): Now is the first place you have not ticked, and the next fixed time is always one quiet line beneath it.</p>
     </div>
     <div class="mk-frames" id="ordinary-frames"></div>
-
-    <h3 class="mk-sub">Tuesday 14:00 · Q-41-3<small>The workshop is over, two places have no time, dinner is at 19:00. Which one leads? Both are drawn.</small></h3>
-    <div class="mk-frames" id="q3-frames"></div>
 
     <h3 class="mk-sub">Thursday morning, the day you fly home<small>Check-out is now an anchor, and the journey home is one row on the rail.</small></h3>
     <div class="mk-frames" id="thu-frames"></div>
@@ -307,9 +323,10 @@ svg { display: block; }
   <!-- ================================================================== -->
   <section class="mk-section" id="panel">
     <div class="mk-section-head">
-      <p class="mk-index">4 · Q-41-1</p>
-      <h2>Panel or text?</h2>
-      <p>The same moment, Saturday 19:30, drawn two ways. Option A is used everywhere else on this page.</p>
+      <p class="mk-index">4 · D-41-1</p>
+      <h2>The Now block is a panel</h2>
+      <p class="mk-ruled-note">Ruled 2026-12-22</p>
+      <p>The same moment, Saturday 19:30, drawn two ways, kept here for the record. Option A is used everywhere else on this page.</p>
     </div>
     <div class="mk-frames" id="panel-frames"></div>
   </section>
@@ -317,8 +334,9 @@ svg { display: block; }
   <!-- ================================================================== -->
   <section class="mk-section" id="photo">
     <div class="mk-section-head">
-      <p class="mk-index">5 · Q-41-5</p>
-      <h2>With or without the photo?</h2>
+      <p class="mk-index">5 · D-41-5</p>
+      <h2>The photo stays on places</h2>
+      <p class="mk-ruled-note">Ruled 2026-12-22</p>
       <p>Tuesday 08:00, the Now block for the workshop. The photo is the place's stored photo, reused, never fetched. Transport never has one. The stand-in tint below is not a photo.</p>
     </div>
     <div class="mk-frames" id="photo-frames"></div>
@@ -337,9 +355,9 @@ svg { display: block; }
   <!-- ================================================================== -->
   <section class="mk-section" id="decisions">
     <div class="mk-section-head">
-      <p class="mk-index">7 · For you to rule</p>
-      <h2>Eight decisions, all yours</h2>
-      <p>Condensed from section 4 of the plan, same order, same recommendations. Nothing here is decided until you rule it.</p>
+      <p class="mk-index">7 · Recorded</p>
+      <h2>Eight decisions, ruled 22 December 2026</h2>
+      <p>Each ruling, in the plan&rsquo;s order, with its id. D-41-3 and D-41-7 changed from what the plan recommended.</p>
     </div>
     <div id="decision-list"></div>
   </section>
@@ -352,12 +370,14 @@ const svg = (inner, size = 14) => `<svg width="${size}" height="${size}" viewBox
 const ICON = {
   nav: (s) => svg('<polygon points="3 11 22 2 13 21 11 13 3 11"/>', s),
   file: (s) => svg('<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>', s),
+  check: (s) => svg('<path d="M20 6 9 17l-5-5"/>', s),
   refresh: (s) => svg('<path d="M21 12a9 9 0 0 0-15.5-6.2L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15.5 6.2L21 16"/><path d="M21 21v-5h-5"/>', s),
 };
 const spans = (list) => list.map((t) => `<span>${t}</span>`).join('');
 const ACT = {
   navigate: `<span class="td-act">${ICON.nav()}Navigate</span>`,
   ticket: `<span class="td-act">${ICON.file()}Ticket</span>`,
+  done: `<span class="td-act">${ICON.check()}Done</span>`,
   status: `<span class="td-act">${ICON.refresh()}Status</span>`,
 };
 
@@ -366,7 +386,7 @@ const ACT = {
 /* The Now block. n = { eyebrow:[], time, count, goldWord, title, body, meta:[{t,quiet}], actions:[], photo, booking } */
 function nowInner(n) {
   const eyebrow = n.eyebrow.map((t, i) => `<span${i === 0 && n.goldWord ? ' class="td-gold"' : ''}>${t}</span>`).join('');
-  return `<p class="td-now-eyebrow">${eyebrow}</p>
+  return `<p class="td-now-eyebrow${n.muteEyebrow ? ' is-mute' : ''}">${eyebrow}</p>
     ${n.time || n.count ? `<div class="td-timerow">${n.time ? `<span class="td-time">${n.time}</span>` : ''}${n.count ? `<span class="td-count">${n.count}</span>` : ''}</div>` : ''}
     <h2 class="td-now-title">${n.title}</h2>
     ${n.body ? `<p class="td-now-body">${n.body}</p>` : ''}
@@ -387,13 +407,16 @@ function nowText(n) {
 function row(d) {
   const tick = d.kind === 'arrival' ? '<span class="tl-tick"></span>' : '<span class="tl-dot tl-dot-hollow"></span>';
   const head = d.kind === 'notime' ? '' : `<div class="plan-line-head"><p class="plan-line-eyebrow plan-line-eyebrow-timed"><b>${d.time}</b><span class="plan-line-eyebrow">${spans(d.eyebrow || [])}</span></p></div>`;
-  return `<div class="tl-item plan-line${d.kind === 'arrival' ? ' plan-arrival' : ''}${d.kind === 'notime' ? ' td-notime' : ''}">${tick}${head}
+  const tickBtn = d.tick ? `<span class="td-tick-btn" aria-hidden="true"><i>${ICON.check(14)}</i></span>` : '';
+  return `<div class="tl-item plan-line${d.kind === 'arrival' ? ' plan-arrival' : ''}${d.kind === 'notime' ? ' td-notime' : ''}${d.tick ? ' has-tick' : ''}">${tick}${head}${tickBtn}
     <h3 class="plan-line-title">${d.title}</h3>
     ${d.body ? `<p class="plan-line-body">${d.body}</p>` : ''}
     ${d.meta ? `<p class="plan-line-meta">${spans(d.meta)}</p>` : ''}
   </div>`;
 }
 const group = (t) => `<p class="td-group">${t}</p>`;
+const doneAt = (name, t) => `${name} ${ICON.check(12)} done ${t}`;
+const nextFixed = (time, name, count, soon) => `<div class="td-next"><span class="td-next-label">Next fixed time</span><span class="td-next-time">${time}</span><span class="td-next-name">${name}</span><span class="td-next-count${soon ? ' is-soon' : ''}">${count}</span></div>`;
 const earlier = (n, what) => `<p class="td-earlier"><i>${n} earlier</i> · ${what}</p>`;
 const rail = (items, label = 'The rest of today') => `<div class="td-rail"><p class="td-rail-label">${label}</p><div class="tl">${items.join('')}</div></div>`;
 const railNoLabel = (items) => `<div class="td-rail"><div class="tl">${items.join('')}</div></div>`;
@@ -437,18 +460,18 @@ const OUT_ROW = row({
 const HOTEL = { title: 'Citadines Apart&rsquo;hotel Barbican London', ref: '00000SH000000' };
 const DUE_CANCEL = (count) => due('Free cancellation &middot; Citadines', count);
 
-const BOROUGH = row({ time: '13:00', eyebrow: [], title: 'Borough Market', body: 'Lunch, then walk the river.' });
-const TATE = row({ kind: 'notime', title: 'Tate Modern' });
-const STJOHN = row({ time: '19:30', eyebrow: [], title: 'St. JOHN Smithfield' });
+const BOROUGH = row({ tick: true, time: '13:00', eyebrow: [], title: 'Borough Market', body: 'Lunch, then walk the river.' });
+const TATE = row({ tick: true, kind: 'notime', title: 'Tate Modern' });
+const STJOHN = row({ tick: true, time: '19:30', eyebrow: [], title: 'St. JOHN Smithfield' });
 
 const WORKSHOP = {
   eyebrow: ['Canary Wharf'], time: '09:30', count: 'in 1h 30m',
   title: 'Client workshop', body: 'Level 31, ask for reception pass.',
-  actions: ['navigate'], photo: 'var(--ink-surface)', booking: false,
+  actions: ['navigate', 'done'], photo: 'var(--ink-surface)', booking: false,
 };
-const BRITISH = row({ kind: 'notime', title: 'British Museum' });
-const DAUNT = row({ kind: 'notime', title: 'Daunt Books Marylebone' });
-const DISHOOM_ROW = row({ time: '19:00', eyebrow: [], title: 'Dishoom King&rsquo;s Cross' });
+const BRITISH = row({ tick: true, kind: 'notime', title: 'British Museum' });
+const DAUNT = row({ tick: true, kind: 'notime', title: 'Daunt Books Marylebone' });
+const DISHOOM_ROW = row({ tick: true, time: '19:00', eyebrow: [], title: 'Dishoom King&rsquo;s Cross' });
 
 /* ---------------------------------------------------------------- section 2: journey frames */
 
@@ -520,47 +543,44 @@ put('journey-frames', [
 /* ---------------------------------------------------------------- section 3: ordinary day */
 
 const TONIGHT_ROW = lines(tonight(''));
+const placeNow = (title, o) => nowPanel({ eyebrow: ['Up next'], goldWord: true, title, body: '', actions: ['navigate', 'done'], photo: 'var(--ink-surface)', booking: false, ...o });
+const tueHead = (clock) => head('Tue 26 Jan &middot; Day 4 of 7', 'London', clock + ' in London');
+
 const F0800 = screen({
-  h: head('Tue 26 Jan &middot; Day 4 of 7', 'London', '08:00 in London'),
+  h: tueHead('08:00'),
   now: nowPanel(WORKSHOP),
-  rest: rail([group('Before 19:00'), BRITISH, DAUNT, DISHOOM_ROW]) + TONIGHT_ROW,
+  rest: rail([BRITISH, DAUNT, DISHOOM_ROW]) + TONIGHT_ROW,
 });
-
-const Q3A = screen({
-  h: head('Tue 26 Jan &middot; Day 4 of 7', 'London', '14:00 in London'),
-  now: nowPanel({
-    eyebrow: ['Dinner'], time: '19:00', count: 'in 5h',
-    title: 'Dishoom King&rsquo;s Cross', body: '',
-    actions: ['navigate'], photo: 'var(--ink-surface)', booking: false,
-  }),
-  rest: rail([earlier(1, 'Client workshop, 09:30'), group('Before 19:00'), BRITISH, DAUNT]) + TONIGHT_ROW,
-});
-
-const Q3B = screen({
-  h: head('Tue 26 Jan &middot; Day 4 of 7', 'London', '14:00 in London'),
-  now: nowPanel({
-    eyebrow: ['Up next'], goldWord: true,
-    title: 'British Museum', body: '',
-    actions: ['navigate'], photo: 'var(--ink-surface)', booking: false,
-  }),
+const F1400 = screen({
+  h: tueHead('14:00'),
+  now: placeNow('British Museum') + nextFixed('19:00', 'Dishoom King&rsquo;s Cross', 'in 5h'),
   rest: rail([earlier(1, 'Client workshop, 09:30'), DAUNT, DISHOOM_ROW]) + TONIGHT_ROW,
 });
-
+const F1530 = screen({
+  h: tueHead('15:30'),
+  now: placeNow('Daunt Books Marylebone') + nextFixed('19:00', 'Dishoom King&rsquo;s Cross', 'in 3h 30m'),
+  rest: rail([`<p class="td-earlier"><i>2 earlier</i> &middot; Client workshop, 09:30 &middot; ${doneAt('British Museum', '15:30')}</p>`, DISHOOM_ROW]) + TONIGHT_ROW,
+});
+const F1820 = screen({
+  h: tueHead('18:20'),
+  now: placeNow('Daunt Books Marylebone', { muteEyebrow: true, goldWord: false }) + nextFixed('19:00', 'Dishoom King&rsquo;s Cross', 'in 40m', true),
+  rest: rail([`<p class="td-earlier"><i>2 earlier</i> &middot; Client workshop, 09:30 &middot; ${doneAt('British Museum', '15:30')}</p>`, DISHOOM_ROW]) + TONIGHT_ROW,
+});
 const F2130 = screen({
-  h: head('Tue 26 Jan &middot; Day 4 of 7', 'London', '21:30 in London'),
+  h: tueHead('21:30'),
   now: nowPanel({
     eyebrow: ['Tonight'], goldWord: true,
     title: HOTEL.title, body: 'Check out by 11:00 on Thursday.',
     meta: [{ t: 'Ref ' + HOTEL.ref, quiet: true }],
     actions: ['navigate'], photo: 'var(--ink-satin)', booking: true,
   }),
-  rest: rail([earlier(4, 'Workshop, British Museum, Daunt Books, Dishoom')]),
+  rest: rail([`<p class="td-earlier"><i>4 earlier</i> &middot; Client workshop &middot; ${doneAt('British Museum', '15:30')} &middot; Daunt Books &middot; Dishoom King&rsquo;s Cross</p>`]),
 });
 
 const FMON = screen({
   h: head('Mon 25 Jan &middot; Day 3 of 7', 'London', '10:00 in London'),
-  now: '<p class="td-calm" style="margin-top:0;padding-left:0">Nothing fixed today.</p>',
-  rest: rail([row({ kind: 'notime', title: 'Sir John Soane&rsquo;s Museum' }), row({ kind: 'notime', title: 'Hampstead Heath' })], 'In Plan order') + lines(tonight('')),
+  now: '<p class="td-calm" style="margin:0 0 18px;padding-left:0">Nothing fixed today.</p>' + placeNow('Sir John Soane&rsquo;s Museum'),
+  rest: rail([row({ tick: true, kind: 'notime', title: 'Hampstead Heath' })], 'The rest of today') + lines(tonight('')),
 });
 
 const FTHU = screen({
@@ -572,20 +592,18 @@ const FTHU = screen({
     actions: ['ticket'], photo: 'var(--ink-satin)', booking: true,
   }),
   rest: rail([
-    row({ kind: 'notime', title: 'Columbia Road' }),
+    row({ tick: true, kind: 'notime', title: 'Columbia Road' }),
     row({ time: '20:25', eyebrow: ['Emirates', 'EK 010 + EK 352'], title: 'London to Singapore', body: 'Lands 21:45 on Friday. One stop in Dubai, 2h 45m.', meta: ['Gatwick North', 'Business', 'Seats 12K, 10F'] }),
   ]) + lines(tomorrow('Lands 21:45 in Singapore.')),
 });
 
 put('ordinary-frames', [
-  frame(cap('Tue 08:00', 'the next thing with a time'), F0800, { note: 'Today listed the workshop as "BOOKED 09:30" and dropped its note. Now the note is on the block, the place&rsquo;s photo sits behind it and the two untimed places are labelled by the time they must be done by.' }),
-  frame(cap('Tue 21:30', 'tonight'), F2130, { note: 'Today said "4 earlier stops" above the hotel card. Now the hotel is tonight, with the day&rsquo;s earlier stops folded into one quiet line. There is no second hotel line.' }),
+  frame(cap('Tue 08:00', 'a timed place first'), F0800, { note: 'Today listed the workshop as "BOOKED 09:30" and dropped its note. Now the note is on the block, the place&rsquo;s photo sits behind it, and Done is there for when you leave. The workshop is the next fixed time, so no separate line is needed.' }),
+  frame(cap('Tue 14:00', 'Plan order leads'), F1400, { note: 'Today jumped to dinner at 19:00, above the two places you would visit first. Now the first place you have not finished is the block, and dinner sits on its own quiet line beneath it, in cream.' }),
+  frame(cap('Tue 15:30', 'just after ticking'), F1530, { note: 'You ticked British Museum, so Today moved on. Nothing else changed.' }),
+  frame(cap('Tue 18:20', 'still at Daunt Books, not ticked'), F1820, { note: 'A fixed time is never hidden behind an unticked place. Under an hour away, it turns gold. The block&rsquo;s own eyebrow goes quiet in this frame, so the screen keeps one gold element.' }),
+  frame(cap('Tue 21:30', 'tonight'), F2130, { note: 'Today said "4 earlier stops" above the hotel card. Now the hotel is tonight, and the earlier line shows what you did: the British Museum ticked, Daunt Books folded by the clock without a done mark.' }),
   frame(cap('Mon 25 Jan 10:00', 'nothing timed'), FMON, { note: 'Today said "Free day" above a list of things to do. Now it says nothing is fixed and lists the places. The two places are illustrative, not from your stored trip.' }),
-].join(''));
-
-put('q3-frames', [
-  frame(cap('Option A', 'the clock leads <span style="color:var(--gold)">(recommended)</span>'), Q3A, { note: 'Dinner is the thing you can miss, so it stays on top. The two places are "Before 19:00". This is what Today does now, minus the confusion about where the two places sit. No new input from you.' }),
-  frame(cap('Option B', 'Plan order leads'), Q3B, { note: 'Reads more naturally, but nothing tells Trippy when you have left the British Museum, so it stays "Up next" until dinner passes unless you tick it off (Q-41-7).' }),
 ].join(''));
 
 put('thu-frames', [
@@ -608,8 +626,8 @@ const PB = screenText({
   foot: lines(tomorrow('Lands 07:10 in London.')),
 });
 put('panel-frames', [
-  frame(cap('Option A', 'one framed panel <span style="color:var(--gold)">(recommended)</span>'), FB, { note: 'One anchored block the eye lands on in a second. It is the only box on the screen and the only exception to "transport is text", because it is the thing you act on, not a row in a list.' }),
-  frame(cap('Option B', 'text only, like Plan'), PB, { note: 'No frame at all: the same words in larger type at the head of the rail. It keeps Today and Plan in one language, and gives the eye less to land on when you are walking.' }),
+  frame(cap('Option A', 'one framed panel <span class="mk-ruled">Chosen</span>'), FB, { note: 'One anchored block the eye lands on in a second. It is the only box on the screen and the only exception to "transport is text", because it is the thing you act on, not a row in a list.' }),
+  frame(cap('Option B', 'text only, like Plan <span class="mk-ruled" style="border-color:var(--ink-border-strong);color:var(--cream-mute)">Not chosen</span>'), PB, { note: 'No frame at all: the same words in larger type at the head of the rail. It keeps Today and Plan in one language, and gives the eye less to land on when you are walking.' }),
 ].join(''));
 
 /* ---------------------------------------------------------------- section 5: photo */
@@ -617,8 +635,8 @@ put('panel-frames', [
 const PH = nowPanel(WORKSHOP);
 const NOPH = nowPanel({ ...WORKSHOP, photo: null });
 put('photo-frames', [
-  frame(cap('Option A', 'with the photo <span style="color:var(--gold)">(recommended)</span>'), `<div class="td" style="min-height:0"><div class="td-body" style="padding:22px 16px">${PH}</div></div>`, { note: 'Warmer and a little taller. It costs no request, because the stored photo is reused. Only a place has one, never a flight or a car, and the rows underneath stay text.' }),
-  frame(cap('Option B', 'without'), `<div class="td" style="min-height:0"><div class="td-body" style="padding:22px 16px">${NOPH}</div></div>`, { note: 'Quieter and shorter, the same panel without the picture. Every Now block then looks like the flight one.' }),
+  frame(cap('Option A', 'with the photo <span class="mk-ruled">Chosen</span>'), `<div class="td" style="min-height:0"><div class="td-body" style="padding:22px 16px">${PH}</div></div>`, { note: 'Warmer and a little taller. It costs no request, because the stored photo is reused. Only a place has one, never a flight or a car, and the rows underneath stay text.' }),
+  frame(cap('Option B', 'without <span class="mk-ruled" style="border-color:var(--ink-border-strong);color:var(--cream-mute)">Not chosen</span>'), `<div class="td" style="min-height:0"><div class="td-body" style="padding:22px 16px">${NOPH}</div></div>`, { note: 'Quieter and shorter, the same panel without the picture. Every Now block then looks like the flight one.' }),
 ].join(''));
 
 /* ---------------------------------------------------------------- section 6: desktop */
@@ -639,46 +657,18 @@ put('desktop-frames', frame(cap('1100px', 'Sat 19:30 · before you leave'), DESK
 /* ---------------------------------------------------------------- section 7: decisions */
 
 const Q = [
-  ['Q-41-1', 'Is the "now" block a framed panel, or text like Plan?',
-    'The thing in front of you needs to stand out. It can be the one framed block on the screen, or text set larger than the rest with no box. Section 4 draws both.',
-    'At 19:30 on 23 January: "Singapore to London, 21:00, in 1h 30m, T1, Business, Seat 23K" either inside one dark panel or as large type at the top of the rail.',
-    'One framed panel, for whatever is "now", transport or not.'],
-  ['Q-41-2', 'Should Today keep the trip&rsquo;s time, or your phone&rsquo;s?',
-    'Today has to know what time it is. It can trust your phone, or work out the time of the place your trip says you are in.',
-    'You are on EK 007 with the phone still on Singapore time, reading 10:00. It is 02:00 in London. On phone time Today believes Sunday is ten hours old and counts your 13:00 lunch as three hours away.',
-    'The trip&rsquo;s time. Travel days are the days Today matters most.'],
-  ['Q-41-3', 'When free time comes before the next fixed time, which leads?',
-    'Some places in your day have no time. Today can lead with the next thing that has a clock time, or with whatever is next in Plan order. Section 3 draws both.',
-    'Tuesday 14:00: the workshop is over, the British Museum and Daunt Books are untimed, dinner is 19:00. Now is either "Dishoom 19:00" with the two places "Before 19:00", or "British Museum".',
-    'Lead with the clock, and label the untimed places "Before 19:00". No new input from you.'],
-  ['Q-41-4', 'Before you leave, where does Navigate take you?',
-    'Today&rsquo;s Navigate on a flight opens the airport you land at. Before departure you want the one you leave from. Trippy holds the departure point for 2 of your 9 flights and trains, and for none of the four London flights, so holding it alone would leave this trip without Navigate.',
-    '18:00 on 23 January: Navigate should open Changi, not Dubai.',
-    'Add coordinates to the airport list Trippy already bundles, generated once from a public-domain source, and Navigate to the departure airport from it. Trains get Navigate only when the booking holds a station pin.'],
-  ['Q-41-5', 'Should Today show photos?',
-    'Your places have photos in Plan. Today shows none. Section 5 draws it both ways.',
-    'Tuesday 08:00: the workshop block could carry its photo behind the text, as a Plan card does.',
-    'Yes, on the Now block only, and only for a place. Rows stay text.'],
-  ['Q-41-6', 'How much of your documents&rsquo; conditions belong on Today?',
-    'Trippy reads conditions and deadlines out of your documents. Today can show the ones that matter today.',
-    'At 16:00 on 23 January the Citadines free-cancellation deadline appears as "Due · Free cancellation · in 16h". On a hotel block: "Check-in from 09:30". Measured today: only one of your 21 bookings, a hotel, has conditions read from a document, and your flights have none, so this part of Today is empty on most days for now.',
-    'One Due line for deadlines within 24 hours, and at most two condition lines on the Now block. Everything else stays in the sheet.'],
-  ['Q-41-7', 'Do you want to tick a place off?',
-    'Today works out what has passed from the clock. It cannot know you have finished an untimed place.',
-    'You leave the British Museum at 15:00. It stays listed until dinner passes at 19:00.',
-    'No tick in this plan. Revisit after you have used Today on a real trip.'],
-  ['Q-41-8', 'How do you see Today before a trip is live?',
-    'Today exists only during a trip, so you cannot check it in production until 23 January.',
-    'After the deploy, your production pass has nothing to open.',
-    'A throwaway trip dated today for the pass, deleted after. A lasting "preview this day" entry is not needed once you trust the screen.'],
+  ['D-41-1', 'The Now block is a panel', 'The Now block is one framed panel in the obsidian material. Chosen: Option A, section 4.'],
+  ['D-41-2', 'Today keeps the trip&rsquo;s time', 'Today keeps the trip&rsquo;s time, not your phone&rsquo;s. On EK 007 with the phone still on Singapore time, nothing in London counts as passed.'],
+  ['D-41-3', 'Plan order leads', 'Plan order leads: Now is the first thing in Plan order that is neither ticked nor passed. The next fixed time is always on screen as its own quiet line directly under the Now block, with its countdown in cream, turning gold only when it is under one hour away.'],
+  ['D-41-4', 'Navigate leaves from the departure airport', 'Navigate before departure goes to the departure airport, from coordinates added to the airport list Trippy already bundles. Trains get Navigate only when the booking holds a station pin.'],
+  ['D-41-5', 'Photo, on places only', 'Photo on the Now block only, and only for a place. Chosen: with the photo, section 5.'],
+  ['D-41-6', 'Conditions, kept short', 'One Due line for deadlines within 24 hours, and at most two condition lines on the Now block.'],
+  ['D-41-7', 'You can tick a place off', 'You tick a place when you are finished, and Today moves to the next thing in Plan order. Only places are ticked, meaning a stop that is not a booking&rsquo;s own: flights, trains and the hotel pass by the clock and carry no tick. If you never tick, a place folds into "earlier" once a later fixed time has passed, as today, and a tick can be undone from the "earlier" list. The tick exists on Today only, and Plan shows nothing. Ticking needs signal to save.'],
+  ['D-41-8', 'A throwaway trip for the production pass', 'A throwaway trip, dated today, for the production pass. There is no preview feature.'],
 ];
-document.getElementById('decision-list').innerHTML = Q.map(([id, title, plain, example, rec]) => `<div class="mk-call">
-  <h3><span>${id}</span>${title}</h3>
-  <dl>
-    <div><dt>In plain words</dt><dd>${plain}</dd></div>
-    <div><dt>An example</dt><dd>${example}</dd></div>
-    <div><dt>Recommended</dt><dd><b>${rec}</b></dd></div>
-  </dl>
+document.getElementById('decision-list').innerHTML = Q.map(([id, title, ruling]) => `<div class="mk-call">
+  <h3><span>${id}<i class="mk-ruled">Ruled</i></span>${title}</h3>
+  <dl><div><dt>Ruling</dt><dd>${ruling}</dd></div></dl>
 </div>`).join('');
 </script>
 </body>

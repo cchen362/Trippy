@@ -1,6 +1,6 @@
 # Implementation Plan 41 — Today Redesign
 
-**Status:** 2026-12-22 — **W0 complete; W1 mockup drawn and awaiting the owner's rulings. No product code has changed.** W0's results are F-41-32 … F-41-36 (§1); they corrected the day-zone order (§3.5) and revised the Q-41-4 recommendation. The mockup is `docs/superpowers/mockups/plan41-today.html` (16 frames; opened at phone width and at 1280px, fonts loaded, no console errors, no sideways overflow). Eight owner questions are open (Q-41-1 … Q-41-8, §4); W1 closes and W2 starts only when they are ruled.
+**Status:** 2026-12-22 — **W0 and W1 complete. The owner ruled all eight questions on 2026-12-22 (D-41-1 … D-41-8, §4); the mockup `docs/superpowers/mockups/plan41-today.html` is settled to them and is what W2 and W3 build against. No product code has changed. Next: W2 (the model).** Two rulings are the owner's own change to the first recommendation: Plan order leads (D-41-3) and a place can be ticked off (D-41-7), which adds migration 042.
 
 **Origin.** Owner ruling D-40-36 (2026-12-22): Today should show a journey as Plan does. On reflection the owner asked for a wider look, because Today predates most of what Trippy now knows and he has never seen it: the tab exists only while a trip is live.
 
@@ -8,7 +8,8 @@
 
 **Not in scope.**
 - No change to what a journey is (D-40-1, D-40-10) or to Plan, Logistics or the Map.
-- No stored "done" tick on a stop, and no migration (see Q-41-7).
+- No offline saving. A tick (D-41-7) needs signal, like every other write in Trippy.
+- No tick in Plan, in the public share or over the MCP.
 - No editing on Today. Stops are edited in Plan and bookings in Logistics.
 - No new flight-status behaviour. The status check stays a refresh on demand with its 10-minute cache (Plan 3 D6).
 - No live position, no gate push, no notifications.
@@ -34,8 +35,9 @@
 - Deadlines and conditions from your documents that matter today appear on Today.
 - Today keeps the time of the place you are in, not the time your phone happens to show.
 - Tonight and tomorrow become one quiet line each, and nothing is shown twice.
+- You tick a place when you are finished with it, and Today moves to the next one in your Plan order. The next fixed time stays on screen so you cannot lose it.
 
-**Cost.** No migration. No new paid call. One additive, derived field on the trip read (a time zone per day) if Q-41-2 is ruled yes. The Today model is rewritten and its 15 tests replaced; five small components are replaced. A mockup is approved before any build.
+**Cost.** One additive migration (042: when a stop was ticked, D-41-7). No new paid call. One additive, derived field on the trip read (a time zone per day) if Q-41-2 is ruled yes. The Today model is rewritten and its 15 tests replaced; five small components are replaced. A mockup is approved before any build.
 
 ---
 
@@ -147,13 +149,14 @@ Plan is the whole trip, for arranging. Logistics is the paperwork, for looking t
 ### 3.2 The screen, top to bottom
 
 1. **Header.** Weekday, day n of N, and where you are. On an ordinary day that is the day's place. While a journey is under way it is the journey ("Singapore to London").
-2. **Now.** One focal block for the thing in front of you. It is the only block on the screen with weight (Q-41-1 rules whether that weight is a frame or type alone).
+2. **Now.** One focal block for the thing in front of you: a framed panel in the obsidian material (D-41-1), the only block on the screen with weight.
+   **Next fixed time.** One line directly under it, whenever Now is not itself the next thing with a clock time (D-41-3).
 3. **Due today.** At most one line, only when a deadline from your documents falls today or within the next 24 hours (§3.6).
 4. **The rest of the day**, as text on a rail in Plan's language: time, label, name, one line of body. Earlier items collapse as they do now.
 5. **Tonight.** One line: the hotel, its Navigate, and "Check-in from 15:00" on the day you arrive.
 6. **Tomorrow.** One line, journey-aware.
 
-Nothing appears twice. A booking that is the Now block is not also a row or the Tonight line.
+Nothing appears twice. A booking that is the Now block is not also a row or the Tonight line. The one deliberate repeat is the next fixed time (D-41-3): it is named on its line under the Now block and keeps its own row in the day's order.
 
 ### 3.3 A live journey, phase by phase
 
@@ -161,7 +164,7 @@ The phase is worked out from the journey's legs and the trip's clock (§3.5). Th
 
 | Phase | When | Now block reads | Actions |
 |---|---|---|---|
-| **Before you leave** | Today is the departure date, first leg not yet departed | `EMIRATES · EK 355 + EK 007` / **21:00** · *in 1h 30m* / *Singapore to London* / "Lands 07:10 on Sunday. One stop in Dubai, 2h 10m." / `T1 · BUSINESS · SEAT 23K` | Navigate (Q-41-4), Ticket, Status for EK 355, tap for the sheet |
+| **Before you leave** | Today is the departure date, first leg not yet departed | `EMIRATES · EK 355 + EK 007` / **21:00** · *in 1h 30m* / *Singapore to London* / "Lands 07:10 on Sunday. One stop in Dubai, 2h 10m." / `T1 · BUSINESS · SEAT 23K` | Navigate to the departure airport (D-41-4), Ticket, Status for EK 355, tap for the sheet |
 | **On the way** | Between a leg's departure and its arrival | `IN THE AIR · EK 355` / *On the way to Dubai* / "Lands 01:00 Dubai time. Then 2h 10m in Dubai before EK 007." / `SEAT 23K` | Ticket, tap for the sheet |
 | **Between legs** | Between one leg's arrival and the next leg's departure | `IN DUBAI · 2H 10M` / **03:10** · *in 1h 45m* / *EK 007 to London* / "Lands 07:10 London time." / `T3 · BUSINESS · SEAT 23K` | Ticket, Status for EK 007, tap for the sheet |
 | **Landed** | After the last leg arrives, until the next anchor passes | Arrival line as text: `ARRIVED 07:10 · EK 007` / *London* / "From Singapore, by way of Dubai." / `T3`. The Now block moves to what is next: the hotel, with "Check-in from 09:30" | Navigate to the hotel |
@@ -173,18 +176,33 @@ The phase is worked out from the journey's legs and the trip's clock (§3.5). Th
 - **Seat and terminal follow the leg in front of you**, not the whole journey: before EK 355 it is T1 and its seat; between legs it is Dubai's terminal and EK 007's seat. D-40-32's "Seat 12K on EK 010" form is not needed, because one leg is in focus at a time.
 - **The arrival line** is the same text Plan draws (`arrivalLineText`), with the arrival terminal when Trippy holds it (D-40-5: nothing when it does not).
 
-### 3.4 An ordinary day
+### 3.4 An ordinary day (D-41-3, D-41-7)
 
-- **Now** is the next thing with a time that has not passed, as today. It gains the stop's stored photo (reused, never fetched), its note and its expected duration; a booking gains its named details.
-- **Untimed places** are labelled by where they fall in the day: "Before 19:00" above the later anchor's row, "After" below it (Q-41-3 rules which leads the screen).
+**What is "now".** The day is read in Plan order. Now is the first item that is neither ticked nor passed:
+- A booking's own stop, a journey and a check-out pass by the clock, at their time. They carry no tick.
+- A place with a time passes when a later fixed time has passed, or when you tick it. Its own time passing does not move Today on: you are probably still at dinner.
+- A place with no time passes when you tick it, or when a fixed time placed after it in the day has passed (the rule Today has now, F-41-11).
+
+**The next fixed time is always on screen.** When Now is not itself the next thing with a clock time, one line sits directly under the Now block: `NEXT FIXED TIME · 19:00 · Dishoom King's Cross · in 5h`. Its countdown is cream, and gold when under an hour away; in that state the Now block's own eyebrow is not gold.
+
+**The tick.**
+- A quiet "Done" control on the Now block when it is a place, and a quiet check on each place row. Never gold, never on a booking's stop, a journey, an arrival line, the hotel or the Tonight line.
+- Ticking stores the moment on the stop (`done_at`, migration 042). Today moves to the next item at once; nothing else changes. The "earlier" list shows a ticked place with its time ("done 15:30") and lets you undo it.
+- Never ticking breaks nothing: the clock rules above still fold the day away.
+- The tick is Today's alone. Plan draws nothing for it, the public share never sends it, MCP `get_trip` does not carry it, and it is in neither `computeTripFingerprint` (which reads `id`, `time`, `booking_id`; `services/itineraryOps.js:577-588`) nor `computeItineraryFingerprint`, so a tick never makes a co-pilot proposal or an MCP draft stale.
+- A tick is a write, so it needs signal. Offline it fails with the app's usual message and stays unticked.
+- A collaborator on the trip sees the same ticks; the trip is shared.
+
+**The rest.**
+- Now gains what the thing holds: a place's stored photo (reused, never fetched, D-41-5), its note and expected duration; a booking's named details.
 - **Check-out** is an anchor on check-out day: `CHECK OUT BY 11:00 · Citadines` (S-41-9).
 - **Tonight** is one line of text. On check-in day it reads "Check-in from 15:00".
-- **A day with nothing timed** lists its places in Plan order under a plain line ("Nothing fixed today."), instead of "Free day" above a list of things to do.
-- **After the last anchor**, Now is tonight's hotel, as today.
+- **A day with nothing timed** says "Nothing fixed today." and leads with the first unticked place.
+- **After everything has passed**, Now is tonight's hotel, as today.
 
 ### 3.5 The trip's clock
 
-Every "now", "passed" and "today" is decided on the trip's clock, not the phone's (Q-41-2):
+Every "now", "passed" and "today" is decided on the trip's clock, not the phone's (D-41-2):
 - A booking's times are instants in the booking's own zones (already true, F-41-9).
 - A stop with no booking is timed in its day's zone. The day's zone is new, derived and never stored. In order (corrected by W0, F-41-36): tonight's hotel's zone; the zone where a journey lands that day; the zone a journey leaves from that day; the zone of the day's first pinned stop that is not a booking's own (`geo-tz`); the day's country when it has a single zone (`countryZone`); the previous day's zone. Only a trip whose first day answers none of these falls back to the phone's clock.
 - "Today" is the trip day whose date is the current date *in that day's zone*.
@@ -202,7 +220,7 @@ Every "now", "passed" and "today" is decided on the trip's clock, not the phone'
 ### 3.7 Navigate
 
 - A place: its pin, as today (`NavigateIcon`, D-24-7).
-- A journey you have not started: where it leaves from (Q-41-4).
+- A journey you have not started: the airport it leaves from, from coordinates added to the bundled airport list (D-41-4, `frontend/src/utils/airports.js`). A train: its station pin when the booking holds one, otherwise no Navigate.
 - A journey under way: no Navigate.
 - Landed: the next place, usually the hotel.
 - The day's map provider comes from `/map-config`, which is already cached offline, in place of `/map-data` (S-41-14).
@@ -216,8 +234,8 @@ Every "now", "passed" and "today" is decided on the trip's clock, not the phone'
 ### 3.9 Material and type
 
 - Playfair Display italic for place and journey names, Cormorant Garamond for body, DM Mono for labels and times. Tokens from `index.css` only.
-- Gold once per component: on the Now block it is the countdown. The reference, Navigate and Ticket are quiet (`tone="quiet"` exists on `NavigateIcon`).
-- The hero's hand-written gradient, glow and text shadows go. If Q-41-1 keeps a frame, it is the obsidian material (`--obsidian-surface`, `--obsidian-border`).
+- Gold once per component: on the Now block it is the countdown, or the eyebrow when the thing has no time. The tick is never gold. The reference, Navigate and Ticket are quiet (`tone="quiet"` exists on `NavigateIcon`).
+- The hero's hand-written gradient, glow and text shadows go. The Now block's frame is the obsidian material (`--obsidian-surface`, `--obsidian-border`, D-41-1).
 - Desktop is the same column, wider, with the rest of the day beside the Now block from 1024px.
 - The clock still ticks once a minute; a phase change swaps content without animation beyond a fade that respects reduced motion.
 
@@ -225,7 +243,18 @@ Every "now", "passed" and "today" is decided on the trip's clock, not the phone'
 
 ## 4. Owner questions
 
-None of these is decided. Each has a recommendation; the mockup (W1) draws the ones that are easier to judge by eye.
+**All eight were ruled by the owner on 2026-12-22.** The rulings are below and in `docs/DECISIONS.md`; the questions as they were put are kept under them for the record.
+
+| Ruling | Question | What was ruled |
+|---|---|---|
+| **D-41-1** | Q-41-1 | One framed obsidian panel for whatever is now. As recommended. |
+| **D-41-2** | Q-41-2 | The trip's time, not the phone's. As recommended. |
+| **D-41-3** | Q-41-3 | **Plan order leads**, and the next fixed time is always on screen. Owner's change: the first recommendation was that the clock leads. |
+| **D-41-4** | Q-41-4 | Navigate to the departure airport, from coordinates added to the bundled airport list. As recommended after W0. |
+| **D-41-5** | Q-41-5 | A photo on the Now block only, for a place. As recommended. |
+| **D-41-6** | Q-41-6 | One Due line within 24 hours, at most two condition lines on the Now block. As recommended. |
+| **D-41-7** | Q-41-7 | **A place can be ticked off.** Owner's change: the first recommendation was no tick. His reason: finishing place A and opening Trippy to find place B is the natural moment to tick A, and it lets Today follow Plan order. |
+| **D-41-8** | Q-41-8 | A throwaway trip for the production pass. As recommended. |
 
 ### Q-41-1 — Is the "now" block a framed panel, or text like Plan?
 
@@ -300,34 +329,31 @@ None of these is decided. Each has a recommendation; the mockup (W1) draws the o
 
 **Done when:** each item has a recorded result in this plan as F-41-32 onward, and any result that changes a recommendation is put back to the owner.
 
-### W1 — Mockup (no product code)
+### W1 — Mockup (no product code) — COMPLETE 2026-12-22
 
-**Orchestrator:** Opus 5.5 at high effort, for the design judgement. One Sonnet subagent writes the HTML from §3.
-
-- `docs/superpowers/mockups/plan41-today.html`, in the language of `plan40-journeys-and-booking-details.html`, linked from `mockups/index.html`.
-- Frames at 375px, London trip: before you leave (16:00 and 19:30), on the way, between legs in Dubai, landed, ordinary day at 08:00, 14:00 and 21:30, check-out and flight home, a day with nothing timed. One desktop frame.
-- Both variants of Q-41-1 and Q-41-3, and the photo of Q-41-5, drawn side by side.
-- Each frame beside its screenshot from §2.
-
-**Done when:** the owner has ruled Q-41-1 … Q-41-8, the rulings are recorded as D-41-n here and in `docs/DECISIONS.md`, and the mockup shows only the ruled variants.
+`docs/superpowers/mockups/plan41-today.html`, linked from `mockups/index.html`. Built by one Sonnet subagent from §3 and reviewed by the orchestrator in a browser at phone width and at 1280px. The owner ruled Q-41-1 … Q-41-8 from it (D-41-1 … D-41-8) and the page was then settled to the rulings: the tick is drawn, Tuesday reads in Plan order with the next fixed time under the Now block, and the unchosen variants are marked "Not chosen".
 
 ### W2 — The model
 
-**Orchestrator:** Opus 5.5 at high effort, because the phase and clock rules are where this plan can go wrong. Sonnet A: frontend model and tests. Sonnet B: backend day zone and tests. They share no file.
+**Orchestrator:** Opus 5.5 at high effort, because the "what is now" rule (clock, journey phase and tick together) is where this plan can go wrong. Sonnet A: the frontend model and its tests. Sonnet B: everything backend and the airport data. They share no file.
 
-- `frontend/src/utils/todayModel.js` rewritten as a pure function of days, bookings, journeys, facts and now: the trip's clock, the journey phase, anchors including check-out, folded legs, arrival and transit lines, due lines, tonight, tomorrow. Wording comes from `planJourneys.js`.
-- Backend: `timeZone` per day on `/detail` beside `deriveDayGeo` (if D-41 rules Q-41-2 yes); mirrored in MCP `get_trip` only if the owner asks.
-- A dev-only clock override (`import.meta.env.DEV`, absent from the production bundle) so a browser can be put at any moment of a trip.
+- **Sonnet A.** `frontend/src/utils/todayModel.js` rewritten as a pure function of days, bookings, journeys, facts and now: the trip's clock (D-41-2), the journey phase (§3.3), "now" by Plan order with ticks (§3.4, D-41-3, D-41-7), the next fixed time, anchors including check-out, folded legs, arrival and transit lines, due lines, tonight, tomorrow. Journey wording comes from `planJourneys.js` (F-41-33). A dev-only clock override (`import.meta.env.DEV`, absent from the production bundle) so a browser can be put at any moment of a trip.
+- **Sonnet B.**
+  - Migration **042**, additive: `stops.done_at TEXT NULL`. Proven in order on a copy of the dev database.
+  - `PATCH /api/stops/:stopId` accepts `done` (true stamps the server's time, false clears it). Refused on a booking's own stop, like its other fields (D-39-20). The stop mapper returns `doneAt`. It is not added to `PUBLIC_SHARE_FIELDS`, MCP `get_trip` or either fingerprint; a test holds each of those.
+  - `timeZone` per day on `/detail`, beside `deriveDayGeo`, in the order of §3.5.
+  - Airport coordinates (D-41-4): a script in `backend/scripts/` generates them from a public-domain source into the data `frontend/src/utils/airports.js` reads, for the airports that list already names; a test fails if the file and the script disagree.
 
-**Done when:** the model's tests cover every row of §3.3 and §3.4 on the London fixtures, including the phone on home time; backend and frontend suites pass; no component has changed.
+**Done when:** the model's tests cover every row of §3.3 and §3.4 on the London fixtures, including the phone on home time, a day never ticked and a day ticked out of order; migration 042 applies in order on a copy; backend and frontend suites pass; no component has changed.
 
 ### W3 — The screen
 
-**Orchestrator:** Opus 5.5 at high effort. Sonnet A: the Now block and its journey phases. Sonnet B: the rail, Due line, Tonight and Tomorrow. The orchestrator integrates `TodayTab.jsx`.
+**Orchestrator:** Opus 5.5 at high effort. Sonnet A: the Now block and its journey phases. Sonnet B: the rail with its ticks and undo, the next-fixed-time line, Due line, Tonight and Tomorrow. The orchestrator integrates `TodayTab.jsx`.
 
 - Components in `frontend/src/components/today/` replaced to the approved mockup; `HeroCard`, `UpcomingRow`, `TonightCard`, `CollapsedRow` removed; `NavigateIcon` and `StatusPill` kept.
 - Booking sheet, place expand, Ticket list, Navigate per §3.7, `/map-config` in place of `/map-data`, `/facts` cached.
-- D-41-n markers stamped in the code they govern; `docs/ENGINEERING.md` gains a Today paragraph.
+- The tick goes through `stopActions` (`useStops`), whose failures already reach the page banner; it is not optimistic past a failed save.
+- D-41-n markers stamped in the code they govern; `docs/ENGINEERING.md` gains a Today paragraph and its next-migration number moves to 043.
 
 **Done when:** the orchestrator has walked the London trip through every phase in a real browser with the dev clock at 375px and desktop, with the network off for one pass, and the screenshots sit beside the mockup frames.
 
@@ -335,19 +361,19 @@ None of these is decided. Each has a recommendation; the mockup (W1) draws the o
 
 **Orchestrator:** Sonnet 5.5 at medium effort; it is the deploy skill and a click-script.
 
-**Done when:** deployed through the `deploy` skill, and the owner's production pass (per Q-41-8) has passed.
+**Done when:** deployed through the `deploy` skill with migration 042 applied and read back from `_migrations`, and the owner's production pass on a throwaway trip dated that day (D-41-8) has passed.
 
 ---
 
 ## 6. Acceptance scenario — London Business Trip
 
 1. 23 Jan 16:00: Now is the car at 18:15; the journey is the next row, reading "Singapore to London"; no "Tomorrow starts at 03:10".
-2. 23 Jan 19:30: Now is the journey, with T1, Business, Seat 23K and a countdown; Navigate per the Q-41-4 ruling.
+2. 23 Jan 19:30: Now is the journey, with T1, Business, Seat 23K and a countdown; Navigate opens Changi.
 3. 23 Jan 22:30: "In the air · EK 355 · On the way to Dubai". Never "Free day".
 4. In Dubai: "In Dubai", EK 007 at 03:10 with its terminal and seat.
 5. On EK 007 with the phone on Singapore time: still "On the way to London"; no London stop has passed.
 6. 24 Jan after 07:10 London: the arrival line, then the hotel as Now with its check-in time. The hotel appears once.
-7. 26 Jan 08:00, 14:00, 21:30: next timed thing; untimed places labelled; the workshop's note visible.
+7. 26 Jan 08:00: Now is the workshop with its note. 14:00: Now is British Museum, with "Next fixed time · 19:00 · Dishoom" under it. Tick British Museum: Now is Daunt Books. 18:20 without ticking: Daunt Books is still Now and the 19:00 countdown is gold. 21:30: the hotel; British Museum reads as done, and undo brings it back.
 8. 28 Jan morning: "Check out by 11:00". Evening: the journey home, "London to Singapore", Gatwick North.
 9. 29 Jan in Dubai: "In Dubai", EK 352 with "Dubai time" where it differs.
 10. Any day with the network off: the same screen from the cached trip.
@@ -359,6 +385,8 @@ None of these is decided. Each has a recommendation; the mockup (W1) draws the o
 - **Components:** render tests for the Now block per phase and for "nothing appears twice".
 - **Parity:** a test that Today's journey wording and Plan's come from the same functions.
 - **Browser:** the acceptance scenario with the dev clock, 375px and desktop, one pass offline. Green tests are not the proof.
+- **Tick:** the route refuses a booking's stop; the tick leaves both fingerprints unchanged (asserted before and after); the public share and MCP `get_trip` responses do not carry it.
+- **Migration:** 042 applied in order on a copy of the dev database, existing rows unchanged.
 - **Cost:** a test that mounting Today makes no request beyond `/detail`, `/map-config`, `/facts` and the one status lookup for the leg in focus.
 
 ## 8. Affected files (expected)
@@ -366,5 +394,6 @@ None of these is decided. Each has a recommendation; the mockup (W1) draws the o
 - `frontend/src/pages/TodayTab.jsx`, `frontend/src/utils/todayModel.js` (+ test), `frontend/src/components/today/*`
 - `frontend/src/components/timeline/planJourneys.js` (shared wording, moved only if W0 item 4 says so)
 - `frontend/vite.config.js` (cached reads)
-- `backend/src/services/trips.js` (day `timeZone`), its tests
+- `backend/src/services/trips.js` (day `timeZone`), `backend/src/services/stops.js` and `backend/src/routes/stops.js` (the tick), `backend/src/db/migrations/042_*.sql`, `backend/scripts/` (airport coordinates), their tests
+- `frontend/src/utils/airports.js`, `frontend/src/hooks/useStops.js`
 - `docs/superpowers/mockups/plan41-today.html`, `docs/DECISIONS.md`, `docs/ENGINEERING.md`
