@@ -534,6 +534,51 @@ button.logistics-card:hover .logistics-card-affordance { color: var(--cream-dim)
 .mk-today .t-btn { padding: 12px 16px; border: 1px solid var(--ink-border); border-radius: 12px; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; }
 .mk-today .t-small { padding: 8px 12px; border-radius: 8px; font-size: 11px; letter-spacing: 0.18em; }
 .mk-today .t-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 24px; }
+/* ==========================================================================
+   E. SHEET MATERIAL (section 4): which of Trippy's existing materials the
+   shared sheet frame wears. No new colour: every value is a token above.
+   ========================================================================== */
+/* Today's form classes, copied from index.css, so the form frames are faithful. */
+.modal-label { display: block; margin-bottom: 0.5rem; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; }
+.modal-input { width: 100%; padding: 0.85rem 1rem; border-radius: 0.75rem; border: 1px solid var(--ink-border); background: var(--ink-mid); color: var(--cream); font-family: 'DM Mono', monospace; font-size: 0.9rem; }
+
+/* A · Obsidian: the booking cards' material (Plan 16). */
+.modal-shell-panel.mat-obsidian { background: var(--obsidian-surface); border-color: var(--obsidian-border); box-shadow: var(--shadow-deep); }
+.mat-obsidian .modal-shell-footer { background: transparent; border-top-color: var(--obsidian-divider); }
+/* The sheet is the card's own material, so the schedule needs no box of its own: hairlines hold it. */
+.mat-obsidian .booking-sheet-schedule {
+  padding: 20px 0 18px; border: 0; border-radius: 0; background: none; box-shadow: none;
+  border-top: 1px solid var(--obsidian-divider); border-bottom: 1px solid var(--obsidian-divider);
+}
+@container sheet (min-width: 600px) {
+  .mat-obsidian .has-details > .booking-sheet-schedule { padding: 4px 28px 4px 0; border-top: 0; border-bottom: 0; border-right: 1px solid var(--obsidian-divider); }
+}
+
+/* B · Satin: the Trips Home cover material (Plan 22). */
+.modal-shell-panel.mat-satin { background: var(--ink-satin); border-color: var(--ink-border-strong); box-shadow: var(--shadow-deep); }
+.mat-satin .modal-shell-footer { background: transparent; }
+/* The sheen runs from lighter to darker than a field, so fields sink to the deepest ink to stay wells throughout. */
+.mat-satin .modal-input { background: var(--ink-deep); }
+
+/* The Edit trip form, redrawn as it is today (EditTripModal.jsx). Not a redesign. */
+.form-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.form-input-dim { opacity: 0.4; }
+.form-placeholder { color: var(--cream-mute); }
+.form-hint { display: block; margin-top: 4px; color: rgba(240,234,216,0.35); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.14em; }
+.form-select { display: flex; align-items: center; justify-content: space-between; }
+.form-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.form-chip { display: inline-flex; align-items: center; min-height: 32px; padding: 0 12px; border: 1px solid var(--ink-border); border-radius: 999px; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; }
+.form-chip-on { margin-top: -4px; border-color: var(--gold-line); color: var(--gold); justify-self: start; }
+.form-end { margin-top: 32px; padding: 24px 0; border-top: 1px solid var(--ink-border); }
+.form-btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--ink-border); border-radius: 12px; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; }
+.form-btn-danger { color: #e05a5a; border-color: rgba(224,90,90,0.35); padding: 0 12px; }
+.form-btn-save { padding: 0 20px; border-color: transparent; background: var(--gold); color: var(--ink-deep); }
+.form-actions { display: flex; justify-content: flex-end; gap: 12px; }
+@container sheet (min-width: 600px) {
+  .form-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .form-span { grid-column: 1 / -1; }
+}
+.mk-ruled { display: inline-block; margin-left: 10px; padding: 3px 9px; border: 1px solid var(--gold-line); border-radius: 4px; color: var(--gold); font-family: 'DM Mono', monospace; font-style: normal; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; vertical-align: middle; }
 </style>
 </head>
 <body>
@@ -547,8 +592,9 @@ button.logistics-card:hover .logistics-card-affordance { color: var(--cream-dim)
     <nav class="mk-nav" aria-label="Sections">
       <a href="#cards">1 · Logistics cards</a>
       <a href="#sheet">2 · Detail sheet</a>
-      <a href="#plan">3 · Plan row · your call</a>
-      <a href="#settles">4 · What approval settles</a>
+      <a href="#plan">3 · Plan row · ruled: text</a>
+      <a href="#material">4 · Sheet material · your call</a>
+      <a href="#settles">5 · What approval settles</a>
     </nav>
   </header>
 
@@ -597,9 +643,9 @@ button.logistics-card:hover .logistics-card-affordance { color: var(--cream-dim)
   <!-- ================================================================== -->
   <section class="mk-section" id="plan">
     <div class="mk-section-head">
-      <p class="mk-index">3 · Plan · needs your call <span style="white-space:nowrap">(F-40-13)</span></p>
+      <p class="mk-index">3 · Plan · ruled: text <span style="white-space:nowrap">(D-40-19)</span></p>
       <h2>How a flight sits in your day</h2>
-      <p>Plan shows a connection once, on the day you leave, and one short line on the day you land. That much is already ruled (D-40-2). What is open is the shape of the entry. Today a flight or a train is a bordered box. The written design rule says it should be plain text between the photo cards. Both are drawn below with the same words in them.</p>
+      <p>Plan shows a connection once, on the day you leave, and one short line on the day you land. That much is already ruled (D-40-2). The open question was the shape of the entry: today a flight or a train is a bordered box, and the written design rule says it should be plain text between the photo cards. <b>You chose text on 21 December 2026 (D-40-19).</b> Both stay drawn below as the record of what was compared.</p>
     </div>
 
     <div class="mk-call">
@@ -614,21 +660,53 @@ button.logistics-card:hover .logistics-card-affordance { color: var(--cream-dim)
 
     <h3 class="mk-sub">Today, for comparison</h3>
     <div class="mk-frames" id="plan-today"></div>
-    <h3 class="mk-sub">Option A · text<small>Recommended. Follows the written rule: no card, no photo.</small></h3>
+    <h3 class="mk-sub">Option A · text <span class="mk-ruled">Chosen</span><small>Follows the written rule: no card, no photo. This is what W4 builds.</small></h3>
     <div class="mk-frames" id="plan-a"></div>
-    <h3 class="mk-sub">Option B · box<small>Keeps today's tile. The written rule would be re-ruled to allow it.</small></h3>
+    <h3 class="mk-sub">Option B · box<small>Not chosen. It kept today's tile, and the written rule would have been rewritten to allow it.</small></h3>
     <div class="mk-frames" id="plan-b"></div>
+  </section>
+
+  <!-- ================================================================== -->
+  <section class="mk-section" id="material">
+    <div class="mk-section-head">
+      <p class="mk-index">4 · Every sheet · needs your call</p>
+      <h2>What the sheet is made of</h2>
+      <p>You called the sheet's surface dull and greyish, and you are right about where it comes from. Every sheet and dialog in Trippy sits on one shared frame, and that frame is painted one flat colour: the lightest, greyest of Trippy's three dark tones. Twelve screens share it, so changing it changes all of them at once.</p>
+    </div>
+    <ul class="mk-points">
+      <li><b>Nothing new enters the palette.</b> Trippy already has two richer surfaces: the obsidian of the booking cards, and the satin of the trip covers on Trips Home. Both options below dress the sheet in one of them.</li>
+      <li><b>Each is drawn on two screens:</b> the flight sheet from section 2, and the Edit trip form exactly as it is today, because a form is where a surface is hardest to get right.</li>
+      <li><b>Text, type and gold do not change.</b> Only the surface, its edge and its shadow do.</li>
+    </ul>
+
+    <div class="mk-call">
+      <h3>Which surface?</h3>
+      <dl>
+        <div><dt>In plain words</dt><dd><b>Today:</b> one flat grey-brown. <b>A, obsidian:</b> near-black with a warm light in the top corner and a bronze edge, the same material as your booking cards. <b>B, satin:</b> today's tone at the top, sinking to a darker band and rising again, the same sheen as the trip covers.</dd></div>
+        <div><dt>An example</dt><dd>You tap the Emirates card in Logistics. In A the sheet that rises is the card's own material, so it reads as the card opened up, and the schedule no longer needs a dark box inside a grey one. In B the sheet is still a different surface from the card, with the schedule kept in its dark box.</dd></div>
+        <div><dt>What each one costs</dt><dd><b>A</b> is the bigger change: every sheet goes clearly darker, and fields sit raised on it instead of sunk into it. <b>B</b> is the gentler one, but its top still starts at today's grey, and form fields have to change to the deepest ink so they stay readable across the sheen. Either way the build is small, and all twelve sheets get looked at on a phone and on desktop before it ships.</dd></div>
+        <div><dt>Recommendation</dt><dd><b>A, obsidian, on every sheet, built in the wave that rebuilds this sheet (W3).</b> It removes the grey instead of shading it, and it makes a booking's card and its sheet one object.</dd></div>
+      </dl>
+    </div>
+
+    <h3 class="mk-sub">The flight sheet, on a phone</h3>
+    <div class="mk-frames" id="material-sheet"></div>
+    <h3 class="mk-sub">A form, on a phone<small>Edit trip as it is today. The form itself is not being redesigned; only what it sits on changes.</small></h3>
+    <div class="mk-frames" id="material-form"></div>
+    <h3 class="mk-sub">On desktop</h3>
+    <div class="mk-frames" id="material-desktop"></div>
   </section>
 
   <!-- ================================================================== -->
   <section class="mk-section" id="settles">
     <div class="mk-section-head">
-      <p class="mk-index">4 · What approval settles</p>
-      <h2>Approving this page decides seven things</h2>
+      <p class="mk-index">5 · What approval settles</p>
+      <h2>One thing ruled, one new question, six as drawn</h2>
       <p>Each becomes a recorded decision, so the build waves do not reopen it.</p>
     </div>
     <ul class="mk-points">
-      <li><b>Text or box in Plan</b> (section 3). The only open question; the rest is the design as drawn.</li>
+      <li><b>Text in Plan: ruled</b> (D-40-19, section 3).</li>
+      <li><b>The sheet's surface: open</b> (section 4). Which material, and whether it applies to every sheet or only this one.</li>
       <li><b>A journey card is not one big button.</b> Each flight row opens that flight. The top of the card opens nothing, because no single booking stands behind it.</li>
       <li><b>Cards show terminals, cabin and seat only.</b> Everything else a booking holds is in the sheet.</li>
       <li><b>The sheet's order:</b> schedule, the large figures, the reference and numbers, your note, then Documents, Conditions and Costs.</li>
@@ -1088,6 +1166,55 @@ put('plan-b', [
   frame(cap('375', 'fullest', 'home again'), planReturn(boxB)),
   frame(cap('375', 'sparsest', 'a low-cost flight'), planSparse(boxB)),
   frame(cap('Desktop', 'fullest and sparsest', 'option B'), `<div style="max-width:660px">${planLondon(boxB, boxB)}${planSparse(boxB)}</div>`, { w: 760 }),
+].join(''));
+/* ---------------------------------------------------------------- section 4: sheet material */
+
+const withMaterial = (html, mat) => (mat ? html.replace('class="modal-shell-panel"', `class="modal-shell-panel ${mat}"`) : html);
+const CARET = svg('<path d="m6 9 6 6 6-6"/>', 14);
+const INTERESTS = ['Food & drink', 'Nature', 'Culture', 'Nightlife', 'Wellness', 'Markets', 'Architecture', 'History', 'Adventure', 'Art', 'Shopping', 'Off the beaten path'];
+const field = (label, body, cls = '') => `<div class="${cls}"><span class="modal-label">${label}</span>${body}</div>`;
+function editTripForm() {
+  return `<div class="modal-shell-panel" role="dialog" aria-label="Edit trip">
+    <div class="modal-shell-head">
+      <div class="min-w-0"><p class="modal-shell-eyebrow">Edit trip</p><h2 class="modal-shell-headline">Refine the plan.</h2></div>
+      <button type="button" class="modal-shell-close" aria-label="Close">${ICON.x(18)}</button>
+    </div>
+    <div class="modal-shell-body">
+      <div class="form-grid">
+        ${field('Trip title', '<div class="modal-input">London Business Trip</div>', 'form-span')}
+        ${field('Destinations', '<div class="modal-input form-placeholder">e.g. Chengdu</div>', 'form-span')}
+        <span class="form-chip form-chip-on form-span">London ×</span>
+        ${field('Start date', '<div class="modal-input form-input-dim">23/01/2027</div><span class="form-hint">Start date cannot be changed</span>')}
+        ${field('End date', '<div class="modal-input">29/01/2027</div>')}
+        ${field('Travellers', `<div class="modal-input form-select">Couple${CARET}</div>`)}
+        ${field('Pace', `<div class="modal-input form-select">Moderate${CARET}</div>`)}
+        ${field('Interests', `<div class="form-chips">${INTERESTS.map((t) => `<span class="form-chip">${t}</span>`).join('')}</div>`, 'form-span')}
+      </div>
+      <div class="form-end"><span class="form-btn form-btn-danger">Delete trip</span></div>
+    </div>
+    <div class="modal-shell-footer"><div class="form-actions">
+      <span class="form-btn">Cancel</span><span class="form-btn form-btn-save">Save changes</span>
+    </div></div>
+  </div>`;
+}
+const MATERIALS = [
+  ['', 'today', 'flat grey-brown'],
+  ['mat-obsidian', 'A · obsidian', 'the booking cards’ material'],
+  ['mat-satin', 'B · satin', 'the trip covers’ material'],
+];
+put('material-sheet', MATERIALS.map(([mat, name, what], i) => frame(cap('375', name, what), withMaterial(sheet(SHEETS.flightFull), mat), { sheetMode: true, note: [
+  'One flat colour edge to edge. The schedule is a dark box set into it.',
+  'The schedule sits straight on the sheet between two hairlines, the way a flight’s rows sit on its card.',
+  'The same layout as today, on a surface that moves from lighter to darker and back.',
+][i] })).join(''));
+put('material-form', MATERIALS.map(([mat, name, what], i) => frame(cap('375', name, what), withMaterial(editTripForm(), mat), { sheetMode: true, note: [
+  'Fields are a shade darker than the sheet, so they barely separate from it.',
+  'Fields keep today’s colour and now sit raised on the darker sheet. No change to the form itself.',
+  'Fields move to the deepest ink. With today’s field colour they would be darker than the sheet at the top and lighter than it in the middle.',
+][i] })).join(''));
+put('material-desktop', [
+  ...MATERIALS.map(([mat, name, what]) => frame(cap('Desktop', name, what), withMaterial(sheet(SHEETS.flightFull), mat), { w: 706, sheetMode: true })),
+  ...MATERIALS.slice(1).map(([mat, name, what]) => frame(cap('Desktop', name, `${what} · a form`), withMaterial(editTripForm(), mat), { w: 706, sheetMode: true })),
 ].join(''));
 </script>
 </body>
