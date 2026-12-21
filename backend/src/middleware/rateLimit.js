@@ -2,8 +2,10 @@ import rateLimit from 'express-rate-limit';
 
 export const AUTH_RATE_LIMIT = process.env.NODE_ENV === 'test' ? 5 : 20;
 
-// Auth endpoints are the only public, unauthenticated surface — throttle by IP
-// to blunt credential-stuffing / brute force against the login form.
+// Brute-force limit, per client IP, for the routes that accept a password or an
+// invite code: login, register and setup (one shared counter).
+// D-41-9 (F-41-51): never mount it on the whole auth router. /status and /me run on every
+// app load, and counting them locked the owner out of the sign-in form.
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: AUTH_RATE_LIMIT,

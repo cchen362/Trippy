@@ -403,7 +403,7 @@ Every "now", "passed" and "today" is decided on the trip's clock, not the phone'
 
 **Production pass, run by the agent on the owner's request (2026-12-22, built-in browser at 375px, throwaway trip).** Passed: Now block with the next fixed time under it; two connecting flights as one journey; Tonight's "Check-in from 15:00"; tick, undo and tick again; Navigate links to the right pins; hotel and journey sheets; the public share response of the trip carries no tick and no reference, and its page renders. Not run: the offline step (the pane registers no service worker), and a flight phase other than before departure. The throwaway trip and its share link were then deleted on the owner's word (link 404, the six earlier trips intact).
 - **F-41-50. The Tomorrow line words a check-out as a start.** With only a check-out the next day it reads "Starts at 11:00 with Test Hotel Fullerton." (`components/today/TodayLines.jsx` words every first item the same way). Open.
-- **F-41-51. Sign-in was refused after a few app loads.** `authLimiter` (20 per 15 minutes per address) covers all of `/api/auth`, so the status and session checks on each load spend the same allowance as password attempts; the sign-in form itself got "Too many requests". Pre-existing, not from Plans 41 or 42. Open.
+- **F-41-51. Sign-in was refused after a few app loads.** `authLimiter` (20 per 15 minutes per address) covers all of `/api/auth`, so the status and session checks on each load spend the same allowance as password attempts; the sign-in form itself got "Too many requests". Pre-existing, not from Plans 41 or 42. **Fixed 2026-12-22, not deployed (D-41-9):** the limit, unchanged at 20 per 15 minutes per address, now counts only login, register and setup.
 
 ---
 

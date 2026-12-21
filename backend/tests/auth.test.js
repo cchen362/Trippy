@@ -100,6 +100,9 @@ describe('rate limiting on /api/auth', () => {
 
   beforeAll(async () => {
     const app = express();
+    // As in index.js: the client address is the one the proxy in front reports,
+    // which also gives each test below its own counter.
+    app.set('trust proxy', 1);
     app.use(express.json());
     app.use(cookieParser());
     app.use('/api/auth', authRoutes);
@@ -113,27 +116,66 @@ describe('rate limiting on /api/auth', () => {
 
   afterAll(() => new Promise((resolve) => server.close(resolve)));
 
-  it('allows normal login traffic under the cap', async () => {
-    for (let i = 0; i < 5; i++) {
-      const res = await fetch(`${baseUrl}/api/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: 'admin', password: 'password123' }),
-      });
-      expect(res.status).toBe(200);
+  function call(ip, path, { body, token } = {}) {
+    const headers = { 'X-Forwarded-For': ip };
+    if (body) headers['Content-Type'] = 'application/json';
+    if (token) headers.Cookie = `auth_token=${token}`;
+    return fetch(`${baseUrl}/api/auth${path}`, {
+      method: body ? 'POST' : 'GET',
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  }
+
+  const goodLogin = { username: 'admin', password: 'password123' };
+  const badLogin = { username: 'admin', password: 'wrongpass' };
+
+  async function spendAllowance(ip) {
+    for (let i = 0; i < AUTH_RATE_LIMIT; i++) {
+      expect((await call(ip, '/login', { body: badLogin })).status).toBe(401);
     }
+  }
+
+  it('does not count app loads against sign-in (F-41-51)', async () => {
+    const ip = '203.0.113.1';
+    const { token } = authService.login('admin', 'password123');
+
+    for (let i = 0; i < AUTH_RATE_LIMIT * 3; i++) {
+      expect((await call(ip, '/status')).status).toBe(200);
+      expect((await call(ip, '/me', { token })).status).toBe(200);
+      expect((await call(ip, '/me')).status).toBe(401);
+    }
+
+    const res = await call(ip, '/login', { body: goodLogin });
+    expect(res.status).toBe(200);
+    expect(res.headers.get('ratelimit-remaining')).toBe(String(AUTH_RATE_LIMIT - 1));
   });
 
-  it('returns 429 once the request cap is exceeded', async () => {
-    let lastStatus;
-    for (let i = 0; i < AUTH_RATE_LIMIT + 1; i++) {
-      const res = await fetch(`${baseUrl}/api/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: 'admin', password: 'password123' }),
-      });
-      lastStatus = res.status;
-    }
-    expect(lastStatus).toBe(429);
+  it('refuses password attempts past the cap, the right password included', async () => {
+    const ip = '203.0.113.2';
+    await spendAllowance(ip);
+
+    expect((await call(ip, '/login', { body: badLogin })).status).toBe(429);
+    expect((await call(ip, '/login', { body: goodLogin })).status).toBe(429);
+    // The app itself still loads for someone whose sign-in is paused.
+    expect((await call(ip, '/status')).status).toBe(200);
+  });
+
+  it('shares the one counter across login, register and setup', async () => {
+    const ip = '203.0.113.3';
+    await spendAllowance(ip);
+
+    const register = { username: 'x', password: 'y', displayName: 'X', inviteCode: 'WRONGCODE' };
+    expect((await call(ip, '/register', { body: register })).status).toBe(429);
+    expect((await call(ip, '/setup', { body: goodLogin })).status).toBe(429);
+    // Express matches these spellings to the same route, so the limit must follow.
+    expect((await call(ip, '/LOGIN/', { body: goodLogin })).status).toBe(429);
+  });
+
+  it('counts each client address on its own', async () => {
+    await spendAllowance('203.0.113.4');
+
+    expect((await call('203.0.113.4', '/login', { body: goodLogin })).status).toBe(429);
+    expect((await call('203.0.113.5', '/login', { body: goodLogin })).status).toBe(200);
   });
 });
