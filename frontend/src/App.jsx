@@ -17,20 +17,36 @@ const TripIndexRedirect = lazy(() => import('./pages/TripIndexRedirect.jsx'));
 const TripPage = lazy(() => import('./pages/TripPage.jsx'));
 const TripsHomePage = lazy(() => import('./pages/TripsHomePage.jsx'));
 
+// Plan 42 S-42-12: the shared page is read by someone without an account, so it is routed before
+// AuthProvider and never asks the server who is signed in (no /api/auth/* call, no auth-limiter spend).
 export function AppRoutes() {
+  const location = useLocation();
+
+  if (location.pathname.startsWith('/share/')) {
+    return (
+      <RouteBoundary resetKey={location.pathname}>
+        <Routes>
+          <Route path="/share/:token" element={<ShareViewPage />} />
+          <Route path="*" element={<Navigate to="/trips" replace />} />
+        </Routes>
+      </RouteBoundary>
+    );
+  }
+
+  return (
+    <AuthProvider>
+      <SignedInRoutes />
+    </AuthProvider>
+  );
+}
+
+function SignedInRoutes() {
   const { user, needsSetup, loading } = useAuth();
   const location = useLocation();
 
   let content;
 
-  if (location.pathname.startsWith('/share/')) {
-    content = (
-      <Routes>
-        <Route path="/share/:token" element={<ShareViewPage />} />
-        <Route path="*" element={<Navigate to="/trips" replace />} />
-      </Routes>
-    );
-  } else if (loading) {
+  if (loading) {
     return <LoadingScreen label="Opening Trippy..." />;
   } else if (needsSetup) {
     content = <SetupPage />;
@@ -54,10 +70,14 @@ export function AppRoutes() {
     );
   }
 
+  return <RouteBoundary resetKey={location.pathname}>{content}</RouteBoundary>;
+}
+
+function RouteBoundary({ resetKey, children }) {
   return (
-    <ChunkErrorBoundary variant="full" resetKey={location.pathname}>
+    <ChunkErrorBoundary variant="full" resetKey={resetKey}>
       <Suspense fallback={<LoadingScreen label="Opening Trippy..." />}>
-        {content}
+        {children}
       </Suspense>
     </ChunkErrorBoundary>
   );
@@ -65,11 +85,9 @@ export function AppRoutes() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <RouteScroll />
-        <AppRoutes />
-      </BrowserRouter>
-    </AuthProvider>
+    <BrowserRouter>
+      <RouteScroll />
+      <AppRoutes />
+    </BrowserRouter>
   );
 }
