@@ -2,7 +2,7 @@ import { NavLink } from 'react-router-dom';
 
 function NavItem({ to, label, end = false }) {
   return (
-    <NavLink to={to} end={end} className="flex-1 flex flex-col items-center justify-center gap-2 py-3">
+    <NavLink to={to} end={end} className="flex-1 flex flex-col items-center justify-center gap-2">
       {({ isActive }) => (
         <>
           <span className="font-mono text-[11px] tracking-[0.28em] uppercase" style={{ color: isActive ? 'var(--cream)' : 'var(--cream-dim)' }}>
@@ -18,16 +18,18 @@ function NavItem({ to, label, end = false }) {
   );
 }
 
+// The bar is --nav-height tall above the iPhone's home indicator: --safe-bottom pads the
+// strip under it, so the labels never sit where the indicator is drawn.
 export default function BottomNav({ tripId = null, live = false }) {
   const inTrip = Boolean(tripId);
 
   return (
     <nav
       className="sticky bottom-0 z-30 border-t backdrop-blur-md"
-      style={{ background: 'rgba(13,11,9,0.92)', borderColor: 'var(--ink-border)' }}
+      style={{ background: 'rgba(13,11,9,0.92)', borderColor: 'var(--ink-border)', paddingBottom: 'var(--safe-bottom)' }}
     >
       <div className="max-w-6xl mx-auto px-3">
-        <div className="flex items-center">
+        <div className="flex items-stretch" style={{ height: 'var(--nav-height)' }}>
           {inTrip ? (
             <>
               {live

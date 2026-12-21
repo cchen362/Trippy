@@ -730,6 +730,10 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
         position: 'fixed',
         inset: 0,
         zIndex: 200,
+        // Full screen in the installed PWA: keep content off the home indicator and the notch.
+        paddingBottom: 'var(--safe-bottom)',
+        paddingLeft: 'var(--safe-left)',
+        paddingRight: 'var(--safe-right)',
         background: '#0d0b09',
         display: 'flex',
         flexDirection: 'column',

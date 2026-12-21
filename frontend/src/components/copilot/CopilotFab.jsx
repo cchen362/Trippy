@@ -5,8 +5,9 @@ export default function CopilotFab({ onClick }) {
       aria-label="Open co-pilot"
       style={{
         position: 'fixed',
-        bottom: 80,
-        right: 20,
+        // Clear of the bottom nav and the home indicator under it (--nav-height, --safe-bottom).
+        bottom: 'calc(var(--nav-height) + var(--safe-bottom) + 28px)',
+        right: 'calc(20px + var(--safe-right))',
         width: 52,
         height: 52,
         borderRadius: '50%',

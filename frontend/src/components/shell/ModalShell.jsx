@@ -193,7 +193,7 @@ export default function ModalShell({
     // was REMOVED deliberately for consistency with Plan 17 — do not add a
     // closeOnOverlay prop.
     <div
-      className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm"
+      className="fixed inset-0 flex items-end sm:items-center justify-center pl-[var(--safe-left)] pr-[var(--safe-right)] sm:p-4 bg-black/60 backdrop-blur-sm"
       style={{ zIndex }}
     >
       <div

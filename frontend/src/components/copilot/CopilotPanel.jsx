@@ -291,11 +291,12 @@ export default function CopilotPanel({ copilot, context, trip, days, bookings, a
         transition={transition}
         style={{
           position: 'fixed',
-          left: 0,
-          right: 0,
+          left: 'var(--safe-left)',
+          right: 'var(--safe-right)',
           bottom: 0,
           zIndex: 200,
-          width: isDesktop ? 'calc(100% - 48px)' : '100%',
+          // On a phone the sheet spans between the safe areas (left/right above).
+          width: isDesktop ? 'calc(100% - 48px)' : 'auto',
           maxWidth: isDesktop ? 800 : undefined,
           marginInline: isDesktop ? 'auto' : undefined,
           display: 'flex',
@@ -722,6 +723,9 @@ export default function CopilotPanel({ copilot, context, trip, days, bookings, a
             background: '#1c1a17',
             borderTop: '1px solid var(--ink-border)',
             padding: '12px 16px',
+            // The open keyboard covers the home indicator; with it closed, the composer
+            // stays above it.
+            paddingBottom: kbInset > 0 ? 12 : 'calc(12px + var(--safe-bottom))',
             display: 'flex',
             alignItems: 'center',
             gap: 10,

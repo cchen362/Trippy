@@ -53,7 +53,13 @@ export default function DocumentViewer({ document, page = null, onClose }) {
       aria-modal="true"
       aria-label={document.filename || 'Document viewer'}
       className="fixed inset-0 z-[210] flex flex-col"
-      style={{ background: 'var(--ink-deep)' }}
+      // Full screen in the installed PWA: keep content off the home indicator and the notch.
+      style={{
+        background: 'var(--ink-deep)',
+        paddingBottom: 'var(--safe-bottom)',
+        paddingLeft: 'var(--safe-left)',
+        paddingRight: 'var(--safe-right)',
+      }}
     >
       <div className="flex items-center justify-between px-5 py-4 flex-shrink-0">
         <p className="font-mono text-[11px] tracking-[0.28em] uppercase truncate pr-4" style={{ color: 'var(--cream-dim)' }}>
