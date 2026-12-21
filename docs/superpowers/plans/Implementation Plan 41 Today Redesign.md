@@ -397,6 +397,8 @@ Every "now", "passed" and "today" is decided on the trip's clock, not the phone'
 
 **Done when:** deployed through the `deploy` skill with migration 042 applied and read back from `_migrations`, and the owner's production pass on a throwaway trip dated that day (D-41-8) has passed.
 
+**Merge facts (checked 2026-12-22 against main at `ed7af8d`).** `refs/heads/claude/plan41-w3` (tip `a0ff661`) contains W2, so merging it brings W2 and W3 together. A dry-run merge conflicts only at the end of `frontend/src/index.css`, where main's Plan 42 `share-*` block and W3's `td-*` block were each appended; keep both blocks (no shared selector; Plan 42's plan says the same). `docs/ENGINEERING.md` and `backend/src/services/trips.js` auto-merge; after the merge, check `ENGINEERING.md` names **043** as the next migration. Main also holds Plan 42 W2 and W3, merged and not deployed, so the first deploy after this merge ships both plans.
+
 ---
 
 ## 6. Acceptance scenario — London Business Trip
