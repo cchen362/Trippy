@@ -85,29 +85,29 @@ Read from the code at `a782d17` on 2026-12-22, and from the live and local pages
 
 ## 2. What the page looks like now
 
-Folder: `docs/assets/plan42-share-as-built/`.
+Folder: `docs/superpowers/mockups/plan42-share-as-built/`, beside the mockups so W1 can show each frame next to its screenshot.
 
 **Your live London link** (stops on one day of seven)
 
 | # | Screenshot | What it shows |
 |---|---|---|
-| 1 | [top, 375px](../../assets/plan42-share-as-built/live-375-1-top.jpg) | Title, `2027-01-23 to 2027-01-29`, Day 1 "London" holding one box: `21:00 · TRANSIT · EK 355` |
-| 2 | [flight leg and hotel, 375px](../../assets/plan42-share-as-built/live-375-2-flight-leg-and-hotel.jpg) | Day 2: a second box `03:10 · TRANSIT · EK007`, then the hotel as a photo card, then Buckingham Palace |
-| 3 | [place cards, 375px](../../assets/plan42-share-as-built/live-375-3-place-cards.jpg) | Two place cards fill the screen |
-| 4 | [empty days and return, 375px](../../assets/plan42-share-as-built/live-375-4-empty-days-and-return.jpg) | Three days of "No stops scheduled", then `EK010` and `EK352` as two more boxes on two days |
-| 5 | [whole page, 375px](../../assets/plan42-share-as-built/live-375-full.jpg) | 7,565px: 9.3 screens |
-| 6 | [top, desktop](../../assets/plan42-share-as-built/live-desktop-1-top.jpg) | The same column, 976px wide |
+| 1 | [top, 375px](../mockups/plan42-share-as-built/live-375-1-top.jpg) | Title, `2027-01-23 to 2027-01-29`, Day 1 "London" holding one box: `21:00 · TRANSIT · EK 355` |
+| 2 | [flight leg and hotel, 375px](../mockups/plan42-share-as-built/live-375-2-flight-leg-and-hotel.jpg) | Day 2: a second box `03:10 · TRANSIT · EK007`, then the hotel as a photo card, then Buckingham Palace |
+| 3 | [place cards, 375px](../mockups/plan42-share-as-built/live-375-3-place-cards.jpg) | Two place cards fill the screen |
+| 4 | [empty days and return, 375px](../mockups/plan42-share-as-built/live-375-4-empty-days-and-return.jpg) | Three days of "No stops scheduled", then `EK010` and `EK352` as two more boxes on two days |
+| 5 | [whole page, 375px](../mockups/plan42-share-as-built/live-375-full.jpg) | 7,565px: 9.3 screens |
+| 6 | [top, desktop](../mockups/plan42-share-as-built/live-desktop-1-top.jpg) | The same column, 976px wide |
 
 **A 10-day trip with stops every day** (dev copy, Chengdu – Chongqing, 32 stops)
 
 | # | Screenshot | What it shows |
 |---|---|---|
-| 7 | [top, 375px](../../assets/plan42-share-as-built/local-375-1-top.jpg) | Same header; `SQ 842` as a box |
-| 8 | [train and hotel, 375px](../../assets/plan42-share-as-built/local-375-2-train-and-hotel.jpg) | `11:18 · TRANSIT · G8613 Chengdu East → Chongqing North` as a box; Regent Chongqing as a photo card |
-| 9 | [untimed places, 375px](../../assets/plan42-share-as-built/local-375-3-untimed-places.jpg) | Places with no time say "FLEXIBLE" in gold |
-| 10 | [whole page, 375px](../../assets/plan42-share-as-built/local-375-full.jpg) | 14,616px: 18 screens |
-| 11 | [one column, desktop](../../assets/plan42-share-as-built/local-desktop-2-one-column.jpg) | Each card is a 976px-wide photo strip with a line of text under it |
-| 12 | [whole page, desktop](../../assets/plan42-share-as-built/local-desktop-full.jpg) | 12,739px: 16 screens of a 1280×800 window |
+| 7 | [top, 375px](../mockups/plan42-share-as-built/local-375-1-top.jpg) | Same header; `SQ 842` as a box |
+| 8 | [train and hotel, 375px](../mockups/plan42-share-as-built/local-375-2-train-and-hotel.jpg) | `11:18 · TRANSIT · G8613 Chengdu East → Chongqing North` as a box; Regent Chongqing as a photo card |
+| 9 | [untimed places, 375px](../mockups/plan42-share-as-built/local-375-3-untimed-places.jpg) | Places with no time say "FLEXIBLE" in gold |
+| 10 | [whole page, 375px](../mockups/plan42-share-as-built/local-375-full.jpg) | 14,616px: 18 screens |
+| 11 | [one column, desktop](../mockups/plan42-share-as-built/local-desktop-2-one-column.jpg) | Each card is a 976px-wide photo strip with a line of text under it |
+| 12 | [whole page, desktop](../mockups/plan42-share-as-built/local-desktop-full.jpg) | 12,739px: 16 screens of a 1280×800 window |
 
 **Measured**
 
