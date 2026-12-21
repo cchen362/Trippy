@@ -1,0 +1,1094 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trippy · Plan 40 W2 · Journeys and booking details</title>
+<style>
+/* The same font request as frontend/src/index.css, so weights and synthesised styles match the app. */
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=DM+Mono:wght@400;500&family=Playfair+Display:ital,wght@0,400;1,400;1,500&display=swap');
+
+/* ==========================================================================
+   A. TOKENS: copied verbatim from frontend/src/index.css :root (2026-12-21).
+   ========================================================================== */
+:root {
+  --ink-deep:    #0d0b09;
+  --ink-mid:     #1c1a17;
+  --ink-surface: #232018;
+  --ink-border:  rgba(240,234,216,0.09);
+  --gold:        #c9a84c;
+  --gold-soft:   rgba(201,168,76,0.10);
+  --gold-line:   rgba(201,168,76,0.34);
+  --cream:       #f0ead8;
+  --cream-dim:   rgba(240,234,216,0.66);
+  --cream-mute:  rgba(240,234,216,0.34);
+
+  --obsidian-surface: radial-gradient(circle at 18% 8%, rgba(79,65,45,0.16), transparent 31%),
+                      linear-gradient(163deg, #191510, #100e0c 65%, #181410);
+  --obsidian-surface-top: rgba(24,20,15,0.56);
+  --obsidian-border: rgba(145,115,60,0.34);
+  --obsidian-keyline: rgba(201,168,76,0.09);
+  --obsidian-keyline-active: rgba(201,168,76,0.16);
+  --obsidian-divider: rgba(201,168,76,0.13);
+  --obsidian-shadow: 0 15px 42px rgba(0,0,0,0.35), inset 3px 0 rgba(120,92,43,0.13);
+  --foil: linear-gradient(90deg, #6f592c 0%, #aa8b49 14%, #d0b774 31%, #8c7138 46%,
+                                 #c4a25b 69%, #78602f 86%, #b0904b 100%);
+
+  --ink-border-strong: rgba(240,234,216,0.16);
+  --ink-satin:         linear-gradient(155deg, #252119 0%, #171410 44%, #211d17 100%);
+  --shadow-deep:       0 22px 70px rgba(0,0,0,0.46);
+  --radius-l:          16px;
+}
+
+/* Stand-in for the Tailwind preflight the app loads. */
+* { box-sizing: border-box; }
+html { color-scheme: dark; scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: radial-gradient(circle at top, rgba(201,168,76,0.08), transparent 30%), var(--ink-deep);
+  color: var(--cream-dim);
+  font-family: 'Cormorant Garamond', serif;
+  -webkit-font-smoothing: antialiased;
+}
+p, h1, h2, h3, h4, ul, figure { margin: 0; }
+ul { padding: 0; list-style: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: inherit; cursor: pointer; }
+button:focus-visible { outline: 1px solid var(--gold-line); outline-offset: 2px; }
+svg { display: block; }
+.text-right { text-align: right; }
+.min-w-0 { min-width: 0; }
+
+/* ==========================================================================
+   B. PRODUCTION CLASSES: copied from frontend/src/index.css.
+   The app switches layout on the viewport (@media). Here every frame is its own
+   viewport, so the same breakpoints are written as container queries on the
+   frame (@container vp) and 7.8vw became 7.8cqw. Nothing else is changed.
+   ========================================================================== */
+.logistics-card {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  border: 1px solid var(--obsidian-border);
+  border-radius: 10px;
+  background: var(--obsidian-surface);
+  box-shadow: var(--obsidian-shadow);
+  transition: border-color 160ms, box-shadow 160ms, transform 160ms;
+}
+button.logistics-card:hover,
+button.logistics-card:focus-visible {
+  border-color: rgba(201,168,76,0.30);
+  box-shadow: 0 18px 46px rgba(0,0,0,0.4), inset 3px 0 rgba(120,92,43,0.13);
+  transform: translateY(-1px);
+}
+button.logistics-card:hover .logistics-keyline { border-color: var(--obsidian-keyline-active); }
+button.logistics-card:hover .logistics-card-affordance { color: var(--cream-dim); }
+.logistics-keyline {
+  position: absolute; z-index: 2; inset: 7px;
+  border: 1px solid var(--obsidian-keyline); border-radius: 4px;
+  pointer-events: none; transition: border-color 160ms;
+}
+.logistics-card-affordance {
+  position: absolute; z-index: 3; right: 14px; bottom: 10px;
+  color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 14px; line-height: 1;
+  pointer-events: none; transition: color 160ms;
+}
+.logistics-card-top { min-height: 88px; padding: 28px 18px 16px; background: var(--obsidian-surface-top); }
+.logistics-transit-top { min-height: auto; background: var(--obsidian-surface-top); }
+.logistics-eyebrow {
+  margin: 0 0 8px; color: var(--cream-mute);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500;
+  letter-spacing: 0.32em; line-height: 1; text-transform: uppercase;
+}
+.logistics-eyebrow::before { content: '\2014 '; color: rgba(201,168,76,0.55); }
+.logistics-card-title {
+  margin: 0; color: var(--cream);
+  font-family: 'Playfair Display', serif; font-size: 25px; font-style: italic; font-weight: 500; line-height: 1.08;
+}
+.logistics-card-rows { padding: 16px 18px 15px; background: rgba(24,22,18,0.92); }
+.logistics-conditions {
+  display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  column-gap: 12px; row-gap: 8px; align-items: baseline;
+}
+.logistics-conditions-label {
+  max-width: 9.5rem; color: var(--cream-mute);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500;
+  letter-spacing: 0.24em; line-height: 1.2; text-transform: uppercase;
+}
+.logistics-conditions-value {
+  min-width: 0; overflow: hidden; overflow-wrap: anywhere; color: var(--cream-dim);
+  font-family: 'Cormorant Garamond', serif; font-size: 15px; line-height: 1.25;
+}
+.logistics-conditions-dossier { padding: 12px 28px 14px 18px; border-top: 1px solid rgba(201,168,76,0.13); background: rgba(24,22,18,0.92); }
+.logistics-conditions-transit { margin-top: 14px; }
+.logistics-data-row { display: flex; align-items: center; justify-content: space-between; min-height: 36px; gap: 12px; }
+.logistics-data-row-divided { border-bottom: 1px solid rgba(201,168,76,0.13); }
+.logistics-row-label {
+  flex-shrink: 0; color: var(--cream-mute);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500;
+  letter-spacing: 0.24em; line-height: 1; text-transform: uppercase;
+}
+.logistics-row-value {
+  min-width: 0; color: var(--cream);
+  font-family: 'DM Mono', monospace; font-size: 14px; font-weight: 500;
+  letter-spacing: 0.02em; line-height: 1.2; text-align: right; overflow-wrap: anywhere;
+}
+.logistics-card-rows .logistics-data-row:last-child .logistics-row-value { padding-right: 28px; }
+.logistics-route-grid {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(84px, 0.75fr) minmax(0, 1fr);
+  align-items: center; gap: 10px;
+}
+.logistics-route-code {
+  min-width: 0; color: var(--cream);
+  font-family: 'Playfair Display', serif; font-size: clamp(28px, 7.8cqw, 34px); font-weight: 700;
+  letter-spacing: 0; line-height: 1; overflow-wrap: anywhere;
+}
+.logistics-route-code-station { font-size: clamp(18px, 3cqw, 26px); line-height: 1.02; overflow-wrap: normal; word-break: normal; }
+.logistics-route-code-right { text-align: right; }
+.logistics-route-center {
+  display: flex; align-items: center; gap: 10px; color: var(--cream-mute);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500;
+  letter-spacing: 0.14em; line-height: 1; text-align: center; text-transform: uppercase; white-space: nowrap;
+}
+.logistics-route-center::before,
+.logistics-route-center::after { content: ''; height: 1px; flex: 1; min-width: 18px; background: rgba(201,168,76,0.2); }
+.logistics-transit-body { padding: 20px 18px 15px; border-top: 1px solid rgba(255,255,255,0.035); background: rgba(24,22,18,0.95); }
+.logistics-footer-line { --notch-offset: -24px; position: relative; height: 1px; margin-bottom: 12px;
+  background: linear-gradient(90deg, transparent, rgba(201,168,76,0.24) 16%, rgba(201,168,76,0.24) 84%, transparent); }
+.logistics-footer-line::before,
+.logistics-footer-line::after {
+  content: ''; position: absolute; z-index: 3; top: -5px; width: 10px; height: 10px;
+  border-radius: 2px; transform: rotate(45deg); background: var(--ink-deep); border: 1px solid var(--obsidian-border);
+}
+.logistics-footer-line::before { left: var(--notch-offset); }
+.logistics-footer-line::after { right: var(--notch-offset); }
+.logistics-time-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 26px; }
+.logistics-time { margin: 0; color: var(--cream); font-family: 'DM Mono', monospace; font-size: 21px; font-weight: 700; line-height: 1; }
+.logistics-time-label {
+  margin: 5px 0 0; color: var(--cream-mute);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500;
+  letter-spacing: 0.18em; line-height: 1.2; text-transform: uppercase;
+}
+.logistics-date { margin: 2px 0 0; color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-size: 14px; font-style: italic; line-height: 1.1; }
+.logistics-transit-footer { margin-top: 14px; }
+.logistics-footer-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-right: 28px; }
+.logistics-footer-label,
+.logistics-footer-value {
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500;
+  letter-spacing: 0.24em; line-height: 1; text-transform: uppercase;
+}
+.logistics-footer-label { color: var(--cream-mute); }
+.logistics-footer-value { color: var(--gold); letter-spacing: 0.12em; text-align: right; overflow-wrap: anywhere; }
+.logistics-card-grid { display: grid; gap: 16px; justify-content: start; }
+.logistics-card-grid-standard,
+.logistics-card-grid-wide { grid-template-columns: minmax(0, 1fr); }
+.logistics-card-grid-wide { max-width: 860px; }
+.logistics-transit-card-wide .logistics-route-grid { grid-template-columns: minmax(0, 1.25fr) minmax(92px, 0.45fr) minmax(0, 1.25fr); }
+
+@container vp (min-width: 640px) {
+  .logistics-card-top, .logistics-card-rows, .logistics-transit-body { padding-left: 20px; padding-right: 20px; }
+  .logistics-route-code { font-size: 34px; }
+  .logistics-route-code-station { font-size: 26px; }
+  .logistics-footer-line { --notch-offset: -26px; }
+}
+@container vp (min-width: 760px) {
+  .logistics-card-grid-standard { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .logistics-card-grid-standard > .logistics-card:only-child { grid-column: 1 / -1; max-width: 560px; }
+}
+@container vp (max-width: 420px) {
+  .logistics-route-grid { grid-template-columns: minmax(0, 1.15fr) minmax(56px, 0.7fr) minmax(0, 1.15fr); gap: 8px; }
+  .logistics-route-center { gap: 6px; letter-spacing: 0.08em; }
+  .logistics-route-center::before, .logistics-route-center::after { min-width: 10px; }
+}
+
+.modal-section-label {
+  display: block; margin-bottom: 0.5rem;
+  font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase;
+  color: rgba(240, 234, 216, 0.4);
+}
+.modal-action {
+  border-radius: 0.75rem; background: var(--gold-soft); border: 1px solid var(--gold-line); color: var(--gold);
+  padding: 0.9rem 1rem; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase;
+}
+.modal-danger-text { color: #e05a5a; }
+.modal-shell-footer { border-top: 1px solid var(--ink-border); background: var(--ink-surface); padding: 1rem 1.25rem; }
+.timeline-drag-handle {
+  display: grid; grid-template-columns: repeat(2, 4px); place-content: center; gap: 3px;
+  min-width: 44px; min-height: 44px; padding: 10px; touch-action: none; user-select: none; cursor: grab;
+}
+.timeline-drag-handle i { width: 4px; height: 4px; border-radius: 50%; background: rgba(240,234,216,0.3); }
+.trip-card-overlay { background: linear-gradient(100deg, rgba(13,11,9,0.92) 0%, rgba(13,11,9,0.36) 65%, rgba(13,11,9,0.08) 100%); }
+
+/* ModalShell.jsx, written out as plain CSS (it is Tailwind utilities in the component). */
+.modal-shell-panel {
+  container: sheet / inline-size;
+  width: 100%; display: flex; flex-direction: column;
+  border: 1px solid var(--ink-border); border-radius: 16px 16px 0 0; background: var(--ink-surface);
+  overflow: hidden;
+}
+.modal-shell-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 20px 20px; }
+.modal-shell-eyebrow { margin-bottom: 8px; color: var(--gold); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; }
+.modal-shell-headline { color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-weight: 400; font-size: 24px; line-height: 32px; }
+.modal-shell-close {
+  width: 44px; height: 44px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--ink-border); border-radius: 50%; color: var(--cream-mute);
+}
+.modal-shell-body { padding: 0 20px; }
+@container vp (min-width: 640px) {
+  .modal-shell-panel { max-width: 672px; border-radius: 16px; }
+  .modal-shell-head { padding: 28px 28px 24px; }
+  .modal-shell-body { padding: 0 28px; }
+  .modal-shell-footer { padding: 1rem 1.75rem; }
+}
+
+/* ==========================================================================
+   C. NEW IN PLAN 40: proposed for W3 (Logistics) and W4 (Plan).
+   Tokens only. No new colour, no new font.
+   ========================================================================== */
+
+/* C1. Card additions shared by the one-leg card and the journey card. */
+.logistics-route-places { align-items: baseline; margin-top: 7px; }
+.logistics-route-place { color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-size: 15px; font-style: italic; line-height: 1.15; }
+.logistics-time-label-parts { display: flex; flex-wrap: wrap; gap: 3px 9px; }
+.text-right .logistics-time-label-parts { justify-content: flex-end; }
+.logistics-time-label-parts span { white-space: nowrap; }
+.logistics-duration {
+  color: var(--cream-mute);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500;
+  letter-spacing: 0.14em; line-height: 1; text-transform: uppercase; white-space: nowrap; text-align: center;
+}
+/* Cards of unequal height keep their content at the top (a stretched button centres it). */
+.logistics-card-grid { align-items: start; }
+.logistics-day-offset {
+  position: relative; top: -0.7em; margin-left: 3px; color: var(--cream-dim);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.04em;
+}
+.logistics-detail-line {
+  display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 14px; color: var(--cream-dim);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500;
+  letter-spacing: 0.18em; line-height: 1.4; text-transform: uppercase;
+}
+.logistics-card-clip { position: absolute; z-index: 3; top: 12px; right: 12px; color: var(--gold); }
+
+/* C2. Journey card: a container, not a button. Its legs are the tap targets. */
+.logistics-journey-times { padding-bottom: 16px; }
+.logistics-journey-legs { padding: 0 18px 2px; background: rgba(24,22,18,0.95); }
+.logistics-leg {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: center;
+  width: 100%; min-height: 56px; padding: 11px 0; text-align: left;
+}
+.logistics-leg:first-child { border-top: 1px solid var(--obsidian-divider); }
+.logistics-leg-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.logistics-leg-number { color: var(--cream); font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 500; letter-spacing: 0.06em; white-space: nowrap; }
+.logistics-leg-route { color: var(--cream); font-family: 'DM Mono', monospace; font-size: 13px; letter-spacing: 0.02em; white-space: nowrap; }
+.logistics-leg-meta {
+  display: flex; flex-wrap: wrap; gap: 2px 11px; margin-top: 6px; color: var(--cream-dim);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500;
+  letter-spacing: 0.12em; line-height: 1.4; text-transform: uppercase;
+}
+.logistics-leg-chevron { color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 14px; line-height: 1; transition: color 160ms; }
+.logistics-leg:hover .logistics-leg-chevron,
+.logistics-leg:focus-visible .logistics-leg-chevron { color: var(--cream); }
+.logistics-layover {
+  display: flex; align-items: center; gap: 10px; padding: 1px 0; color: var(--cream-mute);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500;
+  letter-spacing: 0.14em; line-height: 1; text-transform: uppercase; white-space: nowrap;
+}
+.logistics-layover::before,
+.logistics-layover::after { content: ''; height: 1px; flex: 1; min-width: 18px; background: var(--obsidian-divider); }
+.logistics-journey-foot { padding: 12px 18px 15px; background: rgba(24,22,18,0.95); }
+.logistics-journey-foot .logistics-conditions { margin: 0 0 14px; padding-right: 0; }
+.logistics-journey-foot .logistics-footer-row { padding-right: 0; }
+
+@container vp (min-width: 640px) {
+  .logistics-journey-legs, .logistics-journey-foot { padding-left: 20px; padding-right: 20px; }
+}
+@container vp (min-width: 760px) {
+  /* Desktop: the journey takes the row. Summary on the left, its flights on the right. */
+  .logistics-journey-card {
+    grid-column: 1 / -1; max-width: 860px;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    grid-template-areas: "summary legs" "foot foot";
+  }
+  .logistics-journey-summary { grid-area: summary; display: flex; flex-direction: column; }
+  .logistics-journey-times { flex: 1; padding-bottom: 20px; }
+  .logistics-journey-legs {
+    grid-area: legs; display: flex; flex-direction: column; justify-content: center;
+    padding: 22px 24px 14px; border-left: 1px solid var(--obsidian-divider);
+  }
+  .logistics-leg:first-child { border-top: 0; }
+  .logistics-journey-foot { grid-area: foot; padding-top: 0; }
+}
+
+/* C3. Booking sheet body (inside ModalShell). The sheet's one gold is ModalShell's eyebrow. */
+.booking-sheet-context {
+  margin-bottom: 14px; color: var(--cream-mute);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.2em; line-height: 1.5; text-transform: uppercase;
+}
+.booking-sheet-lede { margin-bottom: 16px; color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-size: 17px; line-height: 1.4; }
+.booking-sheet-grid { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 22px; }
+.booking-sheet-schedule {
+  position: relative; padding: 20px 16px 18px;
+  border: 1px solid var(--obsidian-border); border-radius: 10px;
+  background: var(--obsidian-surface); box-shadow: var(--obsidian-shadow);
+}
+.booking-sheet-section { margin-top: 24px; }
+
+.ladder-row { display: grid; grid-template-columns: 84px 15px minmax(0, 1fr); column-gap: 12px; width: 100%; text-align: left; }
+.ladder-rail { position: relative; align-self: stretch; }
+.ladder-rail::before { content: ''; position: absolute; left: 7px; top: 0; bottom: 0; width: 1px; background: var(--ink-border-strong); }
+.ladder-node .ladder-rail::after {
+  content: ''; position: absolute; left: 3px; top: 7px; width: 9px; height: 9px;
+  border: 1px solid var(--cream-dim); border-radius: 50%; background: var(--ink-deep);
+}
+.ladder-node.is-first .ladder-rail::before { top: 11px; }
+.ladder-node.is-last .ladder-rail::before { bottom: auto; height: 11px; }
+.ladder-node.is-first.is-last .ladder-rail::before { display: none; }
+.ladder-time { color: var(--cream); font-family: 'DM Mono', monospace; font-size: 21px; font-weight: 700; line-height: 1; white-space: nowrap; }
+.ladder-date { margin-top: 4px; color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-size: 15px; font-style: italic; line-height: 1.1; }
+.ladder-place { color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-weight: 400; font-size: 20px; line-height: 1.15; }
+.ladder-event { color: var(--cream); font-family: 'Cormorant Garamond', serif; font-size: 20px; font-weight: 500; line-height: 1.15; }
+.ladder-sub {
+  margin-top: 6px; color: var(--cream-dim);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.18em; line-height: 1.4; text-transform: uppercase;
+}
+.ladder-seg { min-height: 46px; align-items: center; }
+.ladder-duration { color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap; }
+.ladder-seg-note { color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-size: 15px; font-style: italic; line-height: 1.2; }
+.ladder-link { min-height: 56px; align-items: start; }
+.ladder-link .ladder-duration { padding-top: 12px; }
+.ladder-link .ladder-rail::before { width: 0; background: none; border-left: 1px dashed var(--ink-border-strong); }
+.ladder-link-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: center; padding: 10px 0; }
+.ladder-link-text { display: grid; row-gap: 4px; }
+.ladder-link-mono { color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.16em; line-height: 1.3; text-transform: uppercase; }
+.ladder-link-flight { color: var(--cream); font-family: 'Cormorant Garamond', serif; font-size: 17px; line-height: 1.2; }
+.ladder-link:hover .logistics-leg-chevron { color: var(--cream); }
+
+.booking-figures { display: flex; flex-wrap: wrap; gap: 16px 30px; padding-bottom: 18px; }
+.booking-figure-label { margin-bottom: 7px; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.22em; line-height: 1; text-transform: uppercase; }
+.booking-figure-value { color: var(--cream); font-family: 'DM Mono', monospace; font-size: 20px; font-weight: 500; letter-spacing: 0.02em; line-height: 1.1; }
+.booking-rows { border-top: 1px solid var(--ink-border); }
+.booking-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--ink-border); }
+.booking-row-label { flex-shrink: 0; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.22em; line-height: 1.3; text-transform: uppercase; }
+.booking-row-value { min-width: 0; color: var(--cream); font-family: 'DM Mono', monospace; font-size: 14px; font-weight: 500; letter-spacing: 0.02em; line-height: 1.3; text-align: right; overflow-wrap: anywhere; }
+.booking-note { margin-top: 18px; }
+.booking-note p:last-child { color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-size: 18px; line-height: 1.45; }
+.booking-chip {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px;
+  border: 1px solid var(--ink-border); border-radius: 8px; color: var(--cream-dim);
+  font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase;
+}
+.booking-fact + .booking-fact { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--ink-border); }
+.booking-fact-label { color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; }
+.booking-fact-value { color: var(--cream); font-family: 'Cormorant Garamond', serif; font-size: 18px; line-height: 1.5; }
+.booking-fact-quote { color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-size: 16px; font-style: italic; line-height: 1.5; }
+.booking-fact-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding-top: 8px; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; }
+.booking-fact-meta span:last-child { display: inline-flex; align-items: center; gap: 6px; color: var(--cream-dim); }
+.booking-fact-also { margin: 24px 0 16px; padding-top: 20px; border-top: 1px solid var(--ink-border); color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; }
+.booking-cost { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.booking-cost span:first-child { min-width: 0; flex: 1; color: var(--cream); font-family: 'Cormorant Garamond', serif; font-size: 17px; }
+.booking-cost span:nth-child(2) { color: var(--cream); font-family: 'DM Mono', monospace; font-size: 14px; }
+.booking-cost span:last-child { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--ink-mid); color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 10px; }
+.booking-sheet-delete { display: block; min-height: 44px; margin: 22px 0 8px; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; }
+.booking-sheet-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.booking-sheet-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 14px;
+  border: 1px solid var(--ink-border-strong); border-radius: 12px; color: var(--cream);
+  font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase;
+}
+.booking-sheet-btn-quiet { color: var(--cream-dim); border-color: var(--ink-border); }
+
+@container sheet (min-width: 600px) {
+  /* Desktop: schedule on the left, what you hold on the right. */
+  .booking-sheet-grid.has-details { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); column-gap: 28px; align-items: start; }
+  .booking-sheet-actions { grid-template-columns: auto auto; justify-content: end; }
+  .booking-sheet-btn { padding: 0 22px; }
+}
+
+/* C4. Plan: option A (inline text, the written rule) and option B (card, as today). */
+.tl { position: relative; padding-left: 8px; }
+.tl::before {
+  content: ''; position: absolute; left: 20px; top: 0; bottom: 0; width: 1px;
+  background: linear-gradient(to bottom, rgba(201,168,76,0) 0%, rgba(201,168,76,0.35) 20%, rgba(201,168,76,0.35) 80%, rgba(201,168,76,0) 100%);
+}
+.tl > * + * { margin-top: 16px; }
+.tl-item { position: relative; padding-left: 40px; }
+.tl-dot { position: absolute; left: 8px; top: 32px; width: 9px; height: 9px; border-radius: 50%; background: var(--gold); }
+.tl-dot-hollow { left: 9px; top: 5px; width: 7px; height: 7px; background: var(--ink-deep); border: 1px solid var(--cream-mute); }
+.tl-dot-card { top: 24px; }
+.tl-tick { position: absolute; left: 8px; top: 8px; width: 9px; height: 1px; background: var(--cream-mute); }
+
+.plan-line { padding-top: 2px; padding-bottom: 4px; }
+.plan-line-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: start; }
+.plan-line-eyebrow {
+  display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--cream-mute);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.18em; line-height: 1.5; text-transform: uppercase;
+}
+.plan-line-eyebrow b { color: var(--cream); font-weight: 500; font-size: 11px; letter-spacing: 0.12em; }
+/* The time holds its own column, so a wrapped eyebrow lines up under the carrier, not under the time. */
+.plan-line-eyebrow-timed { flex-wrap: nowrap; }
+.plan-line-tools { display: flex; align-items: center; gap: 2px; margin: -14px -12px -14px 0; color: var(--cream-mute); }
+.plan-line-title { margin-top: 5px; color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-weight: 400; font-size: 18px; line-height: 1.3; }
+.plan-line-body { text-wrap: pretty; margin-top: 2px; color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-size: 16px; line-height: 1.35; }
+.plan-line-meta {
+  display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 7px; color: var(--cream-mute);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.16em; line-height: 1.4; text-transform: uppercase;
+}
+.plan-arrival .plan-line-title { font-size: 17px; }
+.plan-line-open { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ink-border); }
+.plan-line-leg { color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 12px; letter-spacing: 0.02em; line-height: 1.6; }
+.plan-line-leg b { color: var(--cream); font-weight: 500; }
+.plan-line-lay { margin: 3px 0; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; }
+.plan-line-confirm { margin: 14px 0 8px; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.2em; line-height: 1.6; text-transform: uppercase; }
+.plan-line-actions { display: flex; gap: 20px; align-items: center; }
+.plan-line-actions button { min-height: 44px; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--cream-mute); }
+
+/* Option B keeps TransitStop.jsx's box: the border literals are today's. */
+.plan-box {
+  min-height: 80px; padding: 12px 16px;
+  background: var(--ink-surface); border-radius: 12px;
+  border: 1px solid rgba(240,234,216,0.08); border-left: 3px solid rgba(201,168,76,0.45);
+}
+.plan-box .plan-line-eyebrow { color: var(--gold); letter-spacing: 0.24em; }
+.plan-box .plan-line-time { padding-top: 0; }
+.plan-line-time { color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.18em; white-space: nowrap; }
+.plan-box-note { margin-top: 4px; color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-size: 16px; line-height: 1.4; }
+
+/* Simplified stand-ins for the parts of Plan that do not change. */
+.plan-day { margin-bottom: 18px; }
+.plan-day + .tl { margin-bottom: 30px; }
+.plan-day-rule { height: 1px; margin-bottom: 14px; background: linear-gradient(90deg, var(--gold-line), transparent); }
+.plan-day-label { color: var(--gold); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.28em; text-transform: uppercase; }
+.plan-day-date { margin-top: 6px; color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-size: 26px; line-height: 1.1; }
+.plan-stop { position: relative; overflow: hidden; min-height: 136px; border: 1px solid var(--ink-border); border-radius: 16px; }
+.plan-stop-tint { position: absolute; inset: 0; }
+.plan-stop-inner { position: relative; z-index: 1; min-height: 136px; padding: 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 12px; }
+.plan-stop-type { margin-bottom: 8px; color: var(--gold); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.24em; text-transform: uppercase; }
+.plan-stop-title { color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-weight: 400; font-size: 24px; line-height: 1.2; }
+.plan-stop-time { color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; }
+.plan-stop-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.plan-stop-row .timeline-drag-handle { margin: -10px -10px 0 0; }
+@container vp (min-width: 640px) {
+  .plan-stop-title { font-size: 30px; }
+  .plan-line-title { font-size: 20px; }
+  .plan-line-body { font-size: 17px; }
+}
+
+/* ==========================================================================
+   D. MOCKUP SCAFFOLDING: this page only, never shipped.
+   ========================================================================== */
+.mk-page { width: min(1480px, calc(100% - 32px)); margin: 0 auto; padding: 44px 0 110px; }
+.mk-eyebrow { color: var(--gold); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.28em; text-transform: uppercase; }
+.mk-page h1 { max-width: 18ch; margin: 12px 0 14px; color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-weight: 400; font-size: clamp(38px, 5vw, 64px); line-height: 1.02; }
+.mk-lede { max-width: 70ch; color: var(--cream-dim); font-size: 21px; line-height: 1.5; }
+.mk-lede + .mk-lede { margin-top: 10px; }
+.mk-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 0; padding-bottom: 30px; border-bottom: 1px solid var(--ink-border); }
+.mk-nav a {
+  min-height: 44px; display: inline-flex; align-items: center; padding: 0 16px;
+  border: 1px solid var(--ink-border); border-radius: 6px; color: var(--cream-dim); text-decoration: none;
+  font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase;
+}
+.mk-nav a:hover { border-color: var(--ink-border-strong); color: var(--cream); }
+.mk-section { padding-top: 72px; }
+.mk-section-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: 76ch; margin-bottom: 30px; }
+.mk-index { color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.28em; text-transform: uppercase; }
+.mk-section-head h2 { color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-weight: 400; font-size: clamp(30px, 3.6vw, 44px); line-height: 1.06; }
+.mk-section-head p { color: var(--cream-dim); font-size: 20px; line-height: 1.5; }
+.mk-points { display: grid; gap: 8px; max-width: 76ch; margin: 0 0 34px; }
+.mk-points li { position: relative; padding-left: 22px; color: var(--cream-dim); font-size: 19px; line-height: 1.45; }
+.mk-points li::before { content: ''; position: absolute; left: 0; top: 0.72em; width: 10px; height: 1px; background: var(--gold-line); }
+.mk-points b, .mk-section-head b, .mk-call b { color: var(--cream); font-weight: 500; }
+.mk-sub { margin: 46px 0 18px; color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-weight: 400; font-size: 26px; line-height: 1.15; }
+.mk-sub small { display: block; margin-top: 6px; max-width: 78ch; color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-style: normal; font-size: 19px; line-height: 1.45; }
+.mk-frames { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 34px 30px; }
+.mk-frame { max-width: 100%; }
+.mk-cap { margin-bottom: 10px; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.2em; line-height: 1.5; text-transform: uppercase; }
+.mk-cap b { color: var(--cream-dim); font-weight: 500; }
+.mk-scroll { max-width: 100%; overflow-x: auto; }
+.mk-device {
+  container: vp / inline-size; width: var(--w); flex: 0 0 auto; overflow: hidden;
+  border: 1px solid var(--ink-border-strong); border-radius: 22px;
+  background: radial-gradient(circle at top, rgba(201,168,76,0.08), transparent 30%), var(--ink-deep);
+}
+.mk-device.is-desktop { border-radius: 10px; }
+.mk-screen { padding: 22px 16px 28px; }
+.mk-device.is-desktop .mk-screen { padding: 30px 24px 34px; }
+.mk-screen.is-sheet { padding: 64px 0 0; background: rgba(0,0,0,0.6); }
+.mk-device.is-desktop .mk-screen.is-sheet { display: flex; justify-content: center; padding: 34px 16px; }
+.mk-note { max-width: 46ch; margin-top: 10px; color: var(--cream-mute); font-size: 16px; line-height: 1.4; }
+.mk-frame.is-wide .mk-note { max-width: 86ch; }
+.mk-section-title { margin-bottom: 16px; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.28em; text-transform: uppercase; }
+.mk-section-title span { color: var(--cream-dim); }
+.mk-section-title:not(:first-child) { margin-top: 30px; }
+.mk-call { max-width: 80ch; margin-top: 30px; padding: 26px 26px 28px; border: 1px solid var(--ink-border-strong); border-radius: var(--radius-l); background: var(--ink-satin); }
+.mk-call h3 { margin-bottom: 14px; color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-weight: 400; font-size: 26px; line-height: 1.15; }
+.mk-call dl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 0; }
+.mk-call dt { color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; }
+.mk-call dd { margin: 4px 0 0; color: var(--cream-dim); font-size: 19px; line-height: 1.45; }
+.mk-today { border-radius: 22px; border: 1px solid var(--ink-border); background: var(--ink-surface); padding: 24px; }
+.mk-today .t-eyebrow { margin-bottom: 8px; color: var(--gold); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.28em; text-transform: uppercase; }
+.mk-today .t-title { color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-weight: 400; font-size: 30px; }
+.mk-today .t-close { color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; }
+.mk-today .t-field { margin-top: 12px; color: var(--cream-dim); font-size: 18px; line-height: 1.4; }
+.mk-today .t-field span, .mk-today .t-label { display: block; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; }
+.mk-today .t-btn { padding: 12px 16px; border: 1px solid var(--ink-border); border-radius: 12px; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; }
+.mk-today .t-small { padding: 8px 12px; border-radius: 8px; font-size: 11px; letter-spacing: 0.18em; }
+.mk-today .t-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 24px; }
+</style>
+</head>
+<body>
+<main class="mk-page">
+
+  <header>
+    <p class="mk-eyebrow">Plan 40 · Wave 2 · design for approval</p>
+    <h1>Journeys and booking details</h1>
+    <p class="mk-lede">Three screens, drawn with your London trip as Trippy stores it today and with a bare low-cost booking beside it. Each is shown at phone width first, then on desktop, at its fullest and at its sparsest. Nothing on this page is built yet.</p>
+    <p class="mk-lede">The London figures are the ones Plan 40 records. The plan does not record four clock times (EK 355 into Dubai, EK 007 out of it, and the two return flights), the hotel's name, or the wording of your transfer note. Those are stand-ins chosen to fit the recorded layovers. Bookings that are not from the London trip are invented.</p>
+    <nav class="mk-nav" aria-label="Sections">
+      <a href="#cards">1 · Logistics cards</a>
+      <a href="#sheet">2 · Detail sheet</a>
+      <a href="#plan">3 · Plan row · your call</a>
+      <a href="#settles">4 · What approval settles</a>
+    </nav>
+  </header>
+
+  <!-- ================================================================== -->
+  <section class="mk-section" id="cards">
+    <div class="mk-section-head">
+      <p class="mk-index">1 · Logistics</p>
+      <h2>A connection is one card</h2>
+      <p>The top of the card reads like any flight card: the airline, where you start, where you end up, when you leave and when you land. Under it sit the flights themselves, with the layover between them. Each flight is a row you tap to open that flight.</p>
+    </div>
+    <ul class="mk-points">
+      <li><b>The card carries what you check at a glance:</b> terminals, cabin and seat. Fare, aircraft, baggage and the long numbers are one tap away, in the sheet.</li>
+      <li><b>A detail Trippy does not hold leaves no gap.</b> EK 007 has no terminal stored, so its row is one item shorter and nothing marks the absence.</li>
+      <li><b>Every flight now names its airline.</b> The eyebrow reads the resolved name, so EK 007, EK 010 and EK 352 say Emirates instead of "Flight" (F-40-19).</li>
+      <li><b>On desktop a connection takes the full row:</b> the summary on the left, its flights on the right. A single flight stays the two-column card it is today.</li>
+    </ul>
+    <div class="mk-frames" id="cards-frames"></div>
+  </section>
+
+  <!-- ================================================================== -->
+  <section class="mk-section" id="sheet">
+    <div class="mk-section-head">
+      <p class="mk-index">2 · Logistics</p>
+      <h2>The sheet says everything Trippy holds</h2>
+      <p>Tap a booking and the sheet opens in the order you need things. First the schedule, top to bottom, with each terminal beside its airport. Then seat, cabin and fare in large type. Then the reference and the long numbers. Then your note. Documents, Conditions and Costs follow in the order they have today.</p>
+    </div>
+    <ul class="mk-points">
+      <li><b>A flight that is part of a connection says so.</b> The schedule continues into the layover and names the other flight; tapping that line opens it.</li>
+      <li><b>Attach and Edit stay fixed at the bottom of the sheet,</b> reachable however long it gets. Delete moves to the very end of the content, out from under your thumb.</li>
+      <li><b>The sheet closes with the X or Escape only,</b> as every other sheet does (Plan 18 D1). It is built on the shared sheet frame, not a one-off.</li>
+      <li><b>Each type keeps its own shape:</b> a flight and a train are a departure and an arrival, a hotel is a check-in and a check-out with the nights between, anything else is a when and a where.</li>
+    </ul>
+
+    <h3 class="mk-sub">Flight</h3>
+    <div class="mk-frames" id="sheet-flight"></div>
+    <h3 class="mk-sub">Flight, with everything a flight can hold<small>Not your data today. This is EK 352 as it would read once every flight detail is filled and the ticket PDF is attached, to show the layout does not break at the top end.</small></h3>
+    <div class="mk-frames" id="sheet-capacity"></div>
+    <h3 class="mk-sub">Train</h3>
+    <div class="mk-frames" id="sheet-train"></div>
+    <h3 class="mk-sub">Hotel</h3>
+    <div class="mk-frames" id="sheet-hotel"></div>
+    <h3 class="mk-sub">Other</h3>
+    <div class="mk-frames" id="sheet-other"></div>
+  </section>
+
+  <!-- ================================================================== -->
+  <section class="mk-section" id="plan">
+    <div class="mk-section-head">
+      <p class="mk-index">3 · Plan · needs your call <span style="white-space:nowrap">(F-40-13)</span></p>
+      <h2>How a flight sits in your day</h2>
+      <p>Plan shows a connection once, on the day you leave, and one short line on the day you land. That much is already ruled (D-40-2). What is open is the shape of the entry. Today a flight or a train is a bordered box. The written design rule says it should be plain text between the photo cards. Both are drawn below with the same words in them.</p>
+    </div>
+
+    <div class="mk-call">
+      <h3>Text or box?</h3>
+      <dl>
+        <div><dt>In plain words</dt><dd><b>A, text:</b> the flight is a few quiet lines hanging off the timeline, with no border and no background. <b>B, box:</b> the flight keeps the bordered tile with the gold edge it has today, with the new content inside.</dd></div>
+        <div><dt>An example</dt><dd>On 23 January your only entry is the flight to London; on the 24th you land at 07:10 and go to the hotel. In A the hotel's photo card is the one heavy object on the 24th and the landing is a line above it. In B the 23rd holds a box, and the 24th still opens with a line, because the landing is not a stop and cannot be a box.</dd></div>
+        <div><dt>What each one costs</dt><dd><b>A</b> changes every transport entry in Plan, including the ones you add by hand (a car to the airport), from a box to text. The photo cards become the only cards in a day. <b>B</b> changes nothing else in Plan, but a journey then leaves as a box and lands as a line, and the written rule has to be rewritten to allow the box.</dd></div>
+        <div><dt>Recommendation</dt><dd><b>A, text.</b> The landing line is text whichever you choose, so text is the only choice where leaving and landing look like the same thing.</dd></div>
+      </dl>
+    </div>
+
+    <h3 class="mk-sub">Today, for comparison</h3>
+    <div class="mk-frames" id="plan-today"></div>
+    <h3 class="mk-sub">Option A · text<small>Recommended. Follows the written rule: no card, no photo.</small></h3>
+    <div class="mk-frames" id="plan-a"></div>
+    <h3 class="mk-sub">Option B · box<small>Keeps today's tile. The written rule would be re-ruled to allow it.</small></h3>
+    <div class="mk-frames" id="plan-b"></div>
+  </section>
+
+  <!-- ================================================================== -->
+  <section class="mk-section" id="settles">
+    <div class="mk-section-head">
+      <p class="mk-index">4 · What approval settles</p>
+      <h2>Approving this page decides seven things</h2>
+      <p>Each becomes a recorded decision, so the build waves do not reopen it.</p>
+    </div>
+    <ul class="mk-points">
+      <li><b>Text or box in Plan</b> (section 3). The only open question; the rest is the design as drawn.</li>
+      <li><b>A journey card is not one big button.</b> Each flight row opens that flight. The top of the card opens nothing, because no single booking stands behind it.</li>
+      <li><b>Cards show terminals, cabin and seat only.</b> Everything else a booking holds is in the sheet.</li>
+      <li><b>The sheet's order:</b> schedule, the large figures, the reference and numbers, your note, then Documents, Conditions and Costs.</li>
+      <li><b>A flight's sheet links to the other flight of its connection.</b></li>
+      <li><b>Attach and Edit are fixed at the bottom of the sheet; Delete sits at the end of its content.</b> Edit is no longer a gold button: the sheet's one gold is its heading line.</li>
+      <li><b>When seats differ along a connection, Plan lists them</b> ("Seats 12K, 10F") instead of showing only the first.</li>
+    </ul>
+  </section>
+</main>
+
+<script>
+/* Mockup data and templates. Throwaway: the build waves write React components against the classes above. */
+
+const svg = (inner, size = 14) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+const ICON = {
+  x: (s) => svg('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>', s),
+  clip: (s) => svg('<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>', s),
+  file: (s) => svg('<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>', s),
+  nav: (s) => svg('<polygon points="3 11 22 2 13 21 11 13 3 11"/>', s),
+};
+const off = (o) => (o ? `<span class="logistics-day-offset">${o}</span>` : '');
+const spans = (list) => list.map((t) => `<span>${t}</span>`).join('');
+const HANDLE = `<span class="timeline-drag-handle" aria-hidden="true">${'<i></i>'.repeat(6)}</span>`;
+
+/* ---------------------------------------------------------------- data */
+
+const LONDON_OUT = {
+  eyebrow: 'Emirates', center: '1 stop', ref: 'DEMO01',
+  from: { code: 'SIN', place: 'Singapore' }, to: { code: 'LHR', place: 'London Heathrow' },
+  dep: { time: '21:00', date: 'Sat 23 Jan', term: 'T1' }, arr: { time: '07:10', date: 'Sun 24 Jan', offset: '+1' },
+  total: '18h 10m',
+  legs: [
+    { no: 'EK 355', route: 'SIN 21:00 → DXB 01:00', offset: '+1', meta: ['8h 00m', 'T1 → T3', 'Business', '23K'], label: 'EK 355, Singapore to Dubai' },
+    { lay: '2h 10m in Dubai' },
+    { no: 'EK 007', route: 'DXB 03:10 → LHR 07:10', meta: ['8h 00m', 'Business', '23K'], label: 'EK 007, Dubai to London Heathrow' },
+  ],
+};
+const LONDON_BACK = {
+  eyebrow: 'Emirates', center: '1 stop', ref: 'DEMO01',
+  from: { code: 'LGW', place: 'London Gatwick' }, to: { code: 'SIN', place: 'Singapore' },
+  dep: { time: '13:35', date: 'Thu 28 Jan', term: 'North Terminal' }, arr: { time: '14:50', date: 'Fri 29 Jan', offset: '+1' },
+  total: '17h 15m',
+  legs: [
+    { no: 'EK 010', route: 'LGW 13:35 → DXB 00:30', offset: '+1', meta: ['6h 55m', 'North Terminal →', 'Business', '12K'], label: 'EK 010, London Gatwick to Dubai' },
+    { lay: '2h 45m in Dubai' },
+    { no: 'EK 352', route: 'DXB 03:15 → SIN 14:50', meta: ['7h 35m', 'Business', '10F'], label: 'EK 352, Dubai to Singapore' },
+  ],
+};
+const LONDON_OUT_DOCS = {
+  ...LONDON_OUT, docs: true, cost: 'Cost · SGD 6,480.00',
+  conditions: [['Change by', '23 Jan 2027, 1:00 PM'], ['Check-in opens', '24 hours before each flight']],
+};
+const SPARSE_JOURNEY = {
+  eyebrow: 'AirAsia', center: '1 stop', ref: 'XB7M3D',
+  from: { code: 'SIN', place: 'Singapore' }, to: { code: 'HKT', place: 'Phuket' },
+  dep: { time: '08:10', date: 'Sat 13 Mar' }, arr: { time: '11:20', date: 'Sat 13 Mar' },
+  total: '4h 10m',
+  legs: [
+    { no: 'AK 706', route: 'SIN 08:10 → KUL 09:15', meta: ['1h 05m'], label: 'AK 706, Singapore to Kuala Lumpur' },
+    { lay: '1h 35m in Kuala Lumpur' },
+    { no: 'AK 852', route: 'KUL 10:50 → HKT 11:20', meta: ['1h 30m'], label: 'AK 852, Kuala Lumpur to Phuket' },
+  ],
+};
+const ONE_FULL = {
+  eyebrow: 'Singapore Airlines', center: 'SQ 842', ref: 'K9RT2L',
+  from: { code: 'SIN', place: 'Singapore' }, to: { code: 'TFU', place: 'Chengdu' },
+  dep: { time: '09:20', date: 'Mon 8 Jun', term: 'T3' }, arr: { time: '14:05', date: 'Mon 8 Jun', term: 'T1' },
+  total: '4h 45m', tags: ['Economy', 'Seat 42A'],
+};
+const ONE_SPARSE = {
+  eyebrow: 'Scoot', center: 'TR 610', ref: 'J4KQ8P',
+  from: { code: 'SIN', place: 'Singapore' }, to: { code: 'BKK', place: 'Bangkok' },
+  dep: { time: '07:05', date: 'Tue 9 Mar' }, arr: { time: '08:35', date: 'Tue 9 Mar' },
+  total: '2h 30m',
+};
+
+/* ------------------------------------------------------- logistics cards */
+
+function cardTop(d) {
+  return `<div class="logistics-card-top logistics-transit-top">
+    <p class="logistics-eyebrow">${d.eyebrow}</p>
+    <div class="logistics-route-grid">
+      <span class="logistics-route-code">${d.from.code}</span>
+      <span class="logistics-route-center">${d.center}</span>
+      <span class="logistics-route-code logistics-route-code-right">${d.to.code}</span>
+    </div>
+    <div class="logistics-route-grid logistics-route-places">
+      <span class="logistics-route-place">${d.from.place}</span>
+      <span class="logistics-duration">${d.total}</span>
+      <span class="logistics-route-place text-right">${d.to.place}</span>
+    </div>
+  </div>`;
+}
+function timeGrid(d) {
+  const label = (word, side, code) => `<span>${word} · ${code}</span>${side.term ? `<span>${side.term}</span>` : ''}`;
+  return `<div class="logistics-time-grid">
+    <div>
+      <p class="logistics-time">${d.dep.time}</p>
+      <p class="logistics-time-label logistics-time-label-parts">${label('Depart', d.dep, d.from.code)}</p>
+      <p class="logistics-date">${d.dep.date}</p>
+    </div>
+    <div class="text-right">
+      <p class="logistics-time">${d.arr.time}${off(d.arr.offset)}</p>
+      <p class="logistics-time-label logistics-time-label-parts">${label('Arrive', d.arr, d.to.code)}</p>
+      <p class="logistics-date">${d.arr.date}</p>
+    </div>
+  </div>`;
+}
+function conditions(d, variant) {
+  if (!d.conditions) return '';
+  return `<div class="logistics-conditions ${variant}">${d.conditions.map(([l, v]) => `<span class="logistics-conditions-label">${l}</span><span class="logistics-conditions-value">${v}</span>`).join('')}</div>`;
+}
+function cardFooter(d) {
+  return `<div class="logistics-footer-line"></div>
+    <div class="logistics-footer-row"><span class="logistics-footer-label">Booking ref</span><span class="logistics-footer-value">${d.ref}</span></div>
+    <div class="logistics-footer-row" style="margin-top:6px"><span class="logistics-footer-label">Cost</span><span class="logistics-footer-value" style="color:var(--cream-dim)">${d.cost || 'Add cost'}</span></div>`;
+}
+function flightCard(d) {
+  return `<button type="button" class="logistics-card logistics-transit-card" aria-label="Flight booking: ${d.from.code} to ${d.to.code}. Opens details.">
+    <span class="logistics-keyline" aria-hidden="true"></span><span class="logistics-card-affordance" aria-hidden="true">›</span>
+    ${cardTop(d)}
+    <div class="logistics-transit-body">
+      ${timeGrid(d)}
+      ${d.tags ? `<p class="logistics-detail-line">${spans(d.tags)}</p>` : ''}
+      <div class="logistics-transit-footer">${cardFooter(d)}</div>
+    </div>
+  </button>`;
+}
+function journeyCard(d) {
+  const legs = d.legs.map((l) => (l.lay
+    ? `<p class="logistics-layover"><span>${l.lay}</span></p>`
+    : `<button type="button" class="logistics-leg" aria-label="${l.label}. Opens details.">
+        <span class="min-w-0">
+          <span class="logistics-leg-head"><span class="logistics-leg-number">${l.no}</span><span class="logistics-leg-route">${l.route}${off(l.offset)}</span></span>
+          <span class="logistics-leg-meta">${spans(l.meta)}</span>
+        </span>
+        <span class="logistics-leg-chevron" aria-hidden="true">›</span>
+      </button>`)).join('');
+  return `<article class="logistics-card logistics-journey-card" aria-label="Journey: ${d.from.place} to ${d.to.place}">
+    <span class="logistics-keyline" aria-hidden="true"></span>
+    ${d.docs ? `<span class="logistics-card-clip" aria-label="Documents attached">${ICON.clip(16)}</span>` : ''}
+    <div class="logistics-journey-summary">
+      ${cardTop(d)}
+      <div class="logistics-transit-body logistics-journey-times">${timeGrid(d)}</div>
+    </div>
+    <div class="logistics-journey-legs">${legs}</div>
+    <div class="logistics-journey-foot">${conditions(d, '')}${cardFooter(d)}</div>
+  </article>`;
+}
+
+/* ------------------------------------------------------------- the sheet */
+
+function ladder(rows) {
+  return rows.map((r, i) => {
+    const pos = `${i === 0 ? ' is-first' : ''}${i === rows.length - 1 ? ' is-last' : ''}`;
+    if (r.k === 'node') {
+      return `<div class="ladder-row ladder-node${pos}">
+        <div><p class="ladder-time">${r.big}</p>${r.small ? `<p class="ladder-date">${r.small}</p>` : ''}</div>
+        <span class="ladder-rail"></span>
+        <div class="min-w-0"><p class="${r.event ? 'ladder-event' : 'ladder-place'}">${r.title}</p>${r.sub ? `<p class="ladder-sub">${r.sub}</p>` : ''}</div>
+      </div>`;
+    }
+    if (r.k === 'seg') {
+      return `<div class="ladder-row ladder-seg"><p class="ladder-duration">${r.left || ''}</p><span class="ladder-rail"></span><p class="ladder-seg-note">${r.right || ''}</p></div>`;
+    }
+    return `<button type="button" class="ladder-row ladder-link" aria-label="${r.label}">
+      <span class="ladder-duration">${r.left}</span><span class="ladder-rail"></span>
+      <span class="ladder-link-body"><span class="ladder-link-text">${r.lines.join('')}</span><span class="logistics-leg-chevron" aria-hidden="true">›</span></span>
+    </button>`;
+  }).join('');
+}
+const mono = (t) => `<span class="ladder-link-mono">${t}</span>`;
+const flight = (t) => `<span class="ladder-link-flight">${t}</span>`;
+
+function sheet(d) {
+  const figures = d.figures ? `<div class="booking-figures">${d.figures.map(([l, v]) => `<div><p class="booking-figure-label">${l}</p><p class="booking-figure-value">${v}</p></div>`).join('')}</div>` : '';
+  const rows = d.rows ? `<div class="booking-rows">${d.rows.map(([l, v]) => `<div class="booking-row"><span class="booking-row-label">${l}</span><span class="booking-row-value">${v}</span></div>`).join('')}</div>` : '';
+  const note = d.note ? `<div class="booking-note"><p class="modal-section-label">Note</p><p>${d.note}</p></div>` : '';
+  const details = figures || rows || note ? `<div class="booking-sheet-details">${figures}${rows}${note}</div>` : '';
+  const docs = d.docs ? `<div class="booking-sheet-section"><p class="modal-section-label">Documents</p>${d.docs.map((n) => `<button type="button" class="booking-chip">${ICON.file(14)}${n}</button>`).join('')}</div>` : '';
+  const fact = (f) => `<li class="booking-fact"><p class="booking-fact-label">${f.label}</p><p class="booking-fact-value">${f.value}</p><p class="booking-fact-quote">“${f.quote}”</p><div class="booking-fact-meta">${f.when ? `<span>${f.when}</span>` : ''}<span>${ICON.file(12)}${f.source}</span></div></li>`;
+  const facts = d.facts ? `<div class="booking-sheet-section"><p class="modal-section-label">Conditions</p><ul>${d.facts.map(fact).join('')}</ul>${d.also ? `<p class="booking-fact-also">Also in the document</p><ul>${d.also.map(fact).join('')}</ul>` : ''}</div>` : '';
+  const costs = `<div class="booking-sheet-section"><p class="modal-section-label">Costs</p>${d.cost ? `<div class="booking-cost"><span>${d.cost[0]}</span><span>${d.cost[1]}</span><span>${d.cost[2]}</span></div>` : ''}<button type="button" class="booking-chip">${d.cost ? 'Add another cost' : 'Add cost'}</button></div>`;
+  return `<div class="modal-shell-panel" role="dialog" aria-label="${d.headline}">
+    <div class="modal-shell-head">
+      <div class="min-w-0"><p class="modal-shell-eyebrow">${d.eyebrow}</p><h2 class="modal-shell-headline">${d.headline}</h2></div>
+      <button type="button" class="modal-shell-close" aria-label="Close">${ICON.x(18)}</button>
+    </div>
+    <div class="modal-shell-body">
+      ${d.context ? `<p class="booking-sheet-context">${d.context}</p>` : ''}
+      ${d.lede ? `<p class="booking-sheet-lede">${d.lede}</p>` : ''}
+      <div class="booking-sheet-grid${details ? ' has-details' : ''}">
+        <div class="booking-sheet-schedule">${ladder(d.ladder)}</div>
+        ${details}
+      </div>
+      ${docs}${facts}${costs}
+      <button type="button" class="booking-sheet-delete modal-danger-text">Delete booking</button>
+    </div>
+    <div class="modal-shell-footer"><div class="booking-sheet-actions">
+      <button type="button" class="booking-sheet-btn booking-sheet-btn-quiet">${ICON.clip(14)}Attach</button>
+      <button type="button" class="booking-sheet-btn">Edit booking</button>
+    </div></div>
+  </div>`;
+}
+
+const SHEETS = {
+  flightFull: {
+    eyebrow: 'Emirates · EK 355', headline: 'Singapore to Dubai', context: 'Flight 1 of 2 to London Heathrow',
+    ladder: [
+      { k: 'node', big: '21:00', small: 'Sat 23 Jan', title: 'Singapore Changi', sub: 'SIN · Terminal 1' },
+      { k: 'seg', left: '8h 00m', right: 'Airbus A380-800' },
+      { k: 'node', big: '01:00', small: 'Sun 24 Jan', title: 'Dubai', sub: 'DXB · Terminal 3' },
+      { k: 'link', label: 'Open EK 007', left: '2h 10m', lines: [mono('In Dubai'), flight('Then EK 007 to London Heathrow')] },
+    ],
+    figures: [['Seat', '23K'], ['Cabin', 'Business'], ['Fare', 'Flex']],
+    rows: [['Booking ref', 'DEMO01']],
+    note: 'Transfer: car to Changi Terminal 1, pick-up 18:15.',
+  },
+  flightSparse: {
+    eyebrow: 'Scoot · TR 610', headline: 'Singapore to Bangkok',
+    ladder: [
+      { k: 'node', big: '07:05', small: 'Tue 9 Mar', title: 'Singapore', sub: 'SIN' },
+      { k: 'seg', left: '2h 30m' },
+      { k: 'node', big: '08:35', small: 'Tue 9 Mar', title: 'Bangkok', sub: 'BKK' },
+    ],
+    rows: [['Booking ref', 'J4KQ8P']],
+  },
+  flightCapacity: {
+    eyebrow: 'Emirates · EK 352', headline: 'Dubai to Singapore', context: 'Flight 2 of 2 from London Gatwick',
+    ladder: [
+      { k: 'link', label: 'Open EK 010', left: '2h 45m', lines: [mono('In Dubai'), flight('After EK 010 from London Gatwick')] },
+      { k: 'node', big: '03:15', small: 'Fri 29 Jan', title: 'Dubai', sub: 'DXB · Terminal 3' },
+      { k: 'seg', left: '7h 35m', right: 'Boeing 777-300ER' },
+      { k: 'node', big: '14:50', small: 'Fri 29 Jan', title: 'Singapore Changi', sub: 'SIN · Terminal 1' },
+    ],
+    figures: [['Seat', '10F'], ['Cabin', 'Premium Economy'], ['Fare', 'Flex Plus']],
+    rows: [['Booking ref', 'DEMO01'], ['Agent reference', 'AGENT1'], ['Baggage', '40 kg'], ['Operated by', 'Emirates'], ['Ticket number', '176 0000 000 000'], ['Frequent flyer', 'EK 000 000 000']],
+    note: 'Transfer: car from Changi Terminal 1 booked for 15:30. Driver waits at the arrival hall, door 4.',
+    docs: ['Emirates ticket receipt.pdf'],
+    facts: [{ label: 'Change or refund', value: 'Changes and refunds are allowed until 23 January 2027, 1:00 PM.', quote: 'Before 23 Jan, 2027 1:00 PM', when: '23 Jan 2027 13:00 zone not stated', source: 'p.2 · read from PDF' }],
+    also: [{ label: 'Baggage allowance', value: '40 kg checked baggage.', quote: '40Kgs', source: 'p.1 · read from PDF' }],
+    cost: ['Flights, London return', 'SGD 6,480.00', 'C'],
+  },
+  trainFull: {
+    eyebrow: 'Train · G8501', headline: 'Chengdu to Chongqing',
+    ladder: [
+      { k: 'node', big: '09:02', small: 'Wed 10 Jun', title: 'Chengdu East', sub: 'Chengdu · CST' },
+      { k: 'seg', left: '1h 28m' },
+      { k: 'node', big: '10:30', small: 'Wed 10 Jun', title: 'Chongqing North', sub: 'Chongqing · CST' },
+    ],
+    figures: [['Class', '二等座'], ['Coach', '06'], ['Seat', '11C']],
+    rows: [['Booking ref', 'E382915477'], ['Ticket number', 'T40 2217 0931']],
+    note: 'Bring the passport used to book. The gate closes five minutes before departure.',
+  },
+  trainSparse: {
+    eyebrow: 'Train', headline: 'Chongqing to Chengdu',
+    ladder: [
+      { k: 'node', big: '16:40', small: 'Sat 13 Jun', title: 'Chongqing North' },
+      { k: 'seg', left: '1h 31m' },
+      { k: 'node', big: '18:11', small: 'Sat 13 Jun', title: 'Chengdu East' },
+    ],
+  },
+  hotelFull: {
+    eyebrow: 'Accommodation', headline: 'The Clerkenwell House', lede: '14 St John’s Square, London EC1',
+    ladder: [
+      { k: 'node', big: '24 Jan', small: 'Sunday', title: 'Check-in', sub: 'From 15:00', event: true },
+      { k: 'seg', left: '5 nights' },
+      { k: 'node', big: '29 Jan', small: 'Friday', title: 'Check-out', sub: 'By 12:00', event: true },
+    ],
+    rows: [['Confirmation', '00000SH000000'], ['Agent reference', 'AGENT1'], ['Room', 'Deluxe King, courtyard view'], ['Meals', 'Breakfast included'], ['Phone', '+44 20 7946 0182'], ['Booked via', 'Egencia']],
+    note: 'Late arrival is fine. Early check-in has been requested for the 24th, not confirmed.',
+  },
+  hotelSparse: {
+    eyebrow: 'Accommodation', headline: 'Regent Chongqing',
+    ladder: [
+      { k: 'node', big: '10 Jun', small: 'Wednesday', title: 'Check-in', event: true },
+      { k: 'seg', left: '3 nights' },
+      { k: 'node', big: '13 Jun', small: 'Saturday', title: 'Check-out', event: true },
+    ],
+  },
+  otherFull: {
+    eyebrow: 'Other', headline: 'Dinner, Hawksmoor Guildhall',
+    ladder: [
+      { k: 'node', big: '19:30', small: 'Tue 26 Jan', title: '10 Basinghall Street', sub: 'London' },
+      { k: 'seg', left: '2h 30m' },
+      { k: 'node', big: '22:00', small: 'Tue 26 Jan', title: 'Ends', event: true },
+    ],
+    rows: [['Confirmation', 'HX-48213'], ['Agent reference', 'AGENT1'], ['Booked via', 'OpenTable']],
+    note: 'Table for six in the private room. One guest is vegetarian.',
+  },
+  otherSparse: {
+    eyebrow: 'Other', headline: 'Left luggage',
+    ladder: [{ k: 'node', big: '29 Jan', small: 'Friday', title: 'Paddington Station' }],
+  },
+};
+
+const TODAY_SHEET = `<div class="mk-today">
+  <div style="display:flex;justify-content:space-between;gap:16px;margin-bottom:20px">
+    <div><p class="t-eyebrow">Flight</p><p class="t-title">EK 355</p></div><span class="t-close">Close</span>
+  </div>
+  <p class="t-field"><span>Start</span>2027-01-23 21:00</p>
+  <p class="t-field"><span>End</span>2027-01-24 01:00</p>
+  <p class="t-field"><span>Origin</span>SIN - Singapore Changi</p>
+  <p class="t-field"><span>Destination</span>DXB - Dubai</p>
+  <p class="t-field"><span>Reference</span>DEMO01</p>
+  <p class="t-label" style="margin:16px 0 8px">Costs</p>
+  <span class="t-btn t-small">Add cost</span>
+  <div class="t-actions"><span class="t-btn">Attach</span><span class="modal-action">Edit Booking</span><span class="t-btn modal-danger-text" style="border-color:rgba(224,90,90,0.28)">Delete Booking</span></div>
+</div>`;
+
+/* ------------------------------------------------------------------ plan */
+
+const dayHead = (n, city, date) => `<div class="plan-day"><div class="plan-day-rule"></div><p class="plan-day-label">Day ${n} · ${city}</p><p class="plan-day-date">${date}</p></div>`;
+const stopCard = (type, title, time, tint) => `<div class="tl-item"><span class="tl-dot"></span><div class="plan-stop"><div class="plan-stop-tint" style="background:linear-gradient(135deg, ${tint}, #0d0b09)"></div><div class="plan-stop-tint trip-card-overlay"></div><div class="plan-stop-inner"><div class="plan-stop-row"><div><p class="plan-stop-type">${type}</p><h3 class="plan-stop-title">${title}</h3></div>${HANDLE}</div><p class="plan-stop-time">${time}</p></div></div></div>`;
+
+/* Option A: text. */
+function lineA(d) {
+  return `<div class="tl-item plan-line${d.arrival ? ' plan-arrival' : ''}">
+    ${d.arrival ? '<span class="tl-tick"></span>' : '<span class="tl-dot tl-dot-hollow"></span>'}
+    <div class="plan-line-head">
+      <p class="plan-line-eyebrow plan-line-eyebrow-timed"><b>${d.time}</b><span class="plan-line-eyebrow">${spans(d.eyebrow)}</span></p>
+      ${d.arrival ? '' : `<span class="plan-line-tools">${ICON.nav(14)}${HANDLE}</span>`}
+    </div>
+    <h3 class="plan-line-title">${d.title}</h3>
+    ${d.body ? `<p class="plan-line-body">${d.body}</p>` : ''}
+    ${d.meta ? `<p class="plan-line-meta">${spans(d.meta)}</p>` : ''}
+    ${d.open || ''}
+  </div>`;
+}
+/* Option B: box. */
+function boxB(d) {
+  return `<div class="tl-item"><span class="tl-dot tl-dot-hollow tl-dot-card"></span><div class="plan-box">
+    <div class="plan-line-head">
+      <p class="plan-line-eyebrow">${spans(d.eyebrow)}</p>
+      <span class="plan-line-tools">${ICON.nav(14)}<span class="plan-line-time" style="margin:0 2px 0 10px">${d.time}</span>${HANDLE}</span>
+    </div>
+    <h3 class="plan-line-title" style="margin-top:0">${d.title}</h3>
+    ${d.body ? `<p class="plan-line-body">${d.body}</p>` : ''}
+    ${d.meta ? `<p class="plan-line-meta">${spans(d.meta)}</p>` : ''}
+    ${d.note ? `<p class="plan-box-note">${d.note}</p>` : ''}
+  </div></div>`;
+}
+
+const P = {
+  car: { time: '18:15', eyebrow: ['Transit'], title: 'Car to Changi Terminal 1' },
+  out: { time: '21:00', eyebrow: ['Emirates', 'EK 355 + EK 007'], title: 'Singapore to London Heathrow', body: 'Lands 07:10 on Sunday. One stop in Dubai, 2h 10m.', meta: ['T1', 'Business', 'Seat 23K'] },
+  land: { arrival: true, time: '07:10', eyebrow: ['Arrive', 'EK 007'], title: 'London Heathrow', body: 'From Singapore, by way of Dubai.' },
+  back: { time: '13:35', eyebrow: ['Emirates', 'EK 010 + EK 352'], title: 'London Gatwick to Singapore', body: 'Lands 14:50 on Friday. One stop in Dubai, 2h 45m.', meta: ['North Terminal', 'Business', 'Seats 12K, 10F'] },
+  home: { arrival: true, time: '14:50', eyebrow: ['Arrive', 'EK 352'], title: 'Singapore', body: 'From London Gatwick, by way of Dubai.' },
+  sparse: { time: '07:05', eyebrow: ['Scoot', 'TR 610'], title: 'Singapore to Bangkok', body: 'Lands 08:35.' },
+  between: { arrival: true, time: 'All day', eyebrow: ['In transit', 'QF 2'], title: 'On the way to Sydney', body: 'Lands 05:10 tomorrow.' },
+};
+const REMOVE_OPEN = `<div class="plan-line-open">
+  <p class="plan-line-leg"><b>EK 355</b> SIN 21:00 → DXB 01:00${off('+1')}</p>
+  <p class="plan-line-lay">2h 10m in Dubai</p>
+  <p class="plan-line-leg"><b>EK 007</b> DXB 03:10 → LHR 07:10</p>
+  <p class="plan-line-confirm">Hides both flights, EK 355 and EK 007, from the plan. The bookings stay in Logistics.</p>
+  <div class="plan-line-actions"><button type="button" class="modal-danger-text">Remove?</button><button type="button">Cancel</button></div>
+</div>`;
+
+const HOTEL_STOP = stopCard('Hotel', 'The Clerkenwell House', '15:00', '#201d18');
+const WAT_STOP = stopCard('Sight', 'Wat Pho', '14:00', '#232227');
+
+function planLondon(row, transit) {
+  return `${dayHead(1, 'Singapore', 'Saturday 23 January')}
+    <div class="tl">${transit(P.car)}${row(P.out)}</div>
+    ${dayHead(2, 'London', 'Sunday 24 January')}
+    <div class="tl">${lineA(P.land)}${HOTEL_STOP}</div>`;
+}
+function planReturn(row) {
+  return `${dayHead(6, 'London', 'Thursday 28 January')}
+    <div class="tl">${row(P.back)}</div>
+    ${dayHead(7, 'Singapore', 'Friday 29 January')}
+    <div class="tl">${lineA(P.home)}</div>`;
+}
+function planSparse(row) {
+  return `${dayHead(1, 'Bangkok', 'Tuesday 9 March')}<div class="tl">${row(P.sparse)}${WAT_STOP}</div>`;
+}
+const PLAN_TODAY = `${dayHead(1, 'Singapore', 'Saturday 23 January')}
+  <div class="tl">${boxB({ time: '21:00', eyebrow: ['Transit'], title: 'EK 355', note: 'SIN • DXB • DEMO01' })}</div>
+  ${dayHead(2, 'London', 'Sunday 24 January')}
+  <div class="tl">${boxB({ time: '03:10', eyebrow: ['Transit'], title: 'EK007', note: 'DXB • LHR • DEMO01' })}${HOTEL_STOP}</div>`;
+
+/* ---------------------------------------------------------------- frames */
+
+function frame(caption, inner, { w = 375, sheetMode = false, note = '' } = {}) {
+  const desktop = w > 500;
+  return `<figure class="mk-frame${desktop ? ' is-wide' : ''}">
+    <figcaption class="mk-cap">${caption}</figcaption>
+    <div class="mk-scroll"><div class="mk-device${desktop ? ' is-desktop' : ''}" style="--w:${w}px"><div class="mk-screen${sheetMode ? ' is-sheet' : ''}">${inner}</div></div></div>
+    ${note ? `<p class="mk-note">${note}</p>` : ''}
+  </figure>`;
+}
+const cap = (width, state, what) => `<b>${width}</b> · ${state} · ${what}`;
+const section = (title, count, cards) => `<h3 class="mk-section-title">${title} <span>· ${count}</span></h3><div class="logistics-card-grid logistics-card-grid-standard">${cards}</div>`;
+const put = (id, html) => { document.getElementById(id).innerHTML = html; };
+
+put('cards-frames', [
+  frame(cap('375', 'fullest', 'London, as stored today'), section('Flights', 4, journeyCard(LONDON_OUT) + journeyCard(LONDON_BACK)),
+    { note: 'Four flights, two cards. The count in the heading stays the number of bookings.' }),
+  frame(cap('375', 'fullest', 'with a document and a cost'), section('Flights', 2, journeyCard(LONDON_OUT_DOCS)),
+    { note: 'After you attach the ticket PDF: its conditions sit above the tear line, under the same two-line cap as today, drawn from all the flights on the card.' }),
+  frame(cap('375', 'sparsest and fullest', 'a single flight'), section('Flights', 2, flightCard(ONE_FULL) + flightCard(ONE_SPARSE)),
+    { note: 'Top: a flight holding terminals, cabin and seat. Bottom: a low-cost flight holding a route, times and a reference. Both are complete cards.' }),
+  frame(cap('375', 'sparsest', 'a connection with nothing extra'), section('Flights', 2, journeyCard(SPARSE_JOURNEY)),
+    { note: 'Two low-cost flights on one reference. Each row holds only its duration.' }),
+  frame(cap('Desktop', 'fullest and sparsest', 'the flights section'), section('Flights', 8, journeyCard(LONDON_OUT) + journeyCard(LONDON_BACK) + flightCard(ONE_FULL) + flightCard(ONE_SPARSE) + journeyCard(SPARSE_JOURNEY)),
+    { w: 1000, note: 'A connection spans the row, capped at the width train cards already use. Single flights keep today’s two columns.' }),
+].join(''));
+
+const sheetPair = (id, sparse, full, extra = '') => put(id, [
+  extra,
+  frame(cap('375', 'fullest', full.capNote || 'every detail held'), sheet(full), { sheetMode: true, note: full.frameNote || '' }),
+  frame(cap('375', 'sparsest', sparse.capNote || 'nothing extra held'), sheet(sparse), { sheetMode: true, note: sparse.frameNote || '' }),
+  frame(cap('Desktop', 'fullest', full.capNote || 'every detail held'), sheet(full), { w: 706, sheetMode: true }),
+  frame(cap('Desktop', 'sparsest', sparse.capNote || 'nothing extra held'), sheet(sparse), { w: 706, sheetMode: true }),
+].join(''));
+
+SHEETS.flightFull.capNote = 'EK 355, as stored today';
+SHEETS.flightFull.frameNote = 'Everything EK 355 holds: Emirates, Terminal 1 to Terminal 3, the aircraft, seat, cabin, fare, your transfer note. No document is attached yet, so there is no Documents or Conditions section, and nothing says so.';
+SHEETS.flightSparse.capNote = 'a low-cost flight';
+SHEETS.flightSparse.frameNote = 'Route, times and a reference. No empty row, no dash, no "not provided".';
+sheetPair('sheet-flight', SHEETS.flightSparse, SHEETS.flightFull,
+  frame('<b>375</b> · today · the sheet you called barebone', TODAY_SHEET, { sheetMode: true, note: 'The live sheet for EK 355, for comparison.' }));
+
+put('sheet-capacity', [
+  frame(cap('375', 'at capacity', 'every flight detail, a document, a cost'), sheet(SHEETS.flightCapacity), { sheetMode: true, note: 'A long cabin name wraps the large figures onto a second line instead of squeezing them. In the app this sheet scrolls inside 85% of the screen height; it is drawn at full length here.' }),
+  frame(cap('Desktop', 'at capacity', 'every flight detail, a document, a cost'), sheet(SHEETS.flightCapacity), { w: 706, sheetMode: true }),
+].join(''));
+
+SHEETS.trainFull.capNote = 'class, coach, seat, ticket';
+SHEETS.trainSparse.capNote = 'stations and times only';
+SHEETS.trainSparse.frameNote = 'Your Chengdu trains carry no reference, so this is what they hold: the schedule, and room to add a cost.';
+sheetPair('sheet-train', SHEETS.trainSparse, SHEETS.trainFull);
+
+SHEETS.hotelFull.capNote = 'London, every hotel detail';
+SHEETS.hotelFull.frameNote = 'The reference is yours. The hotel name, room, meals and phone are stand-ins: the plan records only that a room type and a note are held.';
+SHEETS.hotelSparse.capNote = 'dates only';
+sheetPair('sheet-hotel', SHEETS.hotelSparse, SHEETS.hotelFull);
+
+SHEETS.otherFull.capNote = 'a reservation with a note';
+SHEETS.otherSparse.capNote = 'a day and a place';
+sheetPair('sheet-other', SHEETS.otherSparse, SHEETS.otherFull);
+
+put('plan-today', frame('<b>375</b> · today', PLAN_TODAY, { note: 'Two unrelated tiles on two days, each made of three strings. The second flight shows on the 24th as if it were a new event.' }));
+
+put('plan-a', [
+  frame(cap('375', 'fullest', 'out to London'), planLondon(lineA, lineA), { note: 'The car on the 23rd is a stand-in for a transport entry you add by hand: under A it becomes text too.' }),
+  frame(cap('375', 'fullest', 'home again'), planReturn(lineA), { note: 'Two different seats, so both are listed.' }),
+  frame(cap('375', 'sparsest', 'a low-cost flight'), planSparse(lineA) + `<div style="margin-top:6px">${dayHead(3, 'In the air', 'A day between')}<div class="tl">${lineA(P.between)}</div></div>`, { note: 'Top: same-day flight, so no landing line. Bottom: the one line a day gets when a journey is still in the air at midnight on both sides (invented booking).' }),
+  frame(cap('375', 'opened', 'Remove on a journey'), `${dayHead(1, 'Singapore', 'Saturday 23 January')}<div class="tl">${lineA({ ...P.out, open: REMOVE_OPEN })}</div>`, { note: 'Tapping the entry opens it: each flight, then Remove. Remove names every flight it hides (D-40-14).' }),
+  frame(cap('Desktop', 'fullest and sparsest', 'option A'), `<div style="max-width:660px">${planLondon(lineA, lineA)}${planSparse(lineA)}</div>`, { w: 760 }),
+].join(''));
+
+put('plan-b', [
+  frame(cap('375', 'fullest', 'out to London'), planLondon(boxB, boxB), { note: 'The landing on the 24th is a line in both options: it is worked out from the journey and is not a stop.' }),
+  frame(cap('375', 'fullest', 'home again'), planReturn(boxB)),
+  frame(cap('375', 'sparsest', 'a low-cost flight'), planSparse(boxB)),
+  frame(cap('Desktop', 'fullest and sparsest', 'option B'), `<div style="max-width:660px">${planLondon(boxB, boxB)}${planSparse(boxB)}</div>`, { w: 760 }),
+].join(''));
+</script>
+</body>
+</html>
