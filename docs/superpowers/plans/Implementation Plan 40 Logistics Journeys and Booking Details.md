@@ -1,6 +1,6 @@
 # Implementation Plan 40 — Logistics Journeys and Booking Details
 
-**Status:** 2026-12-21 — **W0 COMPLETE (2026-12-21; no product code; nothing pushed or deployed).** O-40-1 answered: the fallback airline table comes from Wikidata (CC0), and its generator is `backend/scripts/generateAirlineTable.mjs`. O-40-2 answered: the 13 new extraction keys cost no accuracy on the 43-fixture eval set (479/479 critical fields, no refusal) and fill correctly on a four-leg flight document; cost per extraction rises about 21%; the eval spend was $1.76. The journey rule forms exactly the two London journeys and joins nothing wrongly in production. The `details_json` key list is recorded. All of it is in §4. **Q-40-1 (W1b's backfill of keys the plan did not name) is open for the owner; it does not block W1. W1 is next.** **APPROVED (owner, 2026-12-21).** Owner rulings D-40-1 … D-40-6 were given in the planning discussion on 2026-12-21 and are recorded in §2 and in `docs/DECISIONS.md`. Design decisions D-40-7 … D-40-14 were approved with the plan. No code changed. Production access was read-only (the London trip's bookings, stops, attachments and document reads). W0 is next.
+**Status:** 2026-12-21 — **W0 COMPLETE (2026-12-21; no product code; nothing pushed or deployed).** O-40-1 answered: the fallback airline table comes from Wikidata (CC0), and its generator is `backend/scripts/generateAirlineTable.mjs`. O-40-2 answered: the 13 new extraction keys cost no accuracy on the 43-fixture eval set (479/479 critical fields, no refusal) and fill correctly on a four-leg flight document; cost per extraction rises about 21%; the eval spend was $1.76. The journey rule forms exactly the two London journeys and joins nothing wrongly in production. The `details_json` key list is recorded. All of it is in §4. **Q-40-1 ruled by the owner the same day (D-40-15: the backfill also moves `seatClass` and `transfer`). Nothing is open. W1 is next.** **APPROVED (owner, 2026-12-21).** Owner rulings D-40-1 … D-40-6 were given in the planning discussion on 2026-12-21 and are recorded in §2 and in `docs/DECISIONS.md`. Design decisions D-40-7 … D-40-14 were approved with the plan. No code changed. Production access was read-only (the London trip's bookings, stops, attachments and document reads). W0 is next.
 
 **Origin.** The owner's real trip "London Business Trip" (2027-01-23 → 2027-01-29) was added by his assistant, Edward, over the MCP from two documents: an Emirates ticket receipt and an Egencia itinerary. In the app the four flights show as four unrelated cards with no airline on three of them, no terminals, no layovers, and nothing of the seat, cabin or baggage the documents state. The Plan tab shows each flight as a tile of three strings.
 
@@ -71,6 +71,7 @@
 - **D-40-3 — Baggage is a booking detail; check-in times come from the document reader.** The reader already handles deadlines and windows and quotes its source, so a check-in time is a Condition, not a typed field.
 - **D-40-4 — A booking without a document is stated to the assistant and never flagged in the app.** Many bookings have no document, a manual one for example. The MCP result says how many documents a booking has, as a fact (D-29-4). The app shows no badge, icon, warning or reminder for a booking that has none.
 - **D-40-5 — A detail Trippy does not hold takes no space.** Bookings differ in how much is known: a low-cost flight may have no seat and no checked bag. No empty row, no "not provided", no dash, no completeness meter. No detail is ever required, by the app or over the MCP, and a missing optional detail is never reported as a problem. Every layout is checked at its sparsest and its fullest.
+- **D-40-15 — The backfill keeps every detail visible (ruled 2026-12-21 after W0, Q-40-1).** W1b also moves a flight's `seatClass` to `cabin` and a hotel's `seatClass` to `roomType`, and appends a `transfer` value to `note` as "Transfer: …". A flight's `originStation`/`destinationStation` stay where they are.
 - **D-40-6 — The airline's name comes from whoever read the booking.** The assistant, the import reader or Lookup Flight supplies it. A bundled code table is a fallback for a booking that has only a code. When both miss, the flight number stands alone. Nobody maintains the table as a duty, and a supplied name always overrides it.
 
 ### Design decisions (approved with this plan)
@@ -190,7 +191,9 @@ All of W0 ran on a copy of the nightly backup `~/backups/trippy-2026-12-21-03000
     - `transfer` (2 London flights, from the assistant): the owner's own note on getting to and from the airport. No §3.1 key holds it.
   - **Not a key problem:** two imported flights hold an arrival terminal inside `note` ("arrives Terminal 1 …"). `note` is shown, so nothing is lost, and the backfill does not parse it.
 
-### Q-40-1 — W1b's backfill and the keys the plan did not name: OPEN, needs the owner
+### Q-40-1 — W1b's backfill and the keys the plan did not name: RULED 2026-12-21 (D-40-15)
+
+**Ruling (owner, 2026-12-21): widen the backfill, as recommended below.** Recorded as D-40-15 in §2 and in `docs/DECISIONS.md`.
 
 **In plain language.** Three of the details you already have sit under names the new detail sheet will not show: the cabin on two imported flights, the room type on one imported hotel, and the transfer notes your assistant added to two London flights. The plan as written renames only three keys and leaves everything else where it is, so these would stay saved but invisible.
 
@@ -224,7 +227,7 @@ All of W0 ran on a copy of the nightly backup `~/backups/trippy-2026-12-21-03000
 - O-40-2: a fresh control run of the extraction eval set (43 fixtures). The same set was then run through the live `extractBookings` with the new keys and rule added to a copy of the schema and prompt on the wire, plus five synthetic rich fixtures. Spend $1.76.
 - The §3.2 rule as a throwaway script over every trip's flight, train, bus and ferry bookings.
 - A census of every `details_json` key by booking type.
-Results and the one open question (Q-40-1) are in §4. Nothing in `backend/src` or `frontend/src` changed.
+Results are in §4; Q-40-1 was ruled the same day (D-40-15). Nothing in `backend/src` or `frontend/src` changed.
 
 **Orchestrator:** Opus 5.5 at high effort, no coding subagent. The work is measuring and reading real data.
 
@@ -244,7 +247,7 @@ Results and the one open question (Q-40-1) are in §4. Nothing in `backend/src` 
 
 ### W1b — Backfill
 
-- One idempotent script: parse the designator from the title where missing; copy terminals out of a stored `providerPayload`; rename the legacy keys found in W0 (`class` → `cabin`, `room` → `roomType`, `notes` → `note`); leave every other key as it is and list it. Whether it also moves `seatClass` on flights and hotels and the `transfer` notes is Q-40-1 (§4), open for the owner.
+- One idempotent script: parse the designator from the title where missing; copy terminals out of a stored `providerPayload`; rename the legacy keys found in W0 (`class` → `cabin`, `room` → `roomType`, `notes` → `note`); leave every other key as it is and list it. Also (D-40-15): a flight's `seatClass` → `cabin`, a hotel's `seatClass` → `roomType`, and `transfer` appended to `note` as "Transfer: …".
 - Dry run on a production copy, with the before-and-after of every changed booking read by the orchestrator. Then a backup, the real run, and the same read.
 
 **Orchestrator:** Opus 5.5 at high effort, one Sonnet subagent for the script. The judgement is in reading the dry run.
