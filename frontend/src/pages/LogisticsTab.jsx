@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Paperclip, FileText, X } from 'lucide-react';
 import AddBookingModal from '../components/logistics/AddBookingModal.jsx';
 import FlightBookingCard from '../components/logistics/FlightBookingCard.jsx';
 import TrainBookingCard from '../components/logistics/TrainBookingCard.jsx';
@@ -10,23 +9,19 @@ import CaptureFlow from '../components/import/CaptureFlow.jsx';
 import DocumentViewer from '../components/documents/DocumentViewer.jsx';
 import ErrorBanner from '../components/common/ErrorBanner.jsx';
 import ExpenseSheet from '../components/expenses/ExpenseSheet.jsx';
-import BookingDeleteReview from '../components/logistics/BookingDeleteReview.jsx';
-import BookingConditions from '../components/logistics/BookingConditions.jsx';
+import BookingSheet from '../components/logistics/BookingSheet.jsx';
+import JourneyCard from '../components/logistics/JourneyCard.jsx';
+import { sectionEntries } from '../components/logistics/sectionEntries.js';
 import DueStrip from '../components/logistics/DueStrip.jsx';
-import { categoryMeta } from '../components/expenses/categoryMeta.js';
 import { bookingCostDefaults } from '../components/expenses/bookingCostDefaults.js';
 import { bookingsApi } from '../services/bookingsApi.js';
 import { fileToInput } from '../services/importApi.js';
-import { formatMinor, currencyForCountry } from '../utils/currency.js';
+import { currencyForCountry } from '../utils/currency.js';
 import { useExpenses } from '../hooks/useExpenses.js';
 import { useDocumentFacts } from '../hooks/useDocumentFacts.js';
 import { useCollaboration } from '../hooks/useCollaboration.js';
 import { useAuth } from '../context/AuthContext.jsx';
 import { useTripContext } from './TripPage.jsx';
-
-function payerInitial(name) {
-  return (name || '?').trim().charAt(0).toUpperCase();
-}
 
 const CARD_BY_TYPE = {
   flight: FlightBookingCard,
@@ -52,6 +47,7 @@ export default function LogisticsTab() {
   const {
     trip,
     bookings,
+    journeys = [],
     activeDay,
     refresh,
     bookingActions,
@@ -116,6 +112,12 @@ export default function LogisticsTab() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const grouped = useMemo(() => groupBookings(bookings), [bookings]);
+  const bookingsById = useMemo(() => Object.fromEntries(bookings.map((b) => [b.id, b])), [bookings]);
+  const sectionEntriesFor = (section) => (
+    section === 'flight' || section === 'train'
+      ? sectionEntries(grouped[section], journeys, bookingsById)
+      : grouped[section].map((booking) => ({ kind: 'single', key: booking.id, booking }))
+  );
   const sourceCount = new Set(bookings.map((b) => b.bookingSource).filter(Boolean)).size;
 
   // selectedBooking is a snapshot from the moment its card was tapped; re-derive from the
@@ -124,17 +126,31 @@ export default function LogisticsTab() {
     ? bookings.find((b) => b.id === selectedBooking.id) || selectedBooking
     : null;
 
+  const selectedJourney = liveSelected
+    ? journeys.find((j) => j.legIds.includes(liveSelected.id)) || null
+    : null;
+
   const closeSheet = () => {
     setSelectedBooking(null);
     setConfirmDelete(false);
     setDeleteError(null);
     setConfirmDocUrl(null);
+    setAttachError(null);
+  };
+
+  // Opening a leg from the sheet replaces its content (D-40-24): the delete and remove confirmations
+  // of the booking being left do not carry over to the one being opened.
+  const openBooking = (booking) => {
+    setConfirmDelete(false);
+    setDeleteError(null);
+    setConfirmDocUrl(null);
+    setAttachError(null);
+    setSelectedBooking(booking);
   };
 
   const linkedExpenses = liveSelected
     ? expensesState.expenses.filter((e) => e.bookingId === liveSelected.id)
     : [];
-  const showDeleteReview = confirmDelete && linkedExpenses.length > 0;
 
   const openAddCost = () => {
     setEditingExpense(null);
@@ -290,16 +306,31 @@ export default function LogisticsTab() {
               </h3>
             </div>
             <div className={sectionGridClass(section)}>
-              {grouped[section].map((booking) => {
+              {sectionEntriesFor(section).map((entry) => {
+                if (entry.kind === 'journey') {
+                  return (
+                    <JourneyCard
+                      key={entry.key}
+                      journey={entry.journey}
+                      legs={entry.legs}
+                      factsByBooking={documentFacts.factsByBooking}
+                      readingStatus={documentFacts.readingStatus}
+                      arrivedIds={documentFacts.arrivedIds}
+                      onOpen={openBooking}
+                    />
+                  );
+                }
+                const { booking, minutes } = entry;
                 const Card = CARD_BY_TYPE[booking.type] || OtherBookingCard;
                 return (
                   <Card
                     key={booking.id}
                     booking={booking}
+                    minutes={minutes}
                     facts={documentFacts.factsByBooking[booking.id]}
                     reading={documentFacts.readingStatus[booking.id]}
                     arrived={documentFacts.arrivedIds.includes(booking.id)}
-                    onOpen={setSelectedBooking}
+                    onOpen={openBooking}
                   />
                 );
               })}
@@ -310,216 +341,40 @@ export default function LogisticsTab() {
 
       {/* Detail sheet */}
       {liveSelected && (
-        <div className="fixed inset-0 z-[110] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-          <div className="w-full max-w-xl rounded-[22px] border p-6 max-h-[85vh] overflow-y-auto" style={{ background: 'var(--ink-surface)', borderColor: 'var(--ink-border)' }}>
-            <div className="flex items-start justify-between gap-4 mb-5">
-              <div>
-                <p className="font-mono text-[11px] tracking-[0.28em] uppercase mb-2" style={{ color: 'var(--gold)' }}>
-                  {liveSelected.type}
-                </p>
-                <h3 className="font-display italic text-3xl" style={{ color: 'var(--cream)' }}>
-                  {liveSelected.title}
-                </h3>
-              </div>
-              <button type="button" onClick={closeSheet} className="font-mono text-xs tracking-[0.22em] uppercase" style={{ color: 'var(--cream-dim)' }}>
-                Close
-              </button>
-            </div>
-
-            <div className="space-y-3 font-body text-lg" style={{ color: 'var(--cream-dim)' }}>
-              {liveSelected.startDatetime && <p><span className="font-mono text-xs tracking-[0.22em] uppercase" style={{ color: 'var(--cream-mute)' }}>Start</span><br />{liveSelected.startDatetime.replace('T', ' ')}</p>}
-              {liveSelected.endDatetime && <p><span className="font-mono text-xs tracking-[0.22em] uppercase" style={{ color: 'var(--cream-mute)' }}>End</span><br />{liveSelected.endDatetime.replace('T', ' ')}</p>}
-              {liveSelected.origin && <p><span className="font-mono text-xs tracking-[0.22em] uppercase" style={{ color: 'var(--cream-mute)' }}>Origin</span><br />{liveSelected.origin}</p>}
-              {liveSelected.destination && <p><span className="font-mono text-xs tracking-[0.22em] uppercase" style={{ color: 'var(--cream-mute)' }}>Destination</span><br />{liveSelected.destination}</p>}
-              {liveSelected.confirmationRef && <p><span className="font-mono text-xs tracking-[0.22em] uppercase" style={{ color: 'var(--cream-mute)' }}>Reference</span><br />{liveSelected.confirmationRef}</p>}
-            </div>
-
-            {liveSelected.documents?.length > 0 && (
-              <div className="mt-4">
-                <p className="font-mono text-xs tracking-[0.22em] uppercase mb-2" style={{ color: 'var(--cream-mute)' }}>Documents</p>
-                <div className="flex flex-wrap gap-2">
-                  {liveSelected.documents.map((doc, i) => (
-                    <div key={doc.url} className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => { setViewerDoc(doc); setViewerPage(null); }}
-                        className="px-3 py-2 rounded-lg border font-mono text-[11px] tracking-[0.18em] uppercase flex items-center gap-2"
-                        style={{ borderColor: 'var(--ink-border)', color: 'var(--cream-dim)' }}
-                      >
-                        <FileText size={14} />
-                        {doc.filename || (doc.mediaType === 'application/pdf' ? `Document ${i + 1}` : `Photo ${i + 1}`)}
-                      </button>
-                      {doc.source === 'attachment' && (
-                        confirmDocUrl === doc.url ? (
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setConfirmDocUrl(null)}
-                              className="font-mono text-[11px] tracking-[0.18em] uppercase"
-                              style={{ color: 'var(--cream-dim)' }}
-                            >
-                              Cancel
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveAttachment(doc)}
-                              disabled={removingDoc}
-                              className="px-2 py-2 rounded-lg border font-mono text-[11px] tracking-[0.18em] uppercase"
-                              style={{ color: '#e05a5a', borderColor: 'rgba(224,90,90,0.28)', opacity: removingDoc ? 0.6 : 1 }}
-                            >
-                              {removingDoc ? 'Removing…' : 'Confirm?'}
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            type="button"
-                            aria-label={`Remove ${doc.filename || `Document ${i + 1}`}`}
-                            onClick={() => { setDeleteError(null); setConfirmDocUrl(doc.url); }}
-                            className="px-2 py-2 rounded-lg border font-mono text-[11px]"
-                            style={{ color: '#e05a5a', borderColor: 'rgba(224,90,90,0.28)' }}
-                          >
-                            <X size={12} />
-                          </button>
-                        )
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* D-37-5 (Plan 37): Conditions sit between Documents and Costs and render when the booking has facts or a document is being read. */}
-            <BookingConditions
-              facts={documentFacts.factsByBooking[liveSelected.id]}
-              reading={documentFacts.readingStatus[liveSelected.id]}
-              readingName={attachedNames[liveSelected.id]}
-              arrived={documentFacts.arrivedIds.includes(liveSelected.id)}
-              documents={liveSelected.documents || []}
-              onOpenSource={(doc, page) => { setViewerDoc(doc); setViewerPage(page); }}
-            />
-
-            <div className="mt-4">
-              <p className="font-mono text-xs tracking-[0.22em] uppercase mb-2" style={{ color: 'var(--cream-mute)' }}>Costs</p>
-              {linkedExpenses.length > 0 && (
-                <ul className="space-y-2 mb-3">
-                  {linkedExpenses.map((expense) => (
-                    <li key={expense.id}>
-                      <button
-                        type="button"
-                        onClick={() => openEditExpense(expense)}
-                        className="w-full flex items-center gap-3 text-left"
-                      >
-                        <span className="min-w-0 flex-1 font-body text-base truncate" style={{ color: 'var(--cream)' }}>
-                          {expense.title || categoryMeta(expense.category).label}
-                        </span>
-                        <span className="shrink-0 font-mono text-sm" style={{ color: 'var(--cream)' }}>
-                          {formatMinor(expense.amount, expense.currency)}
-                        </span>
-                        <span
-                          className="w-6 h-6 shrink-0 rounded-full flex items-center justify-center font-mono text-[10px]"
-                          style={{ background: 'var(--ink-mid)', color: 'var(--cream-dim)' }}
-                          title={expense.payerName}
-                        >
-                          {payerInitial(expense.payerName)}
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <button
-                type="button"
-                onClick={openAddCost}
-                className="px-3 py-2 rounded-lg border font-mono text-[11px] tracking-[0.18em] uppercase"
-                style={{ borderColor: 'var(--ink-border)', color: 'var(--cream-dim)' }}
-              >
-                {linkedExpenses.length > 0 ? 'Add another cost' : 'Add cost'}
-              </button>
-            </div>
-
-            {attachError && (
-              <p className="mt-3 font-body text-sm" style={{ color: '#e05a5a' }}>{attachError}</p>
-            )}
-
-            {deleteError && !showDeleteReview && (
-              <p className="mt-3 font-body text-sm" style={{ color: '#e05a5a' }}>{deleteError}</p>
-            )}
-
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/png,image/jpeg,image/webp,application/pdf"
-              onChange={handleAttach}
-              className="sr-only"
-            />
-
-            {showDeleteReview ? (
-              <div className="mt-6">
-                <BookingDeleteReview
-                  booking={liveSelected}
-                  expenses={linkedExpenses}
-                  saving={saving}
-                  error={deleteError}
-                  onCancel={() => { setConfirmDelete(false); setDeleteError(null); }}
-                  onConfirm={handleDeleteBooking}
-                />
-              </div>
-            ) : (
-              <div className="mt-6 flex flex-wrap justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={attaching}
-                  className="px-4 py-3 rounded-xl border font-mono text-xs tracking-[0.22em] uppercase flex items-center gap-2"
-                  style={{ color: 'var(--cream-dim)', borderColor: 'var(--ink-border)' }}
-                >
-                  <Paperclip size={14} />
-                  {attaching ? 'Attaching…' : 'Attach'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditing(liveSelected);
-                    setSelectedBooking(null);
-                  }}
-                  className="modal-action"
-                >
-                  Edit Booking
-                </button>
-                {confirmDelete ? (
-                  <div className="flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setConfirmDelete(false)}
-                      className="font-mono text-xs tracking-[0.22em] uppercase"
-                      style={{ color: 'var(--cream-dim)' }}
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteBooking()}
-                      disabled={saving}
-                      className="px-4 py-3 rounded-xl border font-mono text-xs tracking-[0.22em] uppercase"
-                      style={{ color: '#e05a5a', borderColor: 'rgba(224,90,90,0.28)', opacity: saving ? 0.6 : 1 }}
-                    >
-                      {saving ? 'Deleting…' : 'Confirm?'}
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => { setDeleteError(null); setConfirmDelete(true); }}
-                    className="px-4 py-3 rounded-xl border font-mono text-xs tracking-[0.22em] uppercase"
-                    style={{ color: '#e05a5a', borderColor: 'rgba(224,90,90,0.28)' }}
-                  >
-                    Delete Booking
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
+        <BookingSheet
+          booking={liveSelected}
+          journey={selectedJourney}
+          bookingsById={bookingsById}
+          onClose={closeSheet}
+          onOpenLeg={openBooking}
+          onEdit={() => {
+            setEditing(liveSelected);
+            setSelectedBooking(null);
+          }}
+          onOpenDocument={(doc, page) => { setViewerDoc(doc); setViewerPage(page); }}
+          confirmDocUrl={confirmDocUrl}
+          onAskRemoveDocument={(doc) => { setDeleteError(null); setConfirmDocUrl(doc.url); }}
+          onCancelRemoveDocument={() => setConfirmDocUrl(null)}
+          onRemoveDocument={handleRemoveAttachment}
+          removingDoc={removingDoc}
+          facts={documentFacts.factsByBooking[liveSelected.id]}
+          reading={documentFacts.readingStatus[liveSelected.id]}
+          readingName={attachedNames[liveSelected.id]}
+          arrived={documentFacts.arrivedIds.includes(liveSelected.id)}
+          expenses={linkedExpenses}
+          onAddCost={openAddCost}
+          onEditExpense={openEditExpense}
+          fileInputRef={fileInputRef}
+          onFileChange={handleAttach}
+          attaching={attaching}
+          attachError={attachError}
+          saving={saving}
+          confirmDelete={confirmDelete}
+          deleteError={deleteError}
+          onAskDelete={() => { setDeleteError(null); setConfirmDelete(true); }}
+          onCancelDelete={() => { setConfirmDelete(false); setDeleteError(null); }}
+          onConfirmDelete={handleDeleteBooking}
+        />
       )}
 
       <DocumentViewer

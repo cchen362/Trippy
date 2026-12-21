@@ -26,13 +26,18 @@ export default function DocumentViewer({ document, page = null, onClose }) {
     pageDocument.body.style.overflow = 'hidden';
     closeButtonRef.current?.focus();
 
+    // Capture phase, and the event stops here: the viewer opens over a ModalShell sheet (the booking
+    // sheet), whose own Escape handler listens on the same document and would otherwise close the
+    // sheet underneath in the same keystroke.
     const handleKeyDown = (event) => {
-      if (event.key === 'Escape') onCloseRef.current();
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      onCloseRef.current();
     };
-    pageDocument.addEventListener('keydown', handleKeyDown);
+    pageDocument.addEventListener('keydown', handleKeyDown, true);
 
     return () => {
-      pageDocument.removeEventListener('keydown', handleKeyDown);
+      pageDocument.removeEventListener('keydown', handleKeyDown, true);
       pageDocument.body.style.overflow = previousOverflow;
       previousFocus?.focus?.();
     };

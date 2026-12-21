@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { requireAuth } from '../middleware/auth.js';
 import { createBooking, deleteBooking, listBookings, updateBooking } from '../services/bookings.js';
 import { addAttachment, deleteAttachment, getAttachmentFile, listAttachments } from '../services/attachments.js';
+import { deriveJourneys } from '../services/journeys.js';
 import { requireTripAccess } from '../middleware/tripAccess.js';
 
 const router = Router();
@@ -10,7 +11,8 @@ router.use(requireAuth);
 
 router.get('/trips/:tripId/bookings', requireTripAccess, (req, res, next) => {
   try {
-    res.json({ bookings: listBookings(req.user.id, req.params.tripId) });
+    const bookings = listBookings(req.user.id, req.params.tripId);
+    res.json({ bookings, journeys: deriveJourneys(bookings) });
   } catch (error) {
     next(error);
   }

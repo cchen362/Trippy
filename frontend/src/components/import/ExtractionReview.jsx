@@ -8,14 +8,11 @@ export default function ExtractionReview({
   onExtendTrip,
   onExtendTripStart,
   onRetry,
-  onConfirm,
-  confirming,
   submitError,
   tripEndDate,
   tripStartDate,
 }) {
   const isEmpty = !extraction.isTravelRelated || extraction.bookings.length === 0;
-  const includedCount = draftBookings.filter((d) => d.included).length;
 
   if (isEmpty) {
     return (
@@ -59,25 +56,6 @@ export default function ExtractionReview({
           {submitError}
         </p>
       )}
-
-      <div
-        className="sticky bottom-0 pt-4 mt-6 border-t flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
-        style={{ borderColor: 'var(--ink-border)', background: 'var(--ink-surface)' }}
-      >
-        <span className="font-mono text-[11px] tracking-[0.22em] uppercase" style={{ color: 'var(--cream-mute)' }}>
-          {includedCount} of {draftBookings.length} included
-        </span>
-        <button
-          type="button"
-          onClick={onConfirm}
-          disabled={includedCount === 0 || confirming}
-          className="px-5 py-4 rounded-xl font-mono text-xs tracking-[0.28em] uppercase inline-flex items-center justify-center gap-2"
-          style={{ background: 'var(--gold)', color: 'var(--ink-deep)', opacity: includedCount === 0 || confirming ? 0.5 : 1 }}
-        >
-          {confirming && <span className="modal-loading-dots"><span /><span /><span /></span>}
-          {confirming ? 'Adding...' : `Add ${includedCount} bookings`}
-        </button>
-      </div>
     </>
   );
 }

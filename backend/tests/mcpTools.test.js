@@ -232,6 +232,7 @@ describe('get_trip', () => {
       expect(result.structuredContent.bookings).toHaveLength(1);
       expect(result.structuredContent.bookings[0]).toHaveProperty('documentCount', 0);
       expect(result.structuredContent.bookings[0].title).toBe('Hotel Stay');
+      expect(result.structuredContent.journeys).toEqual([]);
       expectTextMirrorsStructured(result);
     } finally {
       await client.close();
@@ -658,6 +659,35 @@ describe('prepare_itinerary_draft host contract (D-29-1 … D-29-4)', () => {
         await noScope.client.close();
         await noScope.server.close();
       }
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+});
+
+describe('get_trip journeys (D-40-10)', () => {
+  it('lists the journeys beside the bookings, with booking ids, and only when bookings are included', async () => {
+    const created = await createTrip(owner.id, { title: 'Journey Trip', startDate: '2099-05-01', endDate: '2099-05-03' });
+    const tripId = created.trip.id;
+    const insertLeg = (title, origin, destination, start, end) => getDb().prepare(`
+      INSERT INTO bookings (trip_id, type, title, confirmation_ref, origin, destination, start_datetime, end_datetime)
+      VALUES (?, 'flight', ?, 'R1', ?, ?, ?, ?) RETURNING id
+    `).get(tripId, title, origin, destination, start, end);
+    const first = insertLeg('A', 'SIN', 'DXB', '2099-05-01T10:00', '2099-05-01T14:00');
+    const second = insertLeg('B', 'DXB', 'LHR', '2099-05-01T16:00', '2099-05-01T20:00');
+
+    const { client, server } = await connectClient(authInfoFor(owner.id, ['trips:read']));
+    try {
+      const withBookings = await client.callTool({ name: 'get_trip', arguments: { tripId, include: ['bookings'] } });
+      const { journeys } = withBookings.structuredContent;
+      expect(journeys).toHaveLength(1);
+      expect(journeys[0]).toMatchObject({ id: first.id, legIds: [first.id, second.id], origin: 'SIN', destination: 'LHR', layovers: [{ place: 'DXB', minutes: 120 }] });
+      expect(withBookings.content[0].text).toContain('1 journey');
+      expectTextMirrorsStructured(withBookings);
+
+      const without = await client.callTool({ name: 'get_trip', arguments: { tripId } });
+      expect(without.structuredContent).not.toHaveProperty('journeys');
     } finally {
       await client.close();
       await server.close();

@@ -150,7 +150,7 @@ describe('LogisticsTab — Conditions in the detail sheet (Plan 37 W2)', () => {
     expect(frame.getAttribute('src')).toBe('/api/docs/hotel-1#page=2');
     expect(hotel.documents[0].url).toBe('/api/docs/hotel-1');
 
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Close' }));
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Hotel.pdf' })).getByRole('button', { name: 'Close' }));
     expect(document.querySelector('iframe')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Hotel.pdf' }));
     expect(document.querySelector('iframe').getAttribute('src')).toBe('/api/docs/hotel-1');

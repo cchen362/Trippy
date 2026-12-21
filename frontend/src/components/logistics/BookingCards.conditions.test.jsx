@@ -105,7 +105,11 @@ describe('ticket card layout', () => {
     const footer = body.querySelector('.logistics-transit-footer');
     expect(zone.parentElement).toBe(body);
     expect(footer.parentElement).toBe(body);
-    expect(body.querySelector('.logistics-time-grid').nextElementSibling).toBe(zone);
+    // A card's detail line (class, seat; D-40-22) sits between the time grid and the conditions.
+    const grid = body.querySelector('.logistics-time-grid');
+    const detail = body.querySelector('.logistics-detail-line');
+    expect(grid.nextElementSibling).toBe(detail ?? zone);
+    if (detail) expect(detail.nextElementSibling).toBe(zone);
     expect(zone.nextElementSibling).toBe(footer);
     expect(footer.firstElementChild).toHaveClass('logistics-footer-line');
   });

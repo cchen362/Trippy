@@ -63,6 +63,39 @@ const ALIAS_TO_CODE = {
   russia: 'RU',
 };
 
+// The country an IANA zone belongs to, from the platform's own region data (Intl.Locale's timeZones, the same
+// source factZone.js's countryZone reads in the other direction): no zone table is kept here. A transit leg stores
+// its arrival zone but not always its arrival country (an MCP flight to a bare "SIN" has neither a city nor a
+// country field), so the zone is that leg's country evidence (D-40-28, Plan 40). Zones are compared in their
+// canonical spelling (Asia/Kolkata and Asia/Calcutta are one zone). A zone listed under more than one region
+// answers null, never a guess.
+let zoneToCode = null;
+
+function canonicalZone(zone) {
+  try {
+    return new Intl.DateTimeFormat('en-US', { timeZone: zone }).resolvedOptions().timeZone;
+  } catch (error) {
+    if (error instanceof RangeError) return null;
+    throw error;
+  }
+}
+
+export function countryCodeFromZone(zone) {
+  if (typeof zone !== 'string' || zone.trim() === '') return null;
+  if (!zoneToCode) {
+    zoneToCode = new Map();
+    for (const code of REGION_CODES) {
+      for (const listed of new Intl.Locale(`und-${code}`).timeZones ?? []) {
+        const key = canonicalZone(listed);
+        if (!key) continue;
+        zoneToCode.set(key, zoneToCode.has(key) && zoneToCode.get(key) !== code ? null : code);
+      }
+    }
+  }
+  const key = canonicalZone(zone.trim());
+  return key ? (zoneToCode.get(key) ?? null) : null;
+}
+
 export function countryCodeFromName(input) {
   if (!input || typeof input !== 'string') return null;
   const trimmed = input.trim();

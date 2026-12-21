@@ -162,8 +162,8 @@ export default function BookingConditions({ facts, documents = [], onOpenSource,
   const withName = hasFacts && new Set(facts.map((f) => f.document?.key)).size > 1;
 
   return (
-    <div className="mt-4">
-      <p className="font-mono text-xs tracking-[0.22em] uppercase mb-2" style={{ color: 'var(--cream-mute)' }}>Conditions</p>
+    <div className="booking-sheet-section">
+      <p className="modal-section-label">Conditions</p>
       {/* aria-live is on the container so a screen reader hears the wait start and the list arrive. */}
       <div aria-live="polite" className={arrived ? 'facts-arrived' : undefined}>
         {reading && <ReadingRow reading={reading} name={readingName} hasFacts={hasFacts} />}

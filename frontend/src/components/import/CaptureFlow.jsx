@@ -186,6 +186,47 @@ export default function CaptureFlow({
     onClose();
   };
 
+  // The phase's one action sits in ModalShell's fixed footer, as in NewTripModal: the footer is part of the
+  // sheet's material (D-40-29, Plan 40), so nothing has to paint a surface of its own under a sticky bar.
+  const extracting = phase === 'extracting';
+  const canExtract = totalInputCount > 0 && !extracting;
+  const includedCount = draftBookings.filter((d) => d.included).length;
+  const reviewHasBookings = isReview && extraction && extraction.isTravelRelated && extraction.bookings.length > 0;
+  const loadingDots = <span className="modal-loading-dots"><span /><span /><span /></span>;
+  let footer = null;
+  if (phase === 'input' || extracting) {
+    footer = (
+      <button
+        type="button"
+        onClick={() => runExtract(false)}
+        disabled={!canExtract}
+        className="w-full sm:w-auto px-5 py-4 rounded-xl font-mono text-xs tracking-[0.28em] uppercase inline-flex items-center justify-center gap-2"
+        style={{ background: 'var(--gold)', color: 'var(--ink-deep)', opacity: canExtract ? 1 : 0.5 }}
+      >
+        {extracting && loadingDots}
+        {extracting ? 'Reading...' : 'Extract'}
+      </button>
+    );
+  } else if (reviewHasBookings) {
+    footer = (
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <span className="font-mono text-[11px] tracking-[0.22em] uppercase" style={{ color: 'var(--cream-mute)' }}>
+          {includedCount} of {draftBookings.length} included
+        </span>
+        <button
+          type="button"
+          onClick={handleConfirm}
+          disabled={includedCount === 0 || confirming}
+          className="px-5 py-4 rounded-xl font-mono text-xs tracking-[0.28em] uppercase inline-flex items-center justify-center gap-2"
+          style={{ background: 'var(--gold)', color: 'var(--ink-deep)', opacity: includedCount === 0 || confirming ? 0.5 : 1 }}
+        >
+          {confirming && loadingDots}
+          {confirming ? 'Adding...' : `Add ${includedCount} bookings`}
+        </button>
+      </div>
+    );
+  }
+
   return (
     <>
       <ModalShell
@@ -194,6 +235,7 @@ export default function CaptureFlow({
         eyebrow={isReview ? 'Review' : 'Import'}
         headline={isReview ? "Here's what we found." : 'Dump your travel chaos here.'}
         maxWidth="3xl"
+        footer={footer}
       >
         <div className="pb-5 sm:pb-7">
           {confirmClose && (
@@ -228,8 +270,6 @@ export default function CaptureFlow({
               onPastedTextChange={setPastedText}
               onAddFiles={handleAddFiles}
               onRemoveInput={handleRemoveInput}
-              onExtract={() => runExtract(false)}
-              extracting={phase === 'extracting'}
               error={inputError}
             />
           )}
@@ -242,8 +282,6 @@ export default function CaptureFlow({
               onExtendTrip={handleExtendTrip}
               onExtendTripStart={handleExtendTripStart}
               onRetry={() => setPhase('input')}
-              onConfirm={handleConfirm}
-              confirming={confirming}
               submitError={submitError}
               tripEndDate={tripEndDate}
               tripStartDate={tripStartDate}

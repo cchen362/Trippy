@@ -45,6 +45,16 @@ describe('ModalShell — geometry and semantics', () => {
   });
 });
 
+describe('ModalShell — material (D-40-20)', () => {
+  it('wears the obsidian surface, border and shadow, not the flat ink surface', () => {
+    render(<Harness open />);
+    const panel = screen.getByRole('dialog');
+    expect(panel.style.background).toBe('var(--obsidian-surface)');
+    expect(panel.style.borderColor).toBe('var(--obsidian-border)');
+    expect(panel.style.boxShadow).toBe('var(--shadow-deep)');
+  });
+});
+
 describe('ModalShell — escape', () => {
   it('calls onRequestClose once on Escape without removing the panel itself', () => {
     const onRequestClose = vi.fn();

@@ -138,8 +138,9 @@ a {
 }
 
 .modal-shell-footer {
-  border-top: 1px solid var(--ink-border);
-  background: var(--ink-surface);
+  /* D-40-20: the sheet is obsidian, so the footer is transparent over an obsidian hairline. */
+  border-top: 1px solid var(--obsidian-divider);
+  background: transparent;
   padding: 1rem 1.25rem calc(1rem + env(safe-area-inset-bottom));
 }
 
@@ -1045,6 +1046,7 @@ select {
 /* Refined logistics card system — Obsidian material (Plan 16). */
 .logistics-card {
   position: relative;
+  display: block;
   overflow: hidden;
   width: 100%;
   border: 1px solid var(--obsidian-border);
@@ -1054,24 +1056,25 @@ select {
   transition: border-color 160ms, box-shadow 160ms, transform 160ms;
 }
 
-.logistics-card:hover,
-.logistics-card:focus-visible {
+/* Plan 40: the journey card is an <article>, not a button, so only buttons lift. */
+button.logistics-card:hover,
+button.logistics-card:focus-visible {
   border-color: rgba(201,168,76,0.30);
   box-shadow: 0 18px 46px rgba(0,0,0,0.4), inset 3px 0 rgba(120,92,43,0.13);
   transform: translateY(-1px);
 }
 
-.logistics-card:hover .logistics-keyline,
-.logistics-card:focus-visible .logistics-keyline {
+button.logistics-card:hover .logistics-keyline,
+button.logistics-card:focus-visible .logistics-keyline {
   border-color: var(--obsidian-keyline-active);
 }
 
-.logistics-card:hover .logistics-card-affordance,
-.logistics-card:focus-visible .logistics-card-affordance {
+button.logistics-card:hover .logistics-card-affordance,
+button.logistics-card:focus-visible .logistics-card-affordance {
   color: var(--cream-dim);
 }
 
-.logistics-card:active {
+button.logistics-card:active {
   transform: translateY(0);
 }
 
@@ -1110,9 +1113,9 @@ select {
   .logistics-card-affordance {
     transition: none;
   }
-  .logistics-card:hover,
-  .logistics-card:focus-visible,
-  .logistics-card:active {
+  button.logistics-card:hover,
+  button.logistics-card:focus-visible,
+  button.logistics-card:active {
     transform: none;
   }
 }
@@ -1517,6 +1520,165 @@ select {
   .logistics-data-row {
     gap: 8px;
   }
+}
+
+/* ==========================================================================
+   Plan 40 W3: journeys and booking details. Tokens only; no new colour or font.
+   ========================================================================== */
+/* Plan 40 W3 (D-40-20 … D-40-25), ported from the approved mockup.
+   Card additions shared by the one-leg card and the journey card. */
+.logistics-route-places { align-items: baseline; margin-top: 7px; }
+.logistics-route-place { color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-size: 15px; font-style: italic; line-height: 1.15; }
+.logistics-time-label-parts { display: flex; flex-wrap: wrap; gap: 3px 9px; }
+.text-right .logistics-time-label-parts { justify-content: flex-end; }
+.logistics-time-label-parts span { white-space: nowrap; }
+.logistics-duration {
+  color: var(--cream-mute);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500;
+  letter-spacing: 0.14em; line-height: 1; text-transform: uppercase; white-space: nowrap; text-align: center;
+}
+/* Cards of unequal height keep their content at the top (a stretched button centres it). */
+.logistics-card-grid { align-items: start; }
+.logistics-day-offset {
+  position: relative; top: -0.7em; margin-left: 3px; color: var(--cream-dim);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.04em;
+}
+.logistics-detail-line {
+  display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 14px; color: var(--cream-dim);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500;
+  letter-spacing: 0.18em; line-height: 1.4; text-transform: uppercase;
+}
+.logistics-card-clip { position: absolute; z-index: 3; top: 12px; right: 12px; color: var(--gold); }
+
+/* C2. Journey card: a container, not a button. Its legs are the tap targets. */
+.logistics-journey-times { padding-bottom: 16px; }
+.logistics-journey-legs { padding: 0 18px 2px; background: rgba(24,22,18,0.95); }
+.logistics-leg {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: center;
+  width: 100%; min-height: 56px; padding: 11px 0; text-align: left;
+}
+.logistics-leg:first-child { border-top: 1px solid var(--obsidian-divider); }
+.logistics-leg-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.logistics-leg-number { color: var(--cream); font-family: 'DM Mono', monospace; font-size: 13px; font-weight: 500; letter-spacing: 0.06em; white-space: nowrap; }
+.logistics-leg-route { color: var(--cream); font-family: 'DM Mono', monospace; font-size: 13px; letter-spacing: 0.02em; white-space: nowrap; }
+.logistics-leg-meta {
+  display: flex; flex-wrap: wrap; gap: 2px 11px; margin-top: 6px; color: var(--cream-dim);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500;
+  letter-spacing: 0.12em; line-height: 1.4; text-transform: uppercase;
+}
+.logistics-leg-chevron { color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 14px; line-height: 1; transition: color 160ms; }
+.logistics-leg:hover .logistics-leg-chevron,
+.logistics-leg:focus-visible .logistics-leg-chevron { color: var(--cream); }
+.logistics-layover {
+  display: flex; align-items: center; gap: 10px; padding: 1px 0; color: var(--cream-mute);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500;
+  letter-spacing: 0.14em; line-height: 1; text-transform: uppercase; white-space: nowrap;
+}
+.logistics-layover::before,
+.logistics-layover::after { content: ''; height: 1px; flex: 1; min-width: 18px; background: var(--obsidian-divider); }
+.logistics-journey-foot { padding: 12px 18px 15px; background: rgba(24,22,18,0.95); }
+.logistics-journey-foot .logistics-conditions { margin: 0 0 14px; padding-right: 0; }
+.logistics-journey-foot .logistics-footer-row { padding-right: 0; }
+
+@media (min-width: 640px) {
+  .logistics-journey-legs, .logistics-journey-foot { padding-left: 20px; padding-right: 20px; }
+}
+@media (min-width: 760px) {
+  /* Desktop: the journey takes the row. Summary on the left, its flights on the right. */
+  .logistics-card-grid-standard > .logistics-journey-card.logistics-card { grid-column: 1 / -1; max-width: 860px; }
+  .logistics-journey-card {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+    grid-template-areas: "summary legs" "foot foot";
+  }
+  .logistics-journey-summary { grid-area: summary; display: flex; flex-direction: column; }
+  .logistics-journey-times { flex: 1; padding-bottom: 20px; }
+  .logistics-journey-legs {
+    grid-area: legs; display: flex; flex-direction: column; justify-content: center;
+    padding: 22px 24px 14px; border-left: 1px solid var(--obsidian-divider);
+  }
+  .logistics-leg:first-child { border-top: 0; }
+  .logistics-journey-foot { grid-area: foot; padding-top: 0; }
+}
+
+/* C3. Booking sheet body (inside ModalShell). The sheet's one gold is ModalShell's eyebrow. */
+.booking-sheet-context {
+  margin-bottom: 14px; color: var(--cream-mute);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.2em; line-height: 1.5; text-transform: uppercase;
+}
+.booking-sheet-lede { margin-bottom: 16px; color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-size: 17px; line-height: 1.4; }
+.booking-sheet-grid { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 22px; }
+/* The sheet is the card's own material (D-40-20), so the schedule has no box: hairlines hold it. */
+.booking-sheet-schedule {
+  position: relative; padding: 20px 0 18px;
+  border-top: 1px solid var(--obsidian-divider); border-bottom: 1px solid var(--obsidian-divider);
+}
+.booking-sheet-section { margin-top: 24px; }
+
+.ladder-row { display: grid; grid-template-columns: 84px 15px minmax(0, 1fr); column-gap: 12px; width: 100%; text-align: left; }
+.ladder-rail { position: relative; align-self: stretch; }
+.ladder-rail::before { content: ''; position: absolute; left: 7px; top: 0; bottom: 0; width: 1px; background: var(--ink-border-strong); }
+.ladder-node .ladder-rail::after {
+  content: ''; position: absolute; left: 3px; top: 7px; width: 9px; height: 9px;
+  border: 1px solid var(--cream-dim); border-radius: 50%; background: var(--ink-deep);
+}
+.ladder-node.is-first .ladder-rail::before { top: 11px; }
+.ladder-node.is-last .ladder-rail::before { bottom: auto; height: 11px; }
+.ladder-node.is-first.is-last .ladder-rail::before { display: none; }
+.ladder-time { color: var(--cream); font-family: 'DM Mono', monospace; font-size: 21px; font-weight: 700; line-height: 1; white-space: nowrap; }
+.ladder-date { margin-top: 4px; color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-size: 15px; font-style: italic; line-height: 1.1; }
+.ladder-place { color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-weight: 400; font-size: 20px; line-height: 1.15; }
+.ladder-event { color: var(--cream); font-family: 'Cormorant Garamond', serif; font-size: 20px; font-weight: 500; line-height: 1.15; }
+.ladder-sub {
+  margin-top: 6px; color: var(--cream-dim);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.18em; line-height: 1.4; text-transform: uppercase;
+}
+.ladder-seg { min-height: 46px; align-items: center; }
+.ladder-duration { color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; white-space: nowrap; }
+.ladder-seg-note { color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-size: 15px; font-style: italic; line-height: 1.2; }
+.ladder-link { min-height: 56px; align-items: start; }
+.ladder-link .ladder-duration { padding-top: 12px; }
+.ladder-link .ladder-rail::before { width: 0; background: none; border-left: 1px dashed var(--ink-border-strong); }
+.ladder-link-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: center; padding: 10px 0; }
+.ladder-link-text { display: grid; row-gap: 4px; }
+.ladder-link-mono { color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.16em; line-height: 1.3; text-transform: uppercase; }
+.ladder-link-flight { color: var(--cream); font-family: 'Cormorant Garamond', serif; font-size: 17px; line-height: 1.2; }
+.ladder-link:hover .logistics-leg-chevron { color: var(--cream); }
+
+.booking-figures { display: flex; flex-wrap: wrap; gap: 16px 30px; padding-bottom: 18px; }
+.booking-figure-label { margin-bottom: 7px; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.22em; line-height: 1; text-transform: uppercase; }
+.booking-figure-value { color: var(--cream); font-family: 'DM Mono', monospace; font-size: 20px; font-weight: 500; letter-spacing: 0.02em; line-height: 1.1; }
+.booking-rows { border-top: 1px solid var(--ink-border); }
+/* With no large figures above them the rows follow the schedule's own hairline, so they draw none. */
+.booking-rows:first-child { border-top: 0; }
+.booking-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--ink-border); }
+.booking-row-label { flex-shrink: 0; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.22em; line-height: 1.3; text-transform: uppercase; }
+.booking-row-value { min-width: 0; color: var(--cream); font-family: 'DM Mono', monospace; font-size: 14px; font-weight: 500; letter-spacing: 0.02em; line-height: 1.3; text-align: right; overflow-wrap: anywhere; }
+.booking-note { margin-top: 18px; }
+.booking-note p:last-child { color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-size: 18px; line-height: 1.45; }
+.booking-chip {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 12px;
+  border: 1px solid var(--ink-border); border-radius: 8px; color: var(--cream-dim);
+  font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase;
+}
+.booking-cost { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.booking-cost span:first-child { min-width: 0; flex: 1; color: var(--cream); font-family: 'Cormorant Garamond', serif; font-size: 17px; }
+.booking-cost span:nth-child(2) { color: var(--cream); font-family: 'DM Mono', monospace; font-size: 14px; }
+.booking-cost span:last-child { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--ink-mid); color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 10px; }
+.booking-sheet-delete { display: block; min-height: 44px; margin: 22px 0 8px; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; }
+.booking-sheet-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.booking-sheet-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 14px;
+  border: 1px solid var(--ink-border-strong); border-radius: 12px; color: var(--cream);
+  font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase;
+}
+.booking-sheet-btn-quiet { color: var(--cream-dim); border-color: var(--ink-border); }
+
+@media (min-width: 640px) {
+  /* Desktop: schedule on the left, what you hold on the right. */
+  .booking-sheet-grid.has-details { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); column-gap: 28px; align-items: start; }
+  .has-details > .booking-sheet-schedule { padding: 4px 28px 4px 0; border-top: 0; border-bottom: 0; border-right: 1px solid var(--obsidian-divider); }
+  .booking-sheet-actions { grid-template-columns: auto auto; justify-content: end; }
+  .booking-sheet-btn { padding: 0 22px; }
 }
 
 /* Stop notes (Plan 39 W3): CSS-only clamp so the full text stays in the DOM. */

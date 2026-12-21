@@ -197,9 +197,11 @@ export default function ModalShell({
         aria-modal="true"
         aria-labelledby={headlineId}
         className={`modal-shell-panel${isOpenClass ? ' is-open' : ''} w-full ${maxWidthClass} rounded-t-2xl sm:rounded-2xl border flex flex-col`}
+        // D-40-20 (Plan 40): every sheet wears the obsidian material of the booking cards.
         style={{
-          background: 'var(--ink-surface)',
-          borderColor: 'var(--ink-border)',
+          background: 'var(--obsidian-surface)',
+          borderColor: 'var(--obsidian-border)',
+          boxShadow: 'var(--shadow-deep)',
           maxHeight: '85dvh',
         }}
       >

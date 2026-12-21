@@ -523,6 +523,8 @@ Gold is the single accent and should normally appear once per component: a type 
 
 - Booking types use distinct, domain-meaningful anatomy rather than one generic card.
 - Flight and train cards may use the ticket-stub metaphor; accommodation uses a concierge/dossier structure.
+- Connecting legs on one reference are one journey card (Plan 40, D-40-21): its header opens nothing, and each leg row opens that leg's sheet. Cards show terminals, cabin and seat only; every other detail lives in the sheet (D-40-22).
+- Every sheet (`ModalShell`) wears the obsidian booking-card material (Plan 40, D-40-20): `--obsidian-surface`, `--obsidian-border` and `--shadow-deep`, with a transparent footer over an `--obsidian-divider` rule. Form fields stay `--ink-mid`. `--ink-surface` is kept for small raised pieces outside modals, never for a sheet or anything painted inside one.
 - Cards should feel composed around travel information, imagery, and chronology, not like interchangeable dashboard widgets.
 - Use restrained radii and hairlines. Preserve the live component’s established radius until the revamp explicitly migrates it; do not mix design-package 4px cards and current 10–16px production cards ad hoc.
 - Utility icons use Lucide’s hairline language and remain paired with accessible text/labels where meaning is not obvious.

@@ -20,7 +20,8 @@ import {
   listTripScopes, getTripDetail, listTripsForUser, boundsCentroid, updateDayCityOverride,
   resolveCountryForCityText, suggestCountryForDestinationText,
 } from '../src/services/trips.js';
-import { createBooking } from '../src/services/bookings.js';
+import { createBooking, listBookings } from '../src/services/bookings.js';
+import { getMapConfigsForTrip } from '../src/services/mapData.js';
 import { createExpense } from '../src/services/expenses.js';
 import { createShareLink, getSharedTrip } from '../src/services/share.js';
 import { canonicalGeoKey } from '../src/utils/geoIdentity.js';
@@ -1519,5 +1520,161 @@ describe('resolveCountryForCityText vs suggestCountryForDestinationText — deli
 
     expect(await resolveCountryForCityText('Singapore City')).toBe('SG');
     expect(await suggestCountryForDestinationText('Singapore City')).toBe('SG');
+  });
+});
+
+// D-40-27 (Plan 40): a journey moves a day's city on the day it lands, at its final destination.
+describe('deriveDayGeo layer 3 reads journeys (D-40-27, F-40-20 … F-40-22)', () => {
+  function insertTransport(tripId, b) {
+    getDb().prepare(`
+      INSERT INTO bookings (trip_id, type, title, confirmation_ref, origin, destination,
+                            start_datetime, end_datetime, origin_tz, destination_tz, details_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      tripId, b.type ?? 'flight', b.title, b.ref ?? 'DEMO01', b.origin ?? null, b.destination ?? null,
+      b.start, b.end ?? null, b.originTz ?? null, b.destinationTz ?? null, JSON.stringify(b.details ?? {}),
+    );
+  }
+
+  function insertLondonFlights(tripId) {
+    insertTransport(tripId, { title: 'EK 355', origin: 'SIN - Singapore Changi', destination: 'DXB - Dubai', start: '2027-01-23T21:00', end: '2027-01-24T01:00', originTz: 'Asia/Singapore', destinationTz: 'Asia/Dubai' });
+    insertTransport(tripId, { title: 'EK007', origin: 'DXB', destination: 'LHR', start: '2027-01-24T03:10:00', end: '2027-01-24T07:10:00', originTz: 'Asia/Dubai', destinationTz: 'Europe/London' });
+    insertTransport(tripId, { title: 'EK010', origin: 'LGW', destination: 'DXB', start: '2027-01-28T20:25:00', end: '2027-01-29T07:20:00', originTz: 'Europe/London', destinationTz: 'Asia/Dubai' });
+    insertTransport(tripId, { title: 'EK352', origin: 'DXB', destination: 'SIN', start: '2027-01-29T10:05:00', end: '2027-01-29T21:45:00', originTz: 'Asia/Dubai', destinationTz: 'Asia/Singapore' });
+  }
+
+  function makeLondonTrip(hotelDetails) {
+    const trip = makeTrip({
+      title: 'London Business Trip',
+      destinations: [{ city: 'London', countryCode: 'GB' }],
+      startDate: '2027-01-23',
+      endDate: '2027-01-29',
+    });
+    const tripId = trip.trip.id;
+    insertLondonFlights(tripId);
+    insertHotelBooking(tripId, {
+      checkIn: '2027-01-24T09:30', checkOut: '2027-01-28T11:00', title: 'Citadines Barbican', detailsJson: hotelDetails,
+    });
+    return tripId;
+  }
+
+  const cityByDate = (tripId) => Object.fromEntries(
+    listDaysForTrip(tripId, owner.id, listBookingsForTrip(tripId)).map((d) => [d.date, d.resolvedCity]),
+  );
+
+  it('London trip, hotel re-picked with a locality: 23 to 28 January London, 29 January Singapore', () => {
+    const tripId = makeLondonTrip({ locality: 'London', city: 'London', countryCode: 'GB' });
+    const cities = cityByDate(tripId);
+    for (const date of ['2027-01-23', '2027-01-24', '2027-01-25', '2027-01-26', '2027-01-27', '2027-01-28']) {
+      expect(cities[date], date).toBe('London');
+    }
+    expect(cities['2027-01-29']).toBe('Singapore');
+    // The bare-code legs hold no arrival country; EK352's arrival zone (Asia/Singapore) names it.
+    const days = listDaysForTrip(tripId, owner.id, listBookingsForTrip(tripId));
+    const byDate = Object.fromEntries(days.map((d) => [d.date, d]));
+    expect(byDate['2027-01-29'].resolvedCountry).toBe('SG');
+    expect(byDate['2027-01-29'].resolvedCountrySource).toBe('transit');
+    for (const date of ['2027-01-23', '2027-01-24', '2027-01-25', '2027-01-26', '2027-01-27', '2027-01-28']) {
+      expect(byDate[date].resolvedCountry, date).toBe('GB');
+    }
+  });
+
+  it('London trip, hotel as stored today (no locality, admin areas only): the same days resolve the same way', () => {
+    const tripId = makeLondonTrip({
+      locality: null, adminAreas: { aal1: 'England', aal2: 'Greater London' }, city: 'Greater London', countryCode: 'GB',
+    });
+    const cities = cityByDate(tripId);
+    for (const date of ['2027-01-23', '2027-01-24', '2027-01-25', '2027-01-26', '2027-01-27', '2027-01-28']) {
+      expect(cities[date], date).toBe('London');
+    }
+    expect(cities['2027-01-29']).toBe('Singapore');
+    const days = listDaysForTrip(tripId, owner.id, listBookingsForTrip(tripId));
+    // 24 January: the journey landing at LHR names the city, the hotel's own city demotes.
+    expect(days.find((d) => d.date === '2027-01-24').resolvedCitySource).toBe('transit');
+    expect(days.find((d) => d.date === '2027-01-25').resolvedCitySource).toBe('previous');
+  });
+
+  it('a connection airport is never the day\'s city (Dubai appears on no day)', () => {
+    const tripId = makeLondonTrip({ locality: 'London', city: 'London', countryCode: 'GB' });
+    expect(Object.values(cityByDate(tripId))).not.toContain('Dubai');
+  });
+
+  it('an overnight one-leg flight moves the city on the day it lands, not the day it leaves', () => {
+    const trip = makeTrip({ destinations: [{ city: 'Singapore', countryCode: 'SG' }], startDate: '2027-02-01', endDate: '2027-02-03' });
+    const tripId = trip.trip.id;
+    insertTransport(tripId, { title: 'SQ322', ref: 'SQ1', origin: 'SIN - Singapore Changi', destination: 'LHR - London Heathrow', start: '2027-02-01T23:30', end: '2027-02-02T06:00', originTz: 'Asia/Singapore', destinationTz: 'Europe/London', details: { destinationCountryCode: 'GB' } });
+    const cities = cityByDate(tripId);
+    expect(cities['2027-02-01']).toBe('Singapore');
+    expect(cities['2027-02-02']).toBe('London');
+    expect(cities['2027-02-03']).toBe('London');
+    const days = listDaysForTrip(tripId, owner.id, listBookingsForTrip(tripId));
+    expect(days.find((d) => d.date === '2027-02-02').resolvedCountry).toBe('GB'); // from the same last leg
+    expect(days.find((d) => d.date === '2027-02-01').resolvedCountry).toBe('SG');
+  });
+
+  it('a same-day train changes the city that day', () => {
+    const trip = makeTrip({ destinations: [{ city: 'Shanghai', countryCode: 'CN' }], startDate: '2027-03-01', endDate: '2027-03-02' });
+    const tripId = trip.trip.id;
+    insertTransport(tripId, { type: 'train', title: 'G7311', ref: 'T1', origin: 'Shanghai', destination: 'Hangzhou', start: '2027-03-01T08:00', end: '2027-03-01T09:00', details: { destinationCity: 'Hangzhou', destinationCountryCode: 'CN' } });
+    expect(cityByDate(tripId)['2027-03-01']).toBe('Hangzhou');
+  });
+
+  it('a journey whose last leg has no arrival time counts on its departure date', () => {
+    const trip = makeTrip({ destinations: [{ city: 'Singapore', countryCode: 'SG' }], startDate: '2027-02-01', endDate: '2027-02-02' });
+    const tripId = trip.trip.id;
+    insertTransport(tripId, { title: 'SQ322', ref: 'SQ1', origin: 'SIN', destination: 'LHR', start: '2027-02-01T23:30' });
+    const cities = cityByDate(tripId);
+    expect(cities['2027-02-01']).toBe('London');
+  });
+
+  it('a hotel active that night still wins over a journey landing that day', () => {
+    const trip = makeTrip({ destinations: [{ city: 'Singapore', countryCode: 'SG' }], startDate: '2027-02-01', endDate: '2027-02-03' });
+    const tripId = trip.trip.id;
+    insertHotelBooking(tripId, { checkIn: '2027-02-02T14:00', checkOut: '2027-02-03T11:00', title: 'Hotel in Paris', detailsJson: { locality: 'Paris', city: 'Paris', countryCode: 'FR' } });
+    insertTransport(tripId, { title: 'SQ322', ref: 'SQ1', origin: 'SIN', destination: 'LHR', start: '2027-02-01T23:30', end: '2027-02-02T06:00', originTz: 'Asia/Singapore', destinationTz: 'Europe/London' });
+    const days = listDaysForTrip(tripId, owner.id, listBookingsForTrip(tripId));
+    const feb2 = days.find((d) => d.date === '2027-02-02');
+    expect(feb2.resolvedCity).toBe('Paris');
+    expect(feb2.resolvedCitySource).toBe('hotel');
+  });
+
+  it('getMapConfigsForTrip resolves the same day geography as getTripDetail', () => {
+    const tripId = makeLondonTrip({ locality: 'London', city: 'London', countryCode: 'GB' });
+    const detail = getTripDetail(tripId, owner.id);
+    const { geoByDayId } = getMapConfigsForTrip(getDb().prepare('SELECT * FROM trips WHERE id = ?').get(tripId));
+    expect(detail.days.length).toBe(7);
+    for (const day of detail.days) {
+      const geo = geoByDayId.get(day.id);
+      expect({ date: day.date, city: geo.city, country: geo.countryCode }).toEqual({
+        date: day.date, city: day.resolvedCity, country: day.resolvedCountry,
+      });
+    }
+  });
+});
+
+describe('booking serializers (F-40-19, D-40-10)', () => {
+  it('getTripDetail and the bookings list return the same booking keys, including the airline name', async () => {
+    const trip = makeTrip();
+    const tripId = trip.trip.id;
+    await createBooking(owner.id, tripId, {
+      type: 'flight', title: 'EK007', confirmationRef: 'DEMO01', origin: 'DXB', destination: 'LHR',
+      startDatetime: '2026-09-12T03:10', endDatetime: '2026-09-12T07:10', details: { carrierCode: 'EK' },
+    });
+    const fromDetail = getTripDetail(tripId, owner.id).bookings[0];
+    const fromList = listBookings(owner.id, tripId)[0];
+    expect(Object.keys(fromDetail).sort()).toEqual(Object.keys(fromList).sort());
+    expect(fromDetail.airlineName).toBe(fromList.airlineName);
+    expect(fromDetail.airlineName).toBeTruthy();
+  });
+
+  it('getTripDetail carries journeys derived from its bookings', async () => {
+    const trip = makeTrip();
+    const tripId = trip.trip.id;
+    await createBooking(owner.id, tripId, { type: 'flight', title: 'A', confirmationRef: 'R1', origin: 'SIN', destination: 'DXB', startDatetime: '2026-09-12T10:00', endDatetime: '2026-09-12T14:00' });
+    await createBooking(owner.id, tripId, { type: 'flight', title: 'B', confirmationRef: 'R1', origin: 'DXB', destination: 'LHR', startDatetime: '2026-09-12T16:00', endDatetime: '2026-09-12T20:00' });
+    const { journeys, bookings } = getTripDetail(tripId, owner.id);
+    expect(journeys).toHaveLength(1);
+    expect(journeys[0].legIds).toHaveLength(2);
+    expect(bookings.map((b) => b.id)).toEqual(expect.arrayContaining(journeys[0].legIds));
   });
 });

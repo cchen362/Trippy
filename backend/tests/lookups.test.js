@@ -19,6 +19,8 @@ const {
   mergeDestinationPredictions,
   lookupDestinationPredictions,
   lookupDestinationBounds,
+  extractCityFromAddressComponents,
+  extractLocalityFromAddressComponents,
 } = await import('../src/services/lookups.js');
 
 // requireAuth is real middleware — the route-level test below invokes the GET /countries
@@ -651,5 +653,42 @@ describe('GET /lookups/countries (Plan 26 W4.5 — country_required confirmation
       expect(typeof entry.name).toBe('string');
     }
     expect(payload.countries.find((c) => c.code === 'MY')).toEqual({ code: 'MY', name: 'Malaysia' });
+  });
+});
+
+describe('UK address components (F-40-20, Plan 40)', () => {
+  // The Citadines Barbican, from a live Place Details call on 2026-12-21: a postal_town and no locality.
+  const ukComponents = [
+    { longText: 'London', shortText: 'London', types: ['postal_town'] },
+    { longText: 'Greater London', shortText: 'Greater London', types: ['administrative_area_level_2', 'political'] },
+    { longText: 'England', shortText: 'England', types: ['administrative_area_level_1', 'political'] },
+    { longText: 'United Kingdom', shortText: 'GB', types: ['country', 'political'] },
+  ];
+
+  it('reads the postal town as the locality and the city when locality is absent', () => {
+    expect(extractLocalityFromAddressComponents(ukComponents)).toBe('London');
+    expect(extractCityFromAddressComponents(ukComponents)).toBe('London');
+  });
+
+  it('leaves an address that has a locality unchanged', () => {
+    const components = [
+      { longText: 'Taipei', shortText: 'Taipei', types: ['locality', 'political'] },
+      { longText: 'Taipei City', shortText: 'Taipei City', types: ['administrative_area_level_1', 'political'] },
+    ];
+    expect(extractLocalityFromAddressComponents(components)).toBe('Taipei');
+    expect(extractCityFromAddressComponents(components)).toBe('Taipei');
+  });
+
+  it('prefers the locality when both are present', () => {
+    const components = [
+      { longText: 'Cambridge', types: ['locality'] },
+      { longText: 'Elsewhere', types: ['postal_town'] },
+    ];
+    expect(extractLocalityFromAddressComponents(components)).toBe('Cambridge');
+  });
+
+  it('still returns null for no components', () => {
+    expect(extractLocalityFromAddressComponents(undefined)).toBeNull();
+    expect(extractCityFromAddressComponents([])).toBeNull();
   });
 });

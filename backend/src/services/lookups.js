@@ -171,13 +171,14 @@ export async function lookupHotelDetails(placeId, sessionToken) {
 
 /**
  * Extracts a city name from a Google Places addressComponents array.
- * Tries locality first (most cities globally), then administrative_area_level_2
+ * Tries locality first (most cities globally), then postal_town (what Google gives a UK address in
+ * place of a locality, F-40-20, Plan 40), then administrative_area_level_2
  * (used for prefecture-level cities in China like Chongqing, Chengdu).
  */
-function extractCityFromAddressComponents(components) {
+export function extractCityFromAddressComponents(components) {
   if (!Array.isArray(components)) return null;
   const find = (type) => components.find((c) => c.types?.includes(type))?.longText ?? null;
-  return find('locality') || find('administrative_area_level_2') || find('administrative_area_level_1') || null;
+  return find('locality') || find('postal_town') || find('administrative_area_level_2') || find('administrative_area_level_1') || null;
 }
 
 /**
@@ -191,11 +192,14 @@ function extractCountryCodeFromAddressComponents(components) {
 }
 
 /**
- * Extracts the locality component's longText, or null when absent.
+ * Extracts the locality component's longText, or null when absent. A UK address carries its town as
+ * postal_town and no locality (F-40-20, Plan 40, verified against a live Place Details response), so
+ * postal_town stands in when locality is absent.
  */
-function extractLocalityFromAddressComponents(components) {
+export function extractLocalityFromAddressComponents(components) {
   if (!Array.isArray(components)) return null;
-  return components.find((c) => c.types?.includes('locality'))?.longText ?? null;
+  const find = (type) => components.find((c) => c.types?.includes(type))?.longText ?? null;
+  return find('locality') || find('postal_town');
 }
 
 /**

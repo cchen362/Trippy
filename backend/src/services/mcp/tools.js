@@ -411,10 +411,12 @@ export function registerReadTools(server, { userId, scopes, appUrl }) {
           documentCount: booking.documents.length,
           url: `${appUrl}/trips/${tripId}/logistics`,
         }));
+        // D-40-10: the journeys the app shows; ids are booking ids.
+        result.journeys = detail.journeys;
       }
 
       const stopCounts = withStops ? ` Stops: ${result.days.map((day) => `${day.date} ${day.stops.length}`).join(', ')}.` : '';
-      const text = `${formatTripLine(result.trip)}${result.days ? `, ${result.days.length} days` : ''}${result.bookings ? `, ${result.bookings.length} bookings` : ''}.${stopCounts}`;
+      const text = `${formatTripLine(result.trip)}${result.days ? `, ${result.days.length} days` : ''}${result.bookings ? `, ${result.bookings.length} bookings, ${result.journeys.length} journey${result.journeys.length === 1 ? '' : 's'}` : ''}.${stopCounts}`;
 
       return toolResult({ text, structuredContent: result });
     },

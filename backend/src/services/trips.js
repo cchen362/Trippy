@@ -1,7 +1,10 @@
 import { getDb } from '../db/database.js';
 import { cityFromIata, cityFromAirportString, canonicalCity } from '../utils/airports.js';
-import { countryCodeFromName } from '../utils/countries.js';
+import { countryCodeFromName, countryCodeFromZone } from '../utils/countries.js';
 import { resolveBookingDocuments } from './documents.js';
+import { resolveAirlineName } from './airlines.js';
+import { chainJourneyLegs, deriveJourneys } from './journeys.js';
+import { wallClockMinutes } from '../utils/wallClock.js';
 import { resolvePlace } from './placeResolver.js';
 import { canonicalGeoKey, scopesMatch, knownCityLabel } from '../utils/geoIdentity.js';
 import { googlePlaceIdForStop } from '../utils/googlePlaceIdentity.js';
@@ -100,6 +103,8 @@ function mapBooking(row) {
     originTz:      row.origin_tz      || null,
     destinationTz: row.destination_tz || null,
     detailsJson,
+    // D-40-6 (Plan 40): the same resolution formatBooking applies; the detail endpoint is the one the app reads.
+    airlineName: row.type === 'flight' ? resolveAirlineName(detailsJson) : null,
     createdAt: row.created_at,
     documents: resolveBookingDocuments(row.id, detailsJson),
   };
@@ -407,7 +412,8 @@ function extractGeoFromBooking(booking, tripScopes = []) {
     }
   } else if (booking.type === 'train' || booking.type === 'bus' || booking.type === 'ferry') {
     city = canonicalCity(d.destinationCity) || null;
-    countryCode = d.destinationCountryCode || null;
+    // D-40-28 (Plan 40): with no stored arrival country, the leg's arrival zone names it.
+    countryCode = d.destinationCountryCode || countryCodeFromZone(booking.destinationTz) || null;
   } else if (booking.type === 'flight') {
     if (d.destinationCity) {
       city = canonicalCity(d.destinationCity);
@@ -416,7 +422,8 @@ function extractGeoFromBooking(booking, tripScopes = []) {
       const iata = d.providerPayload?.arrival?.airport?.iata;
       city = iata ? cityFromIata(iata) : canonicalCity(cityFromAirportString(booking.destination));
     }
-    countryCode = d.destinationCountryCode || null;
+    // D-40-28 (Plan 40): with no stored arrival country, the leg's arrival zone names it.
+    countryCode = d.destinationCountryCode || countryCodeFromZone(booking.destinationTz) || null;
   }
 
   return {
@@ -424,6 +431,37 @@ function extractGeoFromBooking(booking, tripScopes = []) {
     countryCode: countryCode ? String(countryCode).toUpperCase() : null,
     anchor,
   };
+}
+
+// Journeys depend only on the bookings array, and every day of a trip is derived against the same array,
+// so the chains are worked out once per array and not once per day.
+const journeyChainsCache = new WeakMap();
+
+function journeyChainsOf(bookings) {
+  let chains = journeyChainsCache.get(bookings);
+  if (!chains) {
+    chains = chainJourneyLegs(bookings);
+    journeyChainsCache.set(bookings, chains);
+  }
+  return chains;
+}
+
+// D-40-27 (Plan 40): layer 3 of deriveDayGeo; the city and country of the final destination of the latest journey that counts on `date` and names a city.
+function transitGeoForDay(date, bookings, tripScopes) {
+  let winner = null;
+  let winnerAt = -Infinity;
+  for (const chain of journeyChainsOf(bookings)) {
+    const last = chain[chain.length - 1];
+    const countsAt = last.endDatetime || chain[0].startDatetime;
+    if (!countsAt || countsAt.slice(0, 10) !== date) continue;
+    const at = wallClockMinutes(countsAt) ?? -Infinity;
+    if (at < winnerAt) continue;
+    const geo = extractGeoFromBooking(last, tripScopes);
+    if (!geo.city) continue;
+    winner = geo;
+    winnerAt = at;
+  }
+  return winner ? { city: winner.city, countryCode: winner.countryCode } : { city: null, countryCode: null };
 }
 
 /**
@@ -437,7 +475,15 @@ function extractGeoFromBooking(booking, tripScopes = []) {
  *    Plan 9 Wave 3 D5), the LATEST check-in date wins; a tie on check-in is broken by the LATEST
  *    `createdAt` (a booking with no `createdAt` compares as the empty string, so it loses
  *    every tie).
- * 3. Last same-day transit arrival (flight/train/bus/ferry departing that day)
+ * 3. Last journey landing that day (D-40-27, Plan 40). Flight/train/bus/ferry legs are joined into
+ *    journeys (`chainJourneyLegs`, services/journeys.js). A journey counts on the date its LAST leg
+ *    arrives (the stored arrival time is already wall-clock in the arrival's own zone) and gives the
+ *    city/country of that last leg's destination, never a connection's airport: if the last leg yields
+ *    no city the journey contributes nothing, and an earlier leg's destination is never borrowed. A
+ *    journey whose last leg has no arrival time counts on its departure date. When several journeys
+ *    count on one day, the one counting latest (last arrival, or departure when it has none) that has
+ *    a city wins. An overnight journey therefore moves the city on the day it lands, not the day it
+ *    leaves.
  * 4. Previous day's resolved pair
  * 5. Seeded day.city (+ day.city_country)
  *
@@ -504,22 +550,8 @@ export function deriveDayGeo(day, bookings, previousResolvedGeo, tripScopes = []
     : { city: null, countryCode: null, anchor: null };
   const hotelGeo = { city: hotelExtract.city, countryCode: hotelExtract.countryCode };
 
-  // Last same-day transit arrival
-  const sameDayTransit = bookings
-    .filter((b) => {
-      const type = b.type;
-      if (type !== 'flight' && type !== 'train' && type !== 'bus' && type !== 'ferry') return false;
-      return b.startDatetime?.slice(0, 10) === day.date;
-    })
-    .sort((a, b) => (a.startDatetime || '').localeCompare(b.startDatetime || ''));
-  let transitGeo = { city: null, countryCode: null };
-  for (let i = sameDayTransit.length - 1; i >= 0; i--) {
-    const geo = extractGeoFromBooking(sameDayTransit[i], tripScopes);
-    if (geo.city) {
-      transitGeo = geo;
-      break;
-    }
-  }
+  // D-40-27 (Plan 40): a journey moves the day's city on the day its last leg lands, to its final destination.
+  const transitGeo = transitGeoForDay(day.date, bookings, tripScopes);
 
   const previousGeo = previousResolvedGeo || { city: null, countryCode: null };
   const seedGeo = { city: day.city, countryCode: day.cityCountry || null };
@@ -1329,6 +1361,8 @@ export function getTripDetail(tripId, userId, { today = toIsoDate(new Date()) } 
       ...booking,
       expenseSummary: expenseSummaries.get(booking.id) || null,
     })),
+    // D-40-10 (Plan 40): derived on every read, never stored.
+    journeys: deriveJourneys(bookings),
   };
 }
 

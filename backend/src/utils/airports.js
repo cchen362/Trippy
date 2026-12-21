@@ -154,13 +154,15 @@ export function cityFromIata(iataCode) {
 }
 
 /**
- * Attempts to extract a city from a formatted airport string like "CTU - Chengdu Shuangliu".
+ * Attempts to extract a city from a formatted airport string like "CTU - Chengdu Shuangliu",
+ * or from a bare three-letter code like "LHR" (D-40-27, Plan 40: the shape the MCP stores).
  * Tries IATA lookup first, then falls back to taking the text after the last " - ".
  * @param {string|null|undefined} airportString
  * @returns {string|null}
  */
 export function cityFromAirportString(airportString) {
   if (!airportString) return null;
+  if (/^[A-Z]{3}$/.test(airportString.trim())) return cityFromIata(airportString);
   const iataMatch = airportString.trim().match(/^([A-Z]{3})\s*[-–]/);
   if (iataMatch) {
     const fromMap = cityFromIata(iataMatch[1]);

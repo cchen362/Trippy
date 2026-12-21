@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { countryCodeFromName } from '../src/utils/countries.js';
+import { countryCodeFromName, countryCodeFromZone } from '../src/utils/countries.js';
 
 describe('countryCodeFromName', () => {
   it('resolves an exact English country name', () => {
@@ -36,5 +36,27 @@ describe('countryCodeFromName', () => {
     expect(countryCodeFromName('   ')).toBeNull();
     expect(countryCodeFromName(null)).toBeNull();
     expect(countryCodeFromName(undefined)).toBeNull();
+  });
+});
+
+describe('countryCodeFromZone (D-40-28, Plan 40)', () => {
+  it('names the country an IANA zone belongs to', () => {
+    expect(countryCodeFromZone('Asia/Singapore')).toBe('SG');
+    expect(countryCodeFromZone('Europe/London')).toBe('GB');
+    expect(countryCodeFromZone('Asia/Dubai')).toBe('AE');
+    expect(countryCodeFromZone('America/New_York')).toBe('US');
+  });
+
+  it('reads either spelling of a renamed zone', () => {
+    expect(countryCodeFromZone('Asia/Kolkata')).toBe('IN');
+    expect(countryCodeFromZone('Asia/Calcutta')).toBe('IN');
+    expect(countryCodeFromZone('Asia/Ho_Chi_Minh')).toBe('VN');
+  });
+
+  it('answers null for a zone it cannot place, never a guess', () => {
+    expect(countryCodeFromZone('UTC')).toBeNull();
+    expect(countryCodeFromZone('Bogus/Zone')).toBeNull();
+    expect(countryCodeFromZone('')).toBeNull();
+    expect(countryCodeFromZone(null)).toBeNull();
   });
 });

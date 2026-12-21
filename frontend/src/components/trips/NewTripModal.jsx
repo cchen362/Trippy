@@ -288,10 +288,7 @@ export default function NewTripModal({ open, onClose, onSubmit, saving, lookupCi
             onPastedTextChange={setPastedText}
             onAddFiles={handleAddFiles}
             onRemoveInput={handleRemoveInput}
-            onExtract={handleExtract}
-            extracting={extracting}
             error={inputError}
-            showExtractAction={false}
           />
 
           {emptySummary && (

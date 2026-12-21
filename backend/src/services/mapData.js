@@ -131,8 +131,8 @@ function formatMapStop(row, mapConfig, routeNumber, routeSegmentId, deepLinkProv
   };
 }
 
-// Bookings shaped just enough for deriveDayGeo (id, tripId, type, start/end datetimes,
-// parsed detailsJson, destination) — this file otherwise works with raw snake_case rows
+// Bookings shaped just enough for deriveDayGeo (id, tripId, type, confirmationRef, start/end datetimes,
+// origin/destination and their zones, parsed detailsJson; the journey rule of D-40-27 reads all of them) — this file otherwise works with raw snake_case rows
 // for segment-building, so it deliberately doesn't reuse trips.js's full mapBooking().
 // id/tripId are included so the hotel-city demotion warn (trips.js extractGeoFromBooking)
 // has a real booking/trip id to log rather than undefined. createdAt feeds deriveDayGeo's
@@ -143,8 +143,12 @@ function toGeoBooking(row) {
     id: row.id,
     tripId: row.trip_id,
     type: row.type,
+    confirmationRef: row.confirmation_ref,
     startDatetime: row.start_datetime,
     endDatetime: row.end_datetime,
+    origin: row.origin,
+    originTz: row.origin_tz || null,
+    destinationTz: row.destination_tz || null,
     detailsJson: parseJson(row.details_json, {}),
     destination: row.destination,
     createdAt: row.created_at,

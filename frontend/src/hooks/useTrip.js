@@ -60,6 +60,7 @@ export function useTrip(tripId) {
     trip: detail?.trip || null,
     days: detail?.days || [],
     bookings: detail?.bookings || [],
+    journeys: detail?.journeys || [],
     activeDayId,
     setActiveDayId,
     activeDay: detail?.days.find((day) => day.id === activeDayId) || null,

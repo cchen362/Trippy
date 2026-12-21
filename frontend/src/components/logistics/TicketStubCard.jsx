@@ -17,6 +17,13 @@ export default function TicketStubCard({
   rightLabel,
   leftDate,
   rightDate,
+  leftTerminal,
+  rightTerminal,
+  rightDayOffset,
+  placeLeft,
+  placeRight,
+  duration,
+  detailLine = [],
   leftTzBadge,
   rightTzBadge,
   footerLeft,
@@ -64,6 +71,14 @@ export default function TicketStubCard({
           </span>
         </div>
 
+        {(placeLeft || placeRight || duration) && (
+          <div className="logistics-route-grid logistics-route-places">
+            <span className="logistics-route-place">{placeLeft}</span>
+            <span className="logistics-duration">{duration}</span>
+            <span className="logistics-route-place text-right">{placeRight}</span>
+          </div>
+        )}
+
         {connector && <span className="sr-only">Transit route connector</span>}
       </div>
 
@@ -80,7 +95,12 @@ export default function TicketStubCard({
                   </span>
                 )}
               </div>
-              {leftLabel && <p className="logistics-time-label">{leftLabel}</p>}
+              {(leftLabel || leftTerminal) && (
+                <p className="logistics-time-label logistics-time-label-parts">
+                  {leftLabel && <span>{leftLabel}</span>}
+                  {leftTerminal && <span>{leftTerminal}</span>}
+                </p>
+              )}
               {leftDate && <p className="logistics-date">{leftDate}</p>}
             </div>
             <div className="text-right">
@@ -91,12 +111,26 @@ export default function TicketStubCard({
                     {rightTzBadge}
                   </span>
                 )}
-                <p className="logistics-time">{rightTime}</p>
+                <p className="logistics-time">
+                  {rightTime}
+                  {rightDayOffset && <span className="logistics-day-offset">{rightDayOffset}</span>}
+                </p>
               </div>
-              {rightLabel && <p className="logistics-time-label">{rightLabel}</p>}
+              {(rightLabel || rightTerminal) && (
+                <p className="logistics-time-label logistics-time-label-parts">
+                  {rightLabel && <span>{rightLabel}</span>}
+                  {rightTerminal && <span>{rightTerminal}</span>}
+                </p>
+              )}
               {rightDate && <p className="logistics-date">{rightDate}</p>}
             </div>
           </div>
+        )}
+
+        {detailLine.length > 0 && (
+          <p className="logistics-detail-line">
+            {detailLine.map((item) => <span key={item}>{item}</span>)}
+          </p>
         )}
 
         <CardConditions lines={conditions} variant="transit" reading={conditionsReading} arrived={conditionsArrived} />

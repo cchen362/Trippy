@@ -1,4 +1,6 @@
 import { formatTime, formatShortDate, tzAbbr, costLineText } from './bookingCardUtils.js';
+import { namedDetailsOf } from '../../utils/bookingDetails.js';
+import { dayOffset, formatDuration } from './bookingDisplay.js';
 import TicketStubCard from './TicketStubCard.jsx';
 import { cardConditionLines, conditionsAriaSuffix, readingAriaSuffix } from './cardConditions.js';
 
@@ -7,15 +9,17 @@ function formatStationName(name) {
   return name.trim().toUpperCase();
 }
 
-export default function TrainBookingCard({ booking, facts, reading, arrived, onOpen }) {
+export default function TrainBookingCard({ booking, facts, reading, arrived, onOpen, minutes }) {
   const dj = booking.detailsJson || {};
+  const named = namedDetailsOf('train', dj);
 
   const originStation = dj.originStation || booking.origin || '';
   const destStation = dj.destinationStation || booking.destination || '';
   const trainNumber = dj.trainNumber || '';
   const originCity = dj.originCity || booking.origin || '';
   const destCity = dj.destinationCity || booking.destination || '';
-  const seatClass = dj.seatClass || '';
+  // D-40-22: class stands as the cabin does on a flight card, and the seat; nothing else is shown.
+  const detailLine = [named.seatClass, named.seat && `Seat ${named.seat}`].filter(Boolean);
 
   // The train number lives between the stations; the eyebrow names the route only, so the
   // number is never printed twice.
@@ -48,9 +52,12 @@ export default function TrainBookingCard({ booking, facts, reading, arrived, onO
       rightLabel="ARRIVE"
       leftDate={formatShortDate(booking.startDatetime, originTz)}
       rightDate={formatShortDate(booking.endDatetime, destTz)}
+      rightDayOffset={dayOffset(booking.startDatetime, booking.endDatetime)}
+      duration={formatDuration(minutes)}
+      detailLine={detailLine}
       leftTzBadge={tzAbbr(originTz, booking.startDatetime)}
       rightTzBadge={tzAbbr(destTz, booking.endDatetime)}
-      footerLeft={seatClass ? seatClass.toUpperCase() : (booking.confirmationRef ? 'BOOKING REF' : undefined)}
+      footerLeft={booking.confirmationRef ? 'BOOKING REF' : undefined}
       footerRight={booking.confirmationRef || undefined}
       costLine={costLineText(booking.expenseSummary)}
       conditions={conditionLines}
