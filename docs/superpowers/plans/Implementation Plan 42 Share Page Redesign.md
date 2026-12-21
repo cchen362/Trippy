@@ -1,6 +1,6 @@
 # Implementation Plan 42 — Share Page Redesign
 
-**Status:** 2026-12-22 — **APPROVED: the owner ruled Q-42-1 … Q-42-8 as recommended (D-42-1 … D-42-8, §4 and `docs/DECISIONS.md`). Nothing is built.** Next: W0 (verification), then W1 (mockup, showing the ruled variants only); neither changes product code.
+**Status:** 2026-12-22 — **W0 COMPLETE (F-42-27 … F-42-34), W1 mockup WRITTEN and browser-checked at 375px and desktop, awaiting owner approval.** The owner ruled Q-42-1 … Q-42-8 as recommended (D-42-1 … D-42-8, §4 and `docs/DECISIONS.md`). No W0 result changed a ruling's footing. No product code is built. Next: owner approval of `docs/superpowers/mockups/plan42-share-page.html`, then W2.
 
 **Origin.** Owner, 2026-12-22, on the public share page: it "is already almost an endless scroll with just stops added in one day, practically unusable in a proper trip with stops added everyday", and "the transit/logistic cards may need to be relooked at given all the enhancements we have done". His example is the London Business Trip link.
 
@@ -80,6 +80,27 @@ Read from the code at `a782d17` on 2026-12-22, and from the live and local pages
 
 **How the screenshots were made**
 - **F-42-26.** The live link was opened read-only in a headless browser. The local page is the dev database's own "Chengdu - Chongqing" trip, which already had a share link; **no data was created or changed**, in dev or in production. Each page load spends two calls of the auth limiter (F-42-7); eight live loads from this machine briefly drew a 429 on `/api/auth/status`, which clears in 15 minutes and does not affect the shared page.
+
+**W0 results** (2026-12-22, read from the code at `bfc540f`, production read-only, nothing created or changed anywhere)
+- **F-42-27. What the journey wording reads from a leg.** `planJourneys.js` and `bookingDisplay.js` read, from a leg booking: `id` (`planTimeline`), `type`, `title` (the designator's fallback, and the journey title's when no city is known), `origin`, `destination`, `startDatetime`, `endDatetime`, `originTz` and `destinationTz` (`legZone`, so `legRoute` prints each time in its own place's zone), the resolved `airlineName`, `terminalOrStation`, and from `detailsJson`: `carrierCode`, `flightNumber`, `trainNumber`, `airlineName` (fallback only), `originCity`, `destinationCity`, `originStation`, `destinationStation`, `providerPayload.departure.airport.iata` and `providerPayload.arrival.airport.iata` (`legIata`), and through `namedDetailsOf` `seat`, `cabin`, `seatClass`, `coach`, `arrivalTerminal`. From a stop: `bookingId`. From a journey: `legIds`, `type`, `origin`, `destination`, `departsAt`, `arrivesAt`, `layovers[].place`, `layovers[].minutes`.
+  - **Read but forbidden by D-42-2:** `terminalOrStation`, `seat`, `cabin`, `seatClass`, `coach`, `arrivalTerminal`. Every one of them feeds only a `meta` array (`journeyRowText` `:155-162`, `arrivalLineText` `:190`); with them absent the arrays are empty and the row reads eyebrow, title and body, which is §3.3's row exactly. No eyebrow, title or body sentence reads a forbidden field.
+  - **`providerPayload` is the whole flight-lookup payload** and is withheld as "anything in `details_json` not named". The wording needs only its two airport codes: without them `legIata` falls back to the first three letters of the stored string, so "London Heathrow" would print as "LON". The codes are where the leg leaves and lands, which D-42-2 allows, so W2 sends them alone, in the shape `legIata` reads.
+  - **So the public leg is:** `{ id, type, title, origin, destination, startDatetime, endDatetime, originTz, destinationTz, airlineName, detailsJson: { carrierCode, flightNumber, trainNumber, originCity, destinationCity, originStation, destinationStation, providerPayload: { departure: { airport: { iata } }, arrival: { airport: { iata } } } } }`, each key present only when held. `title` is already public as the leg's stop title (F-42-13) and was checked clean in production (F-42-28). The airline name is resolved on the server, so `detailsJson.airlineName` is not sent.
+- **F-42-28. Production share links.** `share_links` holds 3 rows (a revoke deletes the row, so these are the live links). Every booking on these trips has a stop, so none is hidden.
+
+  | Trip | Days | Stops | Booking stops | Journeys |
+  |---|---|---|---|---|
+  | Chengdu - Chongqing (8–17 Jun 2026) | 10 | 23 | 7 (2 flights, 2 trains, 3 hotels) | 4, one leg each |
+  | Shanghai - Hangzhou (W4 Test) (17–23 Aug 2026) | 7 | 14 | 2 (hotels) | 0 |
+  | London Business Trip (23–29 Jan 2027) | 7 | 17 | 5 (4 flights, 1 hotel) | 2, two legs each, by way of Dubai (130 and 165 min) |
+
+  Booking stop titles are flight numbers (`EK 355`, `EK007`, `EK010`, `EK352`, `SQ 842`, `SQ 843`), train numbers with their stations (`G8613 Chengdu East → Chongqing North`) and hotel names. None contains its booking's confirmation, e-ticket or agent reference, and none contains any user's username or display name. The London return leaves from Gatwick (`LGW`) at 20:25 on Thursday and lands in Singapore at **21:45 on Friday 29**, so Friday's row reads "Arrive 21:45 · from London" (§3.2 had no time). The production Chengdu trip is not the dev copy (23 stops against 32, a different first hotel); the mockup draws the dev copy.
+- **F-42-29. A booking stop's note holds its reference.** On the dev copy the `SQ 842` stop's note reads "SIN - Singapore Changi • TFU - Chengdu Tianfu • DEMO02" and the `SQ 843` stop's ends "• DEMO03": the booking sync writes the reference into the stop's note. The `note: null` on a booking's own stop (`share.js:73`, F-42-13) is therefore load-bearing, and §7's marker fixture seeds a reference in a booking stop's note as well as in the booking.
+- **F-42-30. Unsplash renditions.** Unsplash's API documentation ("Dynamically resizable images") officially supports the `w` parameter on a returned image URL, states that requests to `images.unsplash.com` do not count against the API rate limit, requires the returned URLs to be hotlinked, and requires every resized URL to keep `ixid`. So §3.4 stands: W3 replaces only `w=` in the stored URL. Measured: Buckingham Palace (London) 257,517 bytes at the stored `w=1080`, **134,710 at `w=750`** (52%), 42,002 at `w=400`; Tower Bridge 182,174 against 93,885 (52%). A 375px card at 2× density needs 750.
+- **F-42-31. An old cached page renders the new response.** `ShareViewPage.jsx` reads only `trip.title`, `startDate`, `endDate`; a day's `id`, `date`, `theme`, `resolvedCity`/`city` (`dayDisplayLabel`); a stop's `id`, `time`, `type`, `title`, `note`, `unsplashPhotoUrl`, `photoAttribution.{photographer, photographerUrl, unsplashUrl}`, `duration`, `bestTime`, `estimatedCost`. It reads none of `travellers`, `pace`, `interestTags`, and React ignores keys it does not read. Proof: the current bundle (Vite dev, 375px) loaded against a hand-built response, the dev Chengdu share response less those three fields plus `journeys`, `legs`, `bookingId`/`coordinateSystem`/`countryCode` on stops, a map provider on days, and `destinationsGeo` and `stays` on the trip, served by a scratch mock API. It rendered all 10 days and 32 stops with no error state; the only console error was the expected `/api/auth/me` 401. No product code was edited.
+- **F-42-32. The route cover rule on the two trips.** London's one scope ("London") has no bounds; London is located by its first non-transit stop, and Singapore (Friday 29) holds only the `EK352` stop, which `buildTripDestinationsGeo` skips as transit, so it has no coordinate. One located place: the type-only masthead, as D-42-6 says. The dev Chengdu trip's places are Chengdu and Chongqing (its last day resolves to Chengdu), so its cover is two nodes in one country joined by a ground curve; Q-42-6's example named Singapore too, which the derivation does not produce. If the owner later adds a located Singapore place to London, the same rule draws a two-node cover; that is the rule working, not a new ruling.
+- **F-42-33. Landing-day order once the check-in time is withheld.** D-42-3 stops sending the hotel's clock time, so the hotel's own stop has no time on the public response. `placeLines` lets an untimed stop pass and puts a timed arrival before the first *timed* stop later in the day, so on Sunday 24 January "Arrive 07:10" would be drawn after the Citadines card. The mockup draws the arrival first. W3 must produce that order from data the page holds (the folded `EK007` stop keeps its place in the day's sort order), not by sending the time.
+- **F-42-34. The collapsed outline's length.** Measured on the W1 mockup at 375px (the frame's page area is 373px inside a 1px device border), masthead, outline, "Open all days" and foot: London **900px**, 1.1 screens of 812px (masthead 166px, outline 544px); Chengdu – Chongqing **1,475px**, 1.8 screens (masthead with route cover 311px, outline 975px). Against today's 7,565px and 14,616px (§2), an eighth and a tenth. The live-trip London outline is the same 900px.
 
 ---
 
@@ -164,7 +185,7 @@ They want three things, in this order: where and when ("London, 23 to 29 January
      …
      THU 28   London to Singapore · departs 20:25
    Singapore
-     FRI 29   Arrive from London
+     FRI 29   Arrive 21:45 · from London
    ```
 
    A day row is: weekday and date (DM Mono), then one line built by rule from what the day holds: its journey or arrival first, then "n places" and the first two or three names. An empty day is one quiet row, not a section. On a live trip today's row carries the page's one gold mark and the word "Today".
@@ -175,7 +196,7 @@ They want three things, in this order: where and when ("London, 23 to 29 January
 
 A link can point at a day: `/share/<token>#2027-01-24` opens with that day open and in view, so the sender can say "look at Sunday".
 
-Estimated length, to be confirmed on the mockup: the Chengdu trip's outline is about two phone screens closed, against 18 today; London is about one and a half, against nine.
+Measured on the mockup at 375px (F-42-34): London's closed page is **900px, 1.1 phone screens**, against 7,565px (9.3) today; Chengdu – Chongqing's is **1,475px, 1.8 screens**, against 14,616px (18).
 
 ### 3.3 Transport and journeys
 
@@ -193,7 +214,7 @@ Estimated length, to be confirmed on the mockup: the Chengdu trip's outline is a
 
 - A closed day has no photo. An open day shows each place's stored photo behind its card with the standard gradient, as Plan does, with the photographer credit kept.
 - Photos are `<img loading="lazy">`, so a day's photos are requested only when it is opened and scrolled to.
-- The card asks Unsplash's image host for a rendition sized to the card through the URL's width parameter. That is a property of the stored URL, not an API call; W0 confirms it against Unsplash's guidelines before it is relied on.
+- The card asks Unsplash's image host for a rendition sized to the card through the URL's width parameter (`w=750`, keeping `ixid`). That is a property of the stored URL, not an API call: confirmed against Unsplash's documentation, and about half the bytes of the stored rendition (F-42-30).
 - Transport never has a photo.
 
 ### 3.5 Desktop
@@ -223,7 +244,7 @@ From 1024px the page is two panes: the masthead and outline stay in a left colum
 
 **How the response changes.** Additive, on `GET /api/share/:token`:
 - `journeys`: `deriveJourneys` output for the bookings that have a stop on the trip.
-- `legs`: one object per such booking, built from the list above and nothing else, shaped so `planJourneys.js` can read it.
+- `legs`: one object per such booking, built from the list above and nothing else, shaped so `planJourneys.js` can read it. The exact key list is F-42-27.
 - `bookingId` on a stop that belongs to one of those legs, so the page can fold a journey.
 - `destinationsGeo` on `trip`, if Q-42-6 is yes; `coordinateSystem` and `countryCode` on a stop and a map provider per day, if Q-42-7 is yes.
 - `stays` on `trip` (hotel name, first night, nights), if Q-42-3 keeps the name.
@@ -315,6 +336,8 @@ Existing fields keep their names and meaning (F-42-8). Ids stay as they are: the
 
 **Done when:** each item has a recorded result in this plan as F-42-27 onward, and any result that changes a recommendation is put back to the owner.
 
+**Status: COMPLETE 2026-12-22.** Item 1 is F-42-27, item 2 F-42-28 (with F-42-29, F-42-32 found on the way), item 3 F-42-30, item 4 F-42-31, item 5 F-42-34; F-42-33 is a W3 requirement found while drawing W1. None changes a ruling's footing, so no question went back to the owner.
+
 ### W1 — Mockup (no product code)
 
 **Orchestrator:** Opus 5.5 at high effort, for the design judgement. One Sonnet subagent writes the HTML from §3.
@@ -325,6 +348,14 @@ Existing fields keep their names and meaning (F-42-8). Ids stay as they are: the
 - Each frame beside its screenshot from §2.
 
 **Done when:** the owner has approved the mockup, and anything he changes on seeing it is recorded as a further D-42-n here and in `docs/DECISIONS.md`.
+
+**Status: WRITTEN 2026-12-22, awaiting owner approval.** `docs/superpowers/mockups/plan42-share-page.html`, linked first in `mockups/index.html`. Ten frames (the six asked for, the return journey open, the two desktop frames and the share window's notes line), each beside its as-built screenshot. Checked by the orchestrator in a real browser: no horizontal overflow at 375px, the three fonts loaded, no text clipped in any frame, no image in a closed outline, and no seat, cabin, reference, baggage, terminal or check-in time inside any frame. Choices the mockup makes that §3 left open, for the owner to see:
+- An empty day reads **"Free day"**, not "Open day", so it cannot be mistaken for the act of opening a day.
+- **Gold:** the `SHARED ITINERARY` eyebrow on London; the gold route line on Chengdu – Chongqing (its eyebrow is cream-mute); "Today" on the live trip. Inside an open day each place card keeps Plan's one gold rail dot, and its type label is cream-mute (in Plan it is gold too), so a card carries one gold, not two.
+- On the landing day the arrival line comes before the hotel card (F-42-33).
+- Desktop shows one day at a time on the right, so "Open all days" is on the phone layout only.
+- A single-leg journey row (the Chengdu trains and flights) has no chevron: it has no legs or layovers to list.
+- The place cards use `index.css`'s `.trip-card-overlay` (0.92 / 0.36 / 0.08), which is the shipped value, not the 0.30 / 0.05 quoted in `docs/ENGINEERING.md`'s photography line.
 
 ### W2 — The public response
 
