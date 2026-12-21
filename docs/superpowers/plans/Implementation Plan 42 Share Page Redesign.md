@@ -1,6 +1,6 @@
 # Implementation Plan 42 — Share Page Redesign
 
-**Status:** 2026-12-22 — **WRITTEN, awaiting owner approval. Nothing is built.** Eight owner questions are open (Q-42-1 … Q-42-8, §4); no wave starts until they are ruled. W0 (verification) and W1 (mockup) change no product code.
+**Status:** 2026-12-22 — **APPROVED: the owner ruled Q-42-1 … Q-42-8 as recommended (D-42-1 … D-42-8, §4 and `docs/DECISIONS.md`). Nothing is built.** Next: W0 (verification), then W1 (mockup, showing the ruled variants only); neither changes product code.
 
 **Origin.** Owner, 2026-12-22, on the public share page: it "is already almost an endless scroll with just stops added in one day, practically unusable in a proper trip with stops added everyday", and "the transit/logistic cards may need to be relooked at given all the enhancements we have done". His example is the London Business Trip link.
 
@@ -37,7 +37,7 @@
 - Photos load only for a day that is open.
 - The server sends a stranger a named list of fields and nothing else. Seat, cabin, confirmation reference, baggage, booking notes, documents, conditions and costs are never in that list, and a test fails if one appears.
 
-**Cost.** No migration unless Q-42-4 is ruled "a switch per link". One additive block on the public response. The share page is rewritten (166 lines today). A mockup is approved before any build.
+**Cost.** No migration (D-42-4). One additive block on the public response. The share page is rewritten (166 lines today). A mockup is approved before any build.
 
 ---
 
@@ -241,7 +241,7 @@ Existing fields keep their names and meaning (F-42-8). Ids stay as they are: the
 
 ## 4. Owner questions
 
-None of these is decided. Each has a recommendation; W1 draws the ones that are easier to judge by eye.
+**Ruled 2026-12-22: the owner took every recommendation below.** Q-42-n is settled as D-42-n; the recommendation line of each question is the ruling. The mockup (W1) draws the ruled variant only, beside the page as built.
 
 ### Q-42-1 — How does a long trip stay readable?
 
@@ -321,10 +321,10 @@ None of these is decided. Each has a recommendation; W1 draws the ones that are 
 
 - `docs/superpowers/mockups/plan42-share-page.html`, in the language of `plan40-journeys-and-booking-details.html`, linked from `mockups/index.html`.
 - Frames at 375px: the London outline closed; Sunday open; the Chengdu outline closed; a Chengdu day open; the journey row open to its legs; a live trip with Today marked. One desktop frame of each trip.
-- Drawn side by side: the three layouts of Q-42-1; the three transport wordings of Q-42-2; the hotel variants of Q-42-3; the outline with and without a photo per day (Q-42-5); the masthead with and without the route cover (Q-42-6).
+- The ruled variants only (D-42-1 … D-42-8): the outline, transport with route, times, airline and number, the hotel by name and nights, photos inside an open day, the route cover on the multi-city trip and the type-only masthead on London.
 - Each frame beside its screenshot from §2.
 
-**Done when:** the owner has ruled Q-42-1 … Q-42-8, the rulings are recorded as D-42-n here and in `docs/DECISIONS.md`, and the mockup shows only the ruled variants.
+**Done when:** the owner has approved the mockup, and anything he changes on seeing it is recorded as a further D-42-n here and in `docs/DECISIONS.md`.
 
 ### W2 — The public response
 
@@ -333,7 +333,7 @@ None of these is decided. Each has a recommendation; W1 draws the ones that are 
 - `backend/src/services/share.js`: `buildPublicTripDetail` gains the additive blocks of §3.6, each built from a named pick-list as ruled. `travellers`, `pace` and `interestTags` are no longer sent.
 - A `PUBLIC_SHARE_FIELDS` constant holds the list; the D-42-n marker sits on it.
 - Tests as §7. `collaboration.test.js:188-234` is updated for the three removed fields and the added ones, each change named against its ruling.
-- Migration 042 only if Q-42-4 is ruled "a switch per link"; proven on a production copy first.
+- No migration (D-42-4).
 
 **Done when:** the backend suite passes, the privacy tests of §7 fail when a private field is added to the response by hand, and the current share page still renders against the new response in a browser.
 

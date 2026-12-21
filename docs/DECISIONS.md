@@ -306,3 +306,17 @@ Ruled in the planning discussion, from the owner's real London trip. Nothing is 
 - **D-40-35: Edward's rule against sending the owner's documents stays.** Owner ruling 2026-12-22, closes O-40-4. Trippy's MCP already accepts a document; the limit is Edward's own, in his repository, and is left for now. Do not build a workaround route on Trippy's side for it.
 - **D-40-36: Today should show a journey as Plan does.** Owner ruling 2026-12-22, closes O-40-5 as a direction: leaving the journey out of Today would make a travel day look disconnected. It needs its own design and plan; until then Today reads stop rows as before.
 - **D-40-37: the co-pilot button hides while any sheet is open.** Owner ruling 2026-12-22, closes O-40-6: it has no use behind a sheet. `ModalShell`'s open stack drives it; full-screen panels above it (Discovery, the document viewer) already cover it. Marked in `pages/TripPage.jsx`.
+
+### Public share page — owner rulings (2026-12-22, Plan 42, pre-implementation)
+
+The owner ruled all eight questions of Plan 42 as recommended on 2026-12-22. Nothing is built; W0 (verification) and W1 (mockup) come first. The plan's §3.6 is the full field list.
+
+- **D-42-1: the shared page opens as an outline and a day opens in place.** One row per day, grouped by city, every day closed; a tap opens a day under its row; "Open all days" gives the long read. Not one day at a time, and not every day open with a jump bar.
+- **D-42-2: a stranger may read a transport booking's route, times, airline and number, and nothing else of it.** Kind, origin and destination as city or station names, departure and arrival date and time, layover city and length, airline name, flight or train number. Never the confirmation reference, seat, cabin, coach, seat class, baggage, terminal, or any other named detail.
+- **D-42-3: a stranger may read the hotel's name and its nights.** As the page already showed. The check-in clock time is no longer sent.
+- **D-42-4: one fixed rule for every share link.** No per-link switch and no migration for one. Do not add a setting to a link without a new ruling.
+- **D-42-5: photos appear only inside an open day,** on Plan's place card, loaded lazily. The outline carries none.
+- **D-42-6: the Trips Home route cover heads the shared page when the trip has two or more located places.** A one-city trip gets a type-only masthead.
+- **D-42-7: a visitor gets the quiet Navigate icon on an open place card,** under D-24-7: nothing is drawn when the link cannot be built correctly.
+- **D-42-8: a place's note stays public, and the share window says so** in one line. A booking's own note stays withheld.
+- **Standing rule from these:** the public share response is built from a written list of fields (`PUBLIC_SHARE_FIELDS`), never by copying a booking and leaving things out, and a test fails on any field not on the list. `travellers`, `pace` and `interestTags` stop being sent.
