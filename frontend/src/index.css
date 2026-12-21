@@ -1778,3 +1778,11 @@ button.logistics-card:active {
   .plan-line-title { font-size: 20px; }
   .plan-line-body { font-size: 17px; }
 }
+
+/* Plan 42 W3 — the shared page: masthead, outline, day rows and the desktop two panes (components/share). */
+/* end of the shared page's outline styles */
+
+/* The two blocks are kept apart so each can be read on its own. */
+
+/* Plan 42 W3 — the shared page: an open day, its place cards and transport text (components/share). */
+/* end of the shared page's open-day styles */
