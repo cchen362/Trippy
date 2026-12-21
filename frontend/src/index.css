@@ -1780,6 +1780,60 @@ button.logistics-card:active {
 }
 
 /* Plan 42 W3 — the shared page: masthead, outline, day rows and the desktop two panes (components/share). */
+/* The page. body already pads left and right by the safe areas, so only the bottom is added here. */
+.share-page { padding: 28px 16px calc(36px + var(--safe-bottom)); }
+
+.share-eye { margin-bottom: 14px; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.28em; text-transform: uppercase; }
+.share-eye.is-gold { color: var(--gold); }
+.share-eye.is-mute { color: var(--cream-mute); }
+.share-title { color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-weight: 400; font-size: 34px; line-height: 1.08; }
+.share-line { margin-top: 10px; color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-size: 18px; line-height: 1.35; }
+.share-cover { display: block; width: 100%; height: auto; margin-top: 14px; }
+.share-mast { padding-bottom: 22px; }
+
+.share-city { margin-top: 22px; }
+.share-city-head { color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-weight: 400; font-size: 24px; line-height: 1.15; }
+.share-city-nights { color: var(--cream-mute); font-family: 'DM Mono', monospace; font-style: normal; font-size: 11px; letter-spacing: 0.2em; text-transform: uppercase; }
+.share-city-stay { margin-top: 3px; color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-size: 16px; line-height: 1.3; }
+.share-days { margin-top: 8px; border-top: 1px solid var(--ink-border); }
+.share-day { border-bottom: 1px solid var(--ink-border); }
+.share-day-row { display: grid; grid-template-columns: 62px minmax(0, 1fr) 44px; column-gap: 8px; align-items: start; width: 100%; padding: 12px 0; min-height: 52px; text-align: left; }
+.share-day.is-free .share-day-row { grid-template-columns: 62px minmax(0, 1fr); }
+.share-day.is-free .share-day-line { color: var(--cream-mute); }
+button.share-day-row:hover .share-day-chev { color: var(--cream); }
+.share-day-date { padding-top: 4px; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.16em; line-height: 1.3; text-transform: uppercase; white-space: nowrap; }
+.share-day-text { display: block; min-width: 0; }
+.share-day-line { display: block; color: var(--cream); font-family: 'Cormorant Garamond', serif; font-size: 18px; line-height: 1.3; }
+.share-day-names { display: block; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cream-mute); font-family: 'Cormorant Garamond', serif; font-size: 15px; line-height: 1.3; }
+.share-day-chev { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -10px 0 -10px 0; color: var(--cream-mute); transition: transform 200ms, color 160ms; }
+.share-day.is-open > .share-day-row .share-day-chev { transform: rotate(180deg); }
+.share-today-dot { display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 50%; background: var(--gold); vertical-align: 1px; }
+.share-today-word { display: block; margin-top: 2px; color: var(--gold); font-style: normal; font-size: 10px; letter-spacing: 0.22em; }
+.share-day.is-chosen { background: rgba(240,234,216,0.045); box-shadow: inset 2px 0 var(--ink-border-strong); }
+.share-day.is-chosen .share-day-line { color: var(--cream); }
+.share-day-row:focus-visible { outline: 1px solid var(--gold-line); outline-offset: -1px; }
+
+.share-day-panel { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows 220ms ease, opacity 220ms ease; }
+.share-day-panel.is-shown { grid-template-rows: 1fr; opacity: 1; }
+.share-day-panel-in { min-height: 0; overflow: hidden; }
+.share-day-body { padding: 6px 0 22px; }
+@media (prefers-reduced-motion: reduce) { .share-day-panel, .share-day-chev { transition: none; } }
+
+.share-all { display: block; min-height: 44px; margin-top: 18px; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.24em; text-transform: uppercase; }
+.share-all:hover { color: var(--cream); }
+.share-foot { margin-top: 22px; color: var(--cream-mute); font-family: 'Cormorant Garamond', serif; font-size: 15px; line-height: 1.3; }
+
+/* Desktop: two panes, the outline sticky on the left, the chosen day on the right (D-42-1). */
+.share-day-eye { color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.24em; text-transform: uppercase; }
+.share-day-city { margin-top: 8px; color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-weight: 400; font-size: 30px; line-height: 1.1; }
+@media (min-width: 1024px) {
+  .share-page { padding: 40px 40px calc(56px + var(--safe-bottom)); }
+  .share-desk { display: grid; grid-template-columns: 380px minmax(0, 640px); column-gap: 64px; justify-content: center; align-items: start; }
+  .share-left { position: sticky; top: 0; max-height: 100dvh; overflow-y: auto; }
+  .share-right { padding-top: 6px; }
+  .share-desk .share-day-row { cursor: default; }
+  .share-desk .share-day-chev { transform: rotate(-90deg); }
+}
 /* end of the shared page's outline styles */
 
 /* The two blocks are kept apart so each can be read on its own. */
