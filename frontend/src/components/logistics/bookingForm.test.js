@@ -224,7 +224,7 @@ describe('hotel detailsJson geo fields round-trip', () => {
 describe('More details group (D-40-8)', () => {
   it('lists each type\'s details minus the keys its main form edits', () => {
     expect(moreDetailKeys('flight')).toEqual([
-      'operatedBy', 'arrivalTerminal', 'cabin', 'seat', 'aircraft', 'baggage', 'ticketNumber',
+      'operatedBy', 'arrivalTerminal', 'cabin', 'fare', 'seat', 'aircraft', 'baggage', 'ticketNumber',
       'loyaltyNumber', 'agentReference', 'note',
     ]);
     expect(moreDetailKeys('train')).toEqual(['coach', 'seat', 'ticketNumber', 'agentReference', 'note']);

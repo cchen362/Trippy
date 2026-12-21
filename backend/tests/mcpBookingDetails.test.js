@@ -164,6 +164,14 @@ describe('get_trip bookings and the apply result (D-40-4, D-40-6)', () => {
     expect(JSON.stringify(booking)).not.toMatch(/facts|quote/i);
   });
 
+  it('a flight holds cabin and fare as two named details, with no unlisted-key issue (D-40-18)', async () => {
+    const prepared = await prepare([flight({ detailsJson: { cabin: 'Business', fare: 'Flex' } })]);
+    expect(prepared.structuredContent.issues.some((i) => i.code === 'details_not_shown')).toBe(false);
+    await client.callTool({ name: 'apply_draft', arguments: { draftId: prepared.structuredContent.draftId } });
+    const { structuredContent } = await client.callTool({ name: 'get_trip', arguments: { tripId: trip.id, include: ['bookings'] } });
+    expect(structuredContent.bookings[0].details).toEqual({ carrierCode: 'EK', flightNumber: '007', cabin: 'Business', fare: 'Flex' });
+  });
+
   it('a stored airlineName wins and a non-flight has no airlineName', async () => {
     const prepared = await prepare([
       flight({ detailsJson: { airlineName: 'Emirates SkyCargo' } }),

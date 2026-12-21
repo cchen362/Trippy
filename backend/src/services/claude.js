@@ -208,7 +208,7 @@ Rules:
 8. Ground transfers, car rentals, tour tickets, event tickets, and anything that does not fit flight/train/bus/ferry/hotel should use type "other" with a descriptive title (e.g. "Airport transfer — Chengdu Shuangliu to hotel").
 9. Put the airline code in \`details.carrierCode\` and only the number in \`details.flightNumber\`.
 10. Each input file is labelled "File n of N". In \`sourceFiles\`, list the number of every file the booking's details were read from: one number when a booking comes from one file, all of them when one booking is spread across several files, and the same number on several bookings when one file holds several bookings.
-11. Put every booking detail the input prints under its own \`details\` key, as printed: for a flight the arrival terminal, cabin and fare, seat, aircraft, baggage allowance, ticket number, frequent-flyer number and, when another airline flies it, the operating airline; for a train, bus or ferry the class, coach and seat; for a hotel the room type, meal plan and phone number; and a travel agent's own reference in \`agentReference\`. A detail printed once for several legs belongs to each leg it covers. Write "" for a detail the input does not print.
+11. Put every booking detail the input prints under its own \`details\` key, as printed: for a flight the arrival terminal, cabin, fare, seat, aircraft, baggage allowance, ticket number, frequent-flyer number and, when another airline flies it, the operating airline; for a train, bus or ferry the class, coach and seat; for a hotel the room type, meal plan and phone number; and a travel agent's own reference in \`agentReference\`. A detail printed once for several legs belongs to each leg it covers. Write "" for a detail the input does not print.
 12. Do not explain your reasoning in prose.`;
 
 function deepFreeze(value) {
@@ -239,12 +239,13 @@ const EXTRACTION_BOOKING_TYPES = Object.freeze(['flight', 'train', 'bus', 'ferry
 export const EXTRACTION_FILE_NUMBERS = Object.freeze([1, 2, 3, 4]);
 
 // The `details` keys, in schema order. Every one is a required string in the schema.
-// D-40-13 (Plan 40): the last thirteen are the keys Plan 40 W0 measured; their wording is read from bookingDetails.js (D-40-8).
+// D-40-13 (Plan 40): the last fourteen are the thirteen keys Plan 40 W0 measured and fare; their wording is read from bookingDetails.js (D-40-8).
+// D-40-18 (Plan 40): cabin is the cabin only and fare is the fare type or booking class, two details.
 export const EXTRACTION_DETAIL_FIELDS = Object.freeze([
   'originCity', 'destinationCity', 'originCountryCode', 'destinationCountryCode', 'city', 'countryCode',
   'carrierCode', 'flightNumber', 'airlineName', 'trainNumber', 'originStation', 'destinationStation',
   'seatClass', 'address', 'localName', 'note',
-  'operatedBy', 'arrivalTerminal', 'cabin', 'seat', 'aircraft', 'baggage', 'ticketNumber', 'loyaltyNumber',
+  'operatedBy', 'arrivalTerminal', 'cabin', 'fare', 'seat', 'aircraft', 'baggage', 'ticketNumber', 'loyaltyNumber',
   'coach', 'roomType', 'board', 'phone', 'agentReference',
 ]);
 
@@ -257,7 +258,7 @@ export const EXTRACTION_CONFIDENCE_FIELDS = Object.freeze([
   'originCity', 'destinationCity', 'originCountryCode', 'destinationCountryCode',
   'city', 'countryCode', 'carrierCode', 'flightNumber', 'airlineName', 'trainNumber',
   'originStation', 'destinationStation', 'seatClass', 'address', 'localName',
-  'operatedBy', 'arrivalTerminal', 'cabin', 'seat', 'aircraft', 'baggage', 'ticketNumber', 'loyaltyNumber',
+  'operatedBy', 'arrivalTerminal', 'cabin', 'fare', 'seat', 'aircraft', 'baggage', 'ticketNumber', 'loyaltyNumber',
   'coach', 'roomType', 'board', 'phone', 'agentReference',
 ]);
 
@@ -371,6 +372,7 @@ export const EXTRACTION_OUTPUT_SCHEMA = deepFreeze({
             operatedBy: detailText('operatedBy'),
             arrivalTerminal: detailText('arrivalTerminal'),
             cabin: detailText('cabin'),
+            fare: detailText('fare'),
             seat: detailText('seat'),
             aircraft: detailText('aircraft'),
             baggage: detailText('baggage'),

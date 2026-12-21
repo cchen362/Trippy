@@ -10,6 +10,7 @@
 // `description` is the wording measured on the extraction eval in Plan 40 W0 (O-40-2) for the keys
 // that were new there and for seatClass. The extraction schema sends it verbatim for those keys, so a
 // change here changes the extraction request: the frozen-schema test fails until it is re-measured.
+// D-40-18 (Plan 40): cabin holds the cabin only and fare the fare type or booking class; both re-measured.
 
 export const BOOKING_DETAILS = Object.freeze({
   airlineName: Object.freeze({
@@ -34,7 +35,11 @@ export const BOOKING_DETAILS = Object.freeze({
   }),
   cabin: Object.freeze({
     label: 'Cabin',
-    description: 'Flight: the cabin and fare name as printed ("Business Flex", "Economy Classic").',
+    description: 'Flight: the cabin only, as printed ("Economy", "Premium Economy", "Business", "First"). The fare type or booking class goes in fare.',
+  }),
+  fare: Object.freeze({
+    label: 'Fare',
+    description: 'Flight: the fare type or booking class as printed, without the cabin: for "Business Flex" write Flex, for "Economy (X)" write X.',
   }),
   seat: Object.freeze({
     label: 'Seat',
@@ -106,7 +111,7 @@ const TRANSIT_DETAILS = Object.freeze([
 // The keys shown for each booking type, in display order (Plan 40 §3.1).
 export const DETAIL_KEYS_BY_TYPE = Object.freeze({
   flight: Object.freeze([
-    'airlineName', 'carrierCode', 'flightNumber', 'operatedBy', 'arrivalTerminal', 'cabin', 'seat',
+    'airlineName', 'carrierCode', 'flightNumber', 'operatedBy', 'arrivalTerminal', 'cabin', 'fare', 'seat',
     'aircraft', 'baggage', 'ticketNumber', 'loyaltyNumber', 'agentReference', 'note',
   ]),
   train: TRANSIT_DETAILS,

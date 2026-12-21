@@ -1517,6 +1517,12 @@ describe('default request bodies are byte-identical (Plan 30 W0)', () => {
     expect(body.system).toContain('11. Put every booking detail the input prints under its own `details` key');
     expect(body.system).toContain('12. Do not explain your reasoning in prose.');
     expect(body.output_config.format.schema.$defs.booking.required).toContain('sourceFiles');
+    // Plan 40 D-40-18: deliberate move — cabin split into cabin + fare (structure asserted first, sha256 re-captured).
+    expect(body.system).toContain('arrival terminal, cabin, fare, seat,');
+    const bookingDetails = body.output_config.format.schema.$defs.booking.properties.details;
+    expect(bookingDetails.required.indexOf('fare')).toBe(bookingDetails.required.indexOf('cabin') + 1);
+    expect(Object.keys(bookingDetails.properties).indexOf('fare')).toBe(Object.keys(bookingDetails.properties).indexOf('cabin') + 1);
+    expect(bookingDetails.properties.fare).toEqual({ type: 'string', description: BOOKING_DETAILS.fare.description });
     // Plan 40 W1: deliberate move — the 13 named details and rule 11 (D-40-13), structure asserted first, sha256 re-captured.
     // Plan 34 W1: the fourth deliberate move off the W0 pin — the D-34-1 schema contract and the §4.3 prompt (structure asserted first, sha256 re-captured).
     expect(Object.keys(body)).toEqual(['model', 'max_tokens', 'output_config', 'system', 'messages']);
@@ -1528,7 +1534,7 @@ describe('default request bodies are byte-identical (Plan 30 W0)', () => {
     expect(body.output_config.format.schema).toBe(EXTRACTION_OUTPUT_SCHEMA);
     expect(body.system).toBe(EXTRACTION_SYSTEM);
     expect(body).not.toHaveProperty('thinking');
-    expect(sha256(body)).toBe('37f35ae47fbdc3db81df3572b02c8b65b7abea293b50c8d6083b6fd535538a48');
+    expect(sha256(body)).toBe('f492257980eb2123a8980d2157f505c513c41365172896d69a777f9b803f4271');
   });
 
   it('extractBookings rolled back to Sonnet 4.6 sends the same contract with no effort (Plan 30 W4 rollback, D-34-6)', async () => {
@@ -1543,7 +1549,7 @@ describe('default request bodies are byte-identical (Plan 30 W0)', () => {
     expect(body.output_config.format.schema).toBe(EXTRACTION_OUTPUT_SCHEMA);
     expect(body.system).toBe(EXTRACTION_SYSTEM);
     expect(body).not.toHaveProperty('thinking');
-    expect(sha256(body)).toBe('8f695b8d31dfea3119c383dae9fe8b8b0cf29afac92c2a149e6e515425231767');
+    expect(sha256(body)).toBe('be789bd37c465f5b214e82dd11184b9fba2f5659053945035eedf46f23782d2d');
   });
 
   it('generatePhotoDescriptor', async () => {
@@ -2204,9 +2210,9 @@ describe('extraction output schema budget (D-34-5)', () => {
     expect(unions.length).toBeLessThanOrEqual(16);
   });
 
-  it('details requires all 29 keys as strings, and every pattern accepts ""', () => {
+  it('details requires all 30 keys as strings, and every pattern accepts ""', () => {
     expect(details.required).toEqual(EXTRACTION_DETAIL_FIELDS);
-    expect(EXTRACTION_DETAIL_FIELDS).toHaveLength(29);
+    expect(EXTRACTION_DETAIL_FIELDS).toHaveLength(30);
     expect(Object.keys(details.properties)).toEqual(EXTRACTION_DETAIL_FIELDS);
     for (const prop of Object.values(details.properties)) {
       expect(prop.type).toBe('string');
@@ -2217,7 +2223,7 @@ describe('extraction output schema budget (D-34-5)', () => {
   it('lists every confidence field name once, and the details keys it can be unsure of are among them', () => {
     const enumList = EXTRACTION_OUTPUT_SCHEMA.$defs.booking.properties.fieldConfidence.items.properties.field.enum;
     expect(enumList).toEqual(EXTRACTION_CONFIDENCE_FIELDS);
-    expect(new Set(enumList).size).toBe(39);
+    expect(new Set(enumList).size).toBe(40);
     // D-40-13: every details key the reader can fill is a name it can be unsure of.
     for (const key of EXTRACTION_DETAIL_FIELDS.filter((k) => k !== 'note')) expect(enumList).toContain(key);
     for (const key of ['originCity', 'carrierCode', 'flightNumber', 'localName']) expect(enumList).toContain(key);
@@ -2317,15 +2323,16 @@ describe('extraction file provenance (Plan 38 D-38-1/D-38-2)', () => {
 });
 
 describe('extraction prompt text (Plan 34 §4.3)', () => {
+  // Plan 40 D-40-18: deliberate move — cabin split into cabin + fare (structure asserted first, sha256 re-captured).
   // Plan 40 W1: deliberate move — rule 11 (the named booking details, D-40-13) is new, the reasoning line is now 12. The text is the one Plan 40 W0 measured.
   it('pins the prompt text', () => {
-    expect(createHash('sha256').update(EXTRACTION_SYSTEM).digest('hex')).toBe('508727c868cca1df2c26ec896defe2a3f8f1e86d318e337248441191d62eb6f2');
+    expect(createHash('sha256').update(EXTRACTION_SYSTEM).digest('hex')).toBe('3de0efe84b9d7f55d2e82417acea59138b1e5dfe088cd6f2c2feecf58a7c9e1d');
   });
 
   it('pins the schema the W0 eval measured, and sends the detail wording from bookingDetails.js (D-40-8, D-40-13)', () => {
-    expect(createHash('sha256').update(JSON.stringify(EXTRACTION_OUTPUT_SCHEMA)).digest('hex')).toBe('e26f448a0c80aff5e23f44c69d14af6090d4fe4a5a0a67ca6c9a13177fc9f7a6');
+    expect(createHash('sha256').update(JSON.stringify(EXTRACTION_OUTPUT_SCHEMA)).digest('hex')).toBe('9d83a4e3f5ece82ae1175a9589c539132a77b64926779008a81f426a267075fb');
     const props = EXTRACTION_OUTPUT_SCHEMA.$defs.booking.properties.details.properties;
-    for (const key of ['operatedBy', 'arrivalTerminal', 'cabin', 'seat', 'aircraft', 'baggage', 'ticketNumber', 'loyaltyNumber', 'coach', 'roomType', 'board', 'phone', 'agentReference', 'seatClass']) {
+    for (const key of ['operatedBy', 'arrivalTerminal', 'cabin', 'fare', 'seat', 'aircraft', 'baggage', 'ticketNumber', 'loyaltyNumber', 'coach', 'roomType', 'board', 'phone', 'agentReference', 'seatClass']) {
       expect(props[key]).toEqual({ type: 'string', description: BOOKING_DETAILS[key].description });
     }
   });
