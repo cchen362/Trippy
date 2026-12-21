@@ -6,8 +6,6 @@ import { config } from '../config.js';
 
 const router = Router();
 
-router.use(authLimiter);
-
 const COOKIE_OPTS = (isProd) => ({
   httpOnly: true,
   secure: isProd,
@@ -19,7 +17,7 @@ router.get('/status', (req, res) => {
   res.json({ needsSetup: authService.needsSetup() });
 });
 
-router.post('/setup', (req, res, next) => {
+router.post('/setup', authLimiter, (req, res, next) => {
   try {
     if (!authService.needsSetup()) return res.status(409).json({ error: 'Already set up' });
     const { username, password, displayName } = req.body;
@@ -30,7 +28,7 @@ router.post('/setup', (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-router.post('/register', (req, res, next) => {
+router.post('/register', authLimiter, (req, res, next) => {
   try {
     const { username, password, displayName, inviteCode } = req.body;
     if (!username || !password || !displayName || !inviteCode) return res.status(400).json({ error: 'Missing fields' });
@@ -40,7 +38,7 @@ router.post('/register', (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-router.post('/login', (req, res, next) => {
+router.post('/login', authLimiter, (req, res, next) => {
   try {
     const { username, password } = req.body;
     if (!username || !password) return res.status(400).json({ error: 'Missing fields' });
