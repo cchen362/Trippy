@@ -1,83 +1,130 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useTripContext } from './TripPage.jsx';
-import { useMapData } from '../hooks/useMapData.js';
+import { useMapConfig } from '../hooks/useMapConfig.js';
+import { useDocumentFacts } from '../hooks/useDocumentFacts.js';
 import { computeToday } from '../utils/todayModel.js';
-import { localIso } from '../utils/date.js';
-import HeroCard from '../components/today/HeroCard.jsx';
-import UpcomingRow from '../components/today/UpcomingRow.jsx';
-import TonightCard from '../components/today/TonightCard.jsx';
-import CollapsedRow from '../components/today/CollapsedRow.jsx';
-import { dayDisplayLabel } from '../utils/dayGeo.js';
+import { todayNow } from '../utils/todayClock.js';
+import NowBlock from '../components/today/NowBlock.jsx';
+import NextFixedLine from '../components/today/NextFixedLine.jsx';
+import DueLine from '../components/today/DueLine.jsx';
+import TodayRail from '../components/today/TodayRail.jsx';
+import TodayLines from '../components/today/TodayLines.jsx';
+import TodayBookingSheet from '../components/today/TodayBookingSheet.jsx';
+import { clockIn, dayEyebrow } from '../components/today/todayText.js';
 
+// Today exists only while a trip is live (by the device's date, F-41-1); otherwise it is Plan.
 export default function TodayTab() {
-  const { trip, days, bookings, live } = useTripContext();
-  const { mapConfig, mapConfigByDay } = useMapData(trip?.id);
-  const [now, setNow] = useState(() => new Date());
+  const { live } = useTripContext();
+  if (!live) return <Navigate to="../plan" replace />;
+  return <TodayScreen />;
+}
+
+// Plan 41 W3: one day, for living it. What is shown is decided wholly by computeToday (utils/todayModel.js), whose
+// JSDoc is the contract; nothing here re-filters or re-orders what the model returns.
+function TodayScreen() {
+  const { trip, days, bookings, journeys = [], stopActions, bookingActions, refresh } = useTripContext();
+  // F-41-32: the day's map provider comes from /map-config, which the service worker keeps for offline use.
+  const { mapConfig, mapConfigByDay } = useMapConfig(trip.id);
+  // D-41-6: conditions and Due come from the documents' facts; Today never shows their "Reading…" state (section 3.6).
+  const documentFacts = useDocumentFacts(trip.id);
+  // D-41-2: the model keeps the trip's clock; todayNow() is the real time (a dev-only override in development).
+  const [now, setNow] = useState(() => todayNow());
+  const [openBooking, setOpenBooking] = useState(null);
+  const [sheetUsed, setSheetUsed] = useState(false);
+  const [tickingId, setTickingId] = useState(null);
 
   useEffect(() => {
-    const interval = setInterval(() => setNow(new Date()), 60_000);
+    const interval = setInterval(() => setNow(todayNow()), 60_000);
     return () => clearInterval(interval);
   }, []);
 
-  const model = useMemo(() => computeToday(days, bookings, now), [days, bookings, now]);
+  const model = useMemo(
+    () => computeToday({ days, bookings, journeys, factsByBooking: documentFacts.factsByBooking, now }),
+    [days, bookings, journeys, documentFacts.factsByBooking, now],
+  );
 
-  if (!live) return <Navigate to="../plan" replace />;
+  const dayMapConfig = (model.day && mapConfigByDay[model.day.id]) || mapConfig;
 
-  const todayIso = localIso(now);
-  const todayDay = days.find((d) => d.date === todayIso);
-  const todayMapConfig = mapConfigByDay[todayDay?.id] ?? mapConfig;
-  const dayIndex = todayDay ? todayDay.dayIndex : null;
-  const cityLabel = dayDisplayLabel(todayDay) || trip.destinations?.[0] || '';
-  const weekday = new Date(`${todayIso}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short' });
+  const showBooking = (booking) => {
+    if (!booking) return;
+    setSheetUsed(true);
+    setOpenBooking(booking);
+  };
 
-  const tonightStop = model.tonight
-    ? days.flatMap((d) => d.stops).find((s) => s.bookingId === model.tonight.id) || null
-    : null;
+  // D-41-7: a tick is one stop write through useStops; it is not optimistic, so the screen moves on only once the
+  // trip has been read again, and a failed save leaves the place unticked.
+  const handleTick = async (item, done) => {
+    if (!item?.stop) return;
+    setTickingId(item.id);
+    try {
+      await stopActions.updateStop(item.stop.id, { done });
+    } catch (err) {
+      // useStops already put the failure on TripPage's shared banner (onError); log it here too so it is never silent.
+      console.error('[today] tick failed:', err);
+    } finally {
+      setTickingId(null);
+    }
+  };
+
+  const clock = clockIn(now, model.here.zone);
+  const where = model.here.city ? `${clock} in ${model.here.city}` : clock;
+  const nowKey = model.now ? `${model.now.kind}-${model.now.id}-${model.now.phase || ''}` : 'none';
 
   return (
-    <div className="max-w-xl mx-auto pb-24">
-      <div className="mb-5">
-        <p className="font-mono text-[11px] tracking-[0.28em] uppercase" style={{ color: 'var(--cream-mute)' }}>
-          {weekday}{dayIndex != null ? ` · Day ${dayIndex + 1} of ${days.length}` : ''}
-        </p>
-        {cityLabel && (
-          <p className="font-display italic text-2xl" style={{ color: 'var(--cream)' }}>
-            {cityLabel}
-          </p>
-        )}
+    <div className="td max-w-xl mx-auto lg:max-w-none pb-24">
+      <div className="td-col">
+        <header className="td-head">
+          {model.day && <p className="td-eyebrow">{dayEyebrow(model.day.date, model.dayIndex, model.dayCount)}</p>}
+          <h1 className="td-title">{model.header.title || trip.title}</h1>
+          <p className="td-clock">{where}</p>
+        </header>
+
+        {!model.day && <p className="td-calm is-lead">Nothing on the trip&rsquo;s clock today.</p>}
+        {model.calm === 'nothing-fixed' && <p className="td-calm is-lead">Nothing fixed today.</p>}
+
+        <NowBlock
+          key={nowKey}
+          item={model.now}
+          now={now}
+          muteEyebrow={Boolean(model.nextFixed?.soon)}
+          mapConfig={dayMapConfig}
+          onOpenBooking={showBooking}
+          onTick={(item) => handleTick(item, true)}
+          ticking={tickingId != null && tickingId === model.now?.id}
+        />
+        {model.day && !model.now && !model.calm && <p className="td-calm is-lead">Nothing else on the clock today.</p>}
+        <NextFixedLine nextFixed={model.nextFixed} />
+        {model.day && <DueLine due={model.due} dayDate={model.day.date} />}
       </div>
 
-      <CollapsedRow items={model.collapsed} mapConfig={todayMapConfig} />
+      <div className="td-col td-side">
+        <TodayRail
+          earlier={model.earlier}
+          rest={model.rest}
+          restZoneLabel={model.restZoneLabel}
+          calm={model.calm}
+          here={model.here}
+          dayDate={model.day?.date}
+          onOpenBooking={showBooking}
+          onTick={handleTick}
+          tickingId={tickingId}
+        />
+        <TodayLines tonight={model.tonight} tomorrow={model.tomorrow} mapConfig={dayMapConfig} onOpenBooking={showBooking} />
+      </div>
 
-      {model.hero ? (
-        <div className="mb-5">
-          <HeroCard item={model.hero} mapConfig={todayMapConfig} />
-        </div>
-      ) : (
-        <p className="font-body italic text-lg mb-5" style={{ color: 'var(--cream-dim)' }}>
-          Free day — nothing on the clock.
-        </p>
-      )}
-
-      {model.upcoming.length > 0 && (
-        <div className="mb-5">
-          {model.upcoming.map((item) => (
-            <UpcomingRow key={`${item.kind}-${item.id}`} item={item} mapConfig={todayMapConfig} />
-          ))}
-        </div>
-      )}
-
-      {/* When the hotel itself is the hero (no other anchors left today), the
-          hero card already covers it — avoid rendering the same booking twice. */}
-      {model.tonight && model.hero?.kind !== 'hotel' && (
-        <TonightCard booking={model.tonight} stop={tonightStop} mapConfig={todayMapConfig} />
-      )}
-
-      {model.tomorrowFirst && (
-        <p className="font-body italic text-sm mt-4" style={{ color: 'var(--cream-mute)' }}>
-          Tomorrow starts at {model.tomorrowFirst.time} — {model.tomorrowFirst.title}
-        </p>
+      {sheetUsed && (
+        <TodayBookingSheet
+          trip={trip}
+          day={model.day}
+          booking={openBooking}
+          onSelect={setOpenBooking}
+          bookings={bookings}
+          journeys={journeys}
+          bookingActions={bookingActions}
+          refresh={refresh}
+          documentFacts={documentFacts}
+        />
       )}
     </div>
   );

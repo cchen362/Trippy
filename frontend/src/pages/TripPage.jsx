@@ -22,6 +22,7 @@ import { useTrip } from '../hooks/useTrip.js';
 import { bookingsApi } from '../services/bookingsApi.js';
 import { tripsApi } from '../services/tripsApi.js';
 import { tripIsLive } from '../utils/tripStatus.js';
+import { todayNow } from '../utils/todayClock.js';
 import { contextForRoute } from '../utils/copilotContext.js';
 import { discoveryCountryForDay } from '../utils/dayGeo.js';
 
@@ -38,9 +39,9 @@ export default function TripPage() {
   const [pageError, setPageError] = useState(null);
   const reportError = useCallback((err, fallback) => setPageError(err?.message || fallback), []);
   // Plan 21 D3 CONTRACT: useStops opts into the shared page banner via onError; useBookings does NOT.
-  // Four stop call sites depend on this banner surfacing their failures — do not remove onError
+  // Five stop call sites depend on this banner surfacing their failures — do not remove onError
   // without re-homing them: PlanTab.handleReorder, PlanTab.handleDeleteStop,
-  // StopCard.handleNoteBlur, TransitStop.handleNoteBlur.
+  // StopCard.handleNoteBlur, TransitStop.handleNoteBlur, TodayTab.handleTick.
   const stopActions = useStops({ onChanged: tripState.refresh, onError: reportError });
   const bookingActions = useBookings({ tripId, onChanged: tripState.refresh });
   const copilotState = useCopilot(tripId);
@@ -140,7 +141,9 @@ export default function TripPage() {
     );
   }
 
-  const isLive = tripIsLive(tripState.trip);
+  // Plan 41 W3: the dev clock (todayNow, DEV only) also decides whether the trip is live, so a browser put at a
+  // moment of a future trip shows its Today tab; in production todayNow() is the real time, as before.
+  const isLive = tripIsLive(tripState.trip, todayNow());
 
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'var(--ink-deep)' }}>
