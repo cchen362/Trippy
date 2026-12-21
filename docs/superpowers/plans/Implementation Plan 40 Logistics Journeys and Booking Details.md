@@ -312,7 +312,7 @@ Production run (2026-12-21, owner go-ahead in chat):
 - The dry run in the container opened `/app/data/trippy.db` and matched the rehearsal line for line: 21 read, 9 changed, 0 conflicts. `--apply` wrote 9; a second run reported "already correct".
 - Read back in the container through `formatBooking` and `namedDetailsOf` (the `get_trip` shape): EK 355, EK007, EK010 and EK352 resolve `airlineName` "Emirates" and hold `carrierCode` EK, their `flightNumber`, `cabin` Business and `fare` Flex. EK 355 holds terminal `1` and `arrivalTerminal` `3`. EK010 keeps `North`. The `stops` table and every other booking column are identical to the pre-apply backup.
 
-- **F-40-19 — The flight card ignores the resolved airline name.** `FlightBookingCard.jsx` builds its eyebrow from `detailsJson.airlineName`, not the `airlineName` the booking mapper now resolves (§3.1: "so the cards, the sheet and the Plan row agree"). EK007, EK010 and EK352 therefore still read "FLIGHT" on their cards. It is one line, and W3 rebuilds the cards; it is listed so the owner's pass is not surprised by it.
+- **F-40-19 — The flight card ignores the resolved airline name.** `FlightBookingCard.jsx` builds its eyebrow from `detailsJson.airlineName`, not the `airlineName` the booking mapper now resolves (§3.1: "so the cards, the sheet and the Plan row agree"). EK007, EK010 and EK352 therefore still read "FLIGHT" on their cards. It is one line, and W3 rebuilds the cards. **Owner ruling 2026-12-21: fixed as part of the W3 card redesign, not as a separate deploy.** W3's cards read the resolved `airlineName`.
 
 ### W2 — Design
 
@@ -320,6 +320,7 @@ Production run (2026-12-21, owner go-ahead in chat):
 - Each shown at 375px and desktop, at its sparsest (a low-cost flight: route, times, reference) and its fullest (the London data).
 - Built on `frontend/src/index.css` tokens only, and on the obsidian booking-card material Plan 16 set.
 - F-40-13 is put to the owner with the two options drawn.
+- **Owner feedback on the live sheet (2026-12-21, after Deploy A), an input to the sheet design.** "Barebone and uninspiring", and the details recorded in W1b are visible only inside Edit Booking. On EK 355 the live sheet shows: an eyebrow `FLIGHT` and the title `EK 355`; `Start` and `End` as raw `2027-01-23 21:00` strings; `Origin` `SIN - Singapore Changi` and `Destination` `DXB - Dubai` as stored strings; `Reference` `DEMO01`; a `Costs` heading with only `Add cost`; then Attach, Edit booking and Delete booking. It shows no airline, no terminal (EK 355 holds T1 → T3), no cabin, fare, seat or aircraft, no duration, and nothing of the journey it belongs to. The mockup shows this booking at its fullest against that baseline.
 
 **Orchestrator:** Fable 5.2 at high effort, no coding subagent. This wave is design judgement, and the mockup is the deliverable.
 
