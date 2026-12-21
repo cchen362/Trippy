@@ -211,7 +211,7 @@ button.logistics-card:hover .logistics-card-affordance { color: var(--cream-dim)
   padding: 0.9rem 1rem; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase;
 }
 .modal-danger-text { color: #e05a5a; }
-.modal-shell-footer { border-top: 1px solid var(--ink-border); background: var(--ink-surface); padding: 1rem 1.25rem; }
+.modal-shell-footer { border-top: 1px solid var(--obsidian-divider); background: transparent; padding: 1rem 1.25rem; } /* D-40-20; was --ink-border over --ink-surface */
 .timeline-drag-handle {
   display: grid; grid-template-columns: repeat(2, 4px); place-content: center; gap: 3px;
   min-width: 44px; min-height: 44px; padding: 10px; touch-action: none; user-select: none; cursor: grab;
@@ -219,11 +219,13 @@ button.logistics-card:hover .logistics-card-affordance { color: var(--cream-dim)
 .timeline-drag-handle i { width: 4px; height: 4px; border-radius: 50%; background: rgba(240,234,216,0.3); }
 .trip-card-overlay { background: linear-gradient(100deg, rgba(13,11,9,0.92) 0%, rgba(13,11,9,0.36) 65%, rgba(13,11,9,0.08) 100%); }
 
-/* ModalShell.jsx, written out as plain CSS (it is Tailwind utilities in the component). */
+/* ModalShell.jsx, written out as plain CSS (it is Tailwind utilities in the component).
+   D-40-20: the panel wears the obsidian material. Before Plan 40 it was flat --ink-surface with an --ink-border edge. */
 .modal-shell-panel {
   container: sheet / inline-size;
   width: 100%; display: flex; flex-direction: column;
-  border: 1px solid var(--ink-border); border-radius: 16px 16px 0 0; background: var(--ink-surface);
+  border: 1px solid var(--obsidian-border); border-radius: 16px 16px 0 0;
+  background: var(--obsidian-surface); box-shadow: var(--shadow-deep);
   overflow: hidden;
 }
 .modal-shell-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 20px 20px 20px; }
@@ -327,10 +329,10 @@ button.logistics-card:hover .logistics-card-affordance { color: var(--cream-dim)
 }
 .booking-sheet-lede { margin-bottom: 16px; color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-size: 17px; line-height: 1.4; }
 .booking-sheet-grid { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: 22px; }
+/* The sheet is the card's own material (D-40-20), so the schedule has no box: hairlines hold it. */
 .booking-sheet-schedule {
-  position: relative; padding: 20px 16px 18px;
-  border: 1px solid var(--obsidian-border); border-radius: 10px;
-  background: var(--obsidian-surface); box-shadow: var(--obsidian-shadow);
+  position: relative; padding: 20px 0 18px;
+  border-top: 1px solid var(--obsidian-divider); border-bottom: 1px solid var(--obsidian-divider);
 }
 .booking-sheet-section { margin-top: 24px; }
 
@@ -368,6 +370,8 @@ button.logistics-card:hover .logistics-card-affordance { color: var(--cream-dim)
 .booking-figure-label { margin-bottom: 7px; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.22em; line-height: 1; text-transform: uppercase; }
 .booking-figure-value { color: var(--cream); font-family: 'DM Mono', monospace; font-size: 20px; font-weight: 500; letter-spacing: 0.02em; line-height: 1.1; }
 .booking-rows { border-top: 1px solid var(--ink-border); }
+/* With no large figures above them the rows follow the schedule's own hairline, so they draw none. */
+.booking-rows:first-child { border-top: 0; }
 .booking-row { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 12px 0; border-bottom: 1px solid var(--ink-border); }
 .booking-row-label { flex-shrink: 0; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.22em; line-height: 1.3; text-transform: uppercase; }
 .booking-row-value { min-width: 0; color: var(--cream); font-family: 'DM Mono', monospace; font-size: 14px; font-weight: 500; letter-spacing: 0.02em; line-height: 1.3; text-align: right; overflow-wrap: anywhere; }
@@ -401,6 +405,7 @@ button.logistics-card:hover .logistics-card-affordance { color: var(--cream-dim)
 @container sheet (min-width: 600px) {
   /* Desktop: schedule on the left, what you hold on the right. */
   .booking-sheet-grid.has-details { grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); column-gap: 28px; align-items: start; }
+  .has-details > .booking-sheet-schedule { padding: 4px 28px 4px 0; border-top: 0; border-bottom: 0; border-right: 1px solid var(--obsidian-divider); }
   .booking-sheet-actions { grid-template-columns: auto auto; justify-content: end; }
   .booking-sheet-btn { padding: 0 22px; }
 }
@@ -536,28 +541,25 @@ button.logistics-card:hover .logistics-card-affordance { color: var(--cream-dim)
 .mk-today .t-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-top: 24px; }
 /* ==========================================================================
    E. SHEET MATERIAL (section 4): which of Trippy's existing materials the
-   shared sheet frame wears. No new colour: every value is a token above.
+   shared sheet frame wears. Ruled: obsidian, on every sheet (D-40-20).
    ========================================================================== */
 /* Today's form classes, copied from index.css, so the form frames are faithful. */
 .modal-label { display: block; margin-bottom: 0.5rem; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; }
 .modal-input { width: 100%; padding: 0.85rem 1rem; border-radius: 0.75rem; border: 1px solid var(--ink-border); background: var(--ink-mid); color: var(--cream); font-family: 'DM Mono', monospace; font-size: 0.9rem; }
 
-/* A · Obsidian: the booking cards' material (Plan 16). */
-.modal-shell-panel.mat-obsidian { background: var(--obsidian-surface); border-color: var(--obsidian-border); box-shadow: var(--shadow-deep); }
-.mat-obsidian .modal-shell-footer { background: transparent; border-top-color: var(--obsidian-divider); }
-/* The sheet is the card's own material, so the schedule needs no box of its own: hairlines hold it. */
-.mat-obsidian .booking-sheet-schedule {
-  padding: 20px 0 18px; border: 0; border-radius: 0; background: none; box-shadow: none;
-  border-top: 1px solid var(--obsidian-divider); border-bottom: 1px solid var(--obsidian-divider);
+/* The surfaces compared in section 4. Obsidian was chosen (D-40-20) and is the page's base above;
+   the two below are kept as the record of what it was compared with. */
+.mat-today .booking-sheet-schedule, .mat-satin .booking-sheet-schedule {
+  padding: 20px 16px 18px; border: 1px solid var(--obsidian-border); border-radius: 10px;
+  background: var(--obsidian-surface); box-shadow: var(--obsidian-shadow);
 }
-@container sheet (min-width: 600px) {
-  .mat-obsidian .has-details > .booking-sheet-schedule { padding: 4px 28px 4px 0; border-top: 0; border-bottom: 0; border-right: 1px solid var(--obsidian-divider); }
-}
-
-/* B · Satin: the Trips Home cover material (Plan 22). */
-.modal-shell-panel.mat-satin { background: var(--ink-satin); border-color: var(--ink-border-strong); box-shadow: var(--shadow-deep); }
-.mat-satin .modal-shell-footer { background: transparent; }
-/* The sheen runs from lighter to darker than a field, so fields sink to the deepest ink to stay wells throughout. */
+/* Before Plan 40: one flat colour. */
+.modal-shell-panel.mat-today { background: var(--ink-surface); border-color: var(--ink-border); box-shadow: none; }
+.mat-today .modal-shell-footer { background: var(--ink-surface); border-top-color: var(--ink-border); }
+/* Not chosen · Satin: the Trips Home cover material (Plan 22). */
+.modal-shell-panel.mat-satin { background: var(--ink-satin); border-color: var(--ink-border-strong); }
+.mat-satin .modal-shell-footer { border-top-color: var(--ink-border); }
+/* The sheen runs from lighter to darker than a field, so fields sank to the deepest ink to stay wells throughout. */
 .mat-satin .modal-input { background: var(--ink-deep); }
 
 /* The Edit trip form, redrawn as it is today (EditTripModal.jsx). Not a redesign. */
@@ -579,6 +581,7 @@ button.logistics-card:hover .logistics-card-affordance { color: var(--cream-dim)
   .form-span { grid-column: 1 / -1; }
 }
 .mk-ruled { display: inline-block; margin-left: 10px; padding: 3px 9px; border: 1px solid var(--gold-line); border-radius: 4px; color: var(--gold); font-family: 'DM Mono', monospace; font-style: normal; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; vertical-align: middle; }
+.mk-cap .mk-ruled { padding: 0 7px; line-height: 13px; }
 </style>
 </head>
 <body>
@@ -593,7 +596,7 @@ button.logistics-card:hover .logistics-card-affordance { color: var(--cream-dim)
       <a href="#cards">1 · Logistics cards</a>
       <a href="#sheet">2 · Detail sheet</a>
       <a href="#plan">3 · Plan row · ruled: text</a>
-      <a href="#material">4 · Sheet material · your call</a>
+      <a href="#material">4 · Sheet material · ruled: obsidian</a>
       <a href="#settles">5 · What approval settles</a>
     </nav>
   </header>
@@ -669,9 +672,9 @@ button.logistics-card:hover .logistics-card-affordance { color: var(--cream-dim)
   <!-- ================================================================== -->
   <section class="mk-section" id="material">
     <div class="mk-section-head">
-      <p class="mk-index">4 · Every sheet · needs your call</p>
+      <p class="mk-index">4 · Every sheet · ruled: obsidian <span style="white-space:nowrap">(D-40-20)</span></p>
       <h2>What the sheet is made of</h2>
-      <p>You called the sheet's surface dull and greyish, and you are right about where it comes from. Every sheet and dialog in Trippy sits on one shared frame, and that frame is painted one flat colour: the lightest, greyest of Trippy's three dark tones. Twelve screens share it, so changing it changes all of them at once.</p>
+      <p>You called the sheet's surface dull and greyish, and you are right about where it comes from. Every sheet and dialog in Trippy sits on one shared frame, and that frame is painted one flat colour: the lightest, greyest of Trippy's three dark tones. Twelve screens share it, so changing it changes all of them at once. <b>You chose obsidian for every sheet on 21 December 2026 (D-40-20).</b> Every sheet in section 2 is now drawn on it. The comparison stays below as the record.</p>
     </div>
     <ul class="mk-points">
       <li><b>Nothing new enters the palette.</b> Trippy already has two richer surfaces: the obsidian of the booking cards, and the satin of the trip covers on Trips Home. Both options below dress the sheet in one of them.</li>
@@ -685,7 +688,7 @@ button.logistics-card:hover .logistics-card-affordance { color: var(--cream-dim)
         <div><dt>In plain words</dt><dd><b>Today:</b> one flat grey-brown. <b>A, obsidian:</b> near-black with a warm light in the top corner and a bronze edge, the same material as your booking cards. <b>B, satin:</b> today's tone at the top, sinking to a darker band and rising again, the same sheen as the trip covers.</dd></div>
         <div><dt>An example</dt><dd>You tap the Emirates card in Logistics. In A the sheet that rises is the card's own material, so it reads as the card opened up, and the schedule no longer needs a dark box inside a grey one. In B the sheet is still a different surface from the card, with the schedule kept in its dark box.</dd></div>
         <div><dt>What each one costs</dt><dd><b>A</b> is the bigger change: every sheet goes clearly darker, and fields sit raised on it instead of sunk into it. <b>B</b> is the gentler one, but its top still starts at today's grey, and form fields have to change to the deepest ink so they stay readable across the sheen. Either way the build is small, and all twelve sheets get looked at on a phone and on desktop before it ships.</dd></div>
-        <div><dt>Recommendation</dt><dd><b>A, obsidian, on every sheet, built in the wave that rebuilds this sheet (W3).</b> It removes the grey instead of shading it, and it makes a booking's card and its sheet one object.</dd></div>
+        <div><dt>Ruled</dt><dd><b>A, obsidian, on every sheet, built in the wave that rebuilds this sheet (W3).</b> It removes the grey instead of shading it, and it makes a booking's card and its sheet one object. Satin was set aside because it keeps the grey at the top of the sheet.</dd></div>
       </dl>
     </div>
 
@@ -701,12 +704,12 @@ button.logistics-card:hover .logistics-card-affordance { color: var(--cream-dim)
   <section class="mk-section" id="settles">
     <div class="mk-section-head">
       <p class="mk-index">5 · What approval settles</p>
-      <h2>One thing ruled, one new question, six as drawn</h2>
+      <h2>Two things ruled, six as drawn</h2>
       <p>Each becomes a recorded decision, so the build waves do not reopen it.</p>
     </div>
     <ul class="mk-points">
       <li><b>Text in Plan: ruled</b> (D-40-19, section 3).</li>
-      <li><b>The sheet's surface: open</b> (section 4). Which material, and whether it applies to every sheet or only this one.</li>
+      <li><b>Every sheet is obsidian: ruled</b> (D-40-20, section 4). All twelve sheets and this one, built in W3.</li>
       <li><b>A journey card is not one big button.</b> Each flight row opens that flight. The top of the card opens nothing, because no single booking stands behind it.</li>
       <li><b>Cards show terminals, cabin and seat only.</b> Everything else a booking holds is in the sheet.</li>
       <li><b>The sheet's order:</b> schedule, the large figures, the reference and numbers, your note, then Documents, Conditions and Costs.</li>
@@ -1170,6 +1173,7 @@ put('plan-b', [
 /* ---------------------------------------------------------------- section 4: sheet material */
 
 const withMaterial = (html, mat) => (mat ? html.replace('class="modal-shell-panel"', `class="modal-shell-panel ${mat}"`) : html);
+const CHOSEN = ' <span class="mk-ruled" style="margin-left:6px">Chosen</span>';
 const CARET = svg('<path d="m6 9 6 6 6-6"/>', 14);
 const INTERESTS = ['Food & drink', 'Nature', 'Culture', 'Nightlife', 'Wellness', 'Markets', 'Architecture', 'History', 'Adventure', 'Art', 'Shopping', 'Off the beaten path'];
 const field = (label, body, cls = '') => `<div class="${cls}"><span class="modal-label">${label}</span>${body}</div>`;
@@ -1198,8 +1202,8 @@ function editTripForm() {
   </div>`;
 }
 const MATERIALS = [
-  ['', 'today', 'flat grey-brown'],
-  ['mat-obsidian', 'A · obsidian', 'the booking cards’ material'],
+  ['mat-today', 'today', 'flat grey-brown'],
+  ['', 'A · obsidian', `the booking cards’ material${CHOSEN}`],
   ['mat-satin', 'B · satin', 'the trip covers’ material'],
 ];
 put('material-sheet', MATERIALS.map(([mat, name, what], i) => frame(cap('375', name, what), withMaterial(sheet(SHEETS.flightFull), mat), { sheetMode: true, note: [
