@@ -116,3 +116,15 @@ describe('cityHeadNights', () => {
     expect(cityHeadNights(undefined)).toBe('');
   });
 });
+
+describe('tripCities', () => {
+  it('names the cities the trip is spent in, not a day that only lands home', async () => {
+    const { tripCities: cities, cityGroups: groupsOf } = await import('./shareOutline.js');
+    const { buildShareDays: build } = await import('./shareDay.js');
+    const { LONDON_SHARE: london, CHENGDU_SHARE: chengdu } = await import('./shareFixtures.js');
+    const londonTrip = { ...london.trip, destinations: ['London', 'Singapore'] };
+    expect(cities(groupsOf(build(london), london.trip.stays), londonTrip)).toEqual(['London']);
+    expect(cities(groupsOf(build(chengdu), chengdu.trip.stays), chengdu.trip)).toEqual(['Chengdu', 'Chongqing']);
+    expect(cities([], { destinations: ['Bali'] })).toEqual(['Bali']);
+  });
+});

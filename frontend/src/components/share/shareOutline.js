@@ -29,12 +29,25 @@ export function formatTripRange(startDate, endDate) {
   return `${a.day} ${EN_DASH} ${full(b)}`;
 }
 
-// "23 \u2013 29 January 2027 \u00b7 7 days \u00b7 London". The places part is left out when the trip names none.
-export function mastheadLine(trip, dayCount) {
+// "23 \u2013 29 January 2027 \u00b7 7 days \u00b7 London". `places` names where the trip is spent (tripCities);
+// without it the trip's destinations are used. The places part is left out when there are none.
+export function mastheadLine(trip, dayCount, places = trip?.destinations) {
   const range = formatTripRange(trip?.startDate, trip?.endDate);
   const days = `${dayCount} ${dayCount === 1 ? 'day' : 'days'}`;
-  const places = (trip?.destinations || []).filter(Boolean).join(', ');
-  return [range, days, places].filter(Boolean).join(' \u00b7 ');
+  const named = (places || []).filter(Boolean).join(', ');
+  return [range, days, named].filter(Boolean).join(' \u00b7 ');
+}
+
+// The cities the trip is spent in, in order: a city group with a night booked or a place to see. A
+// day that only lands back home (London's Friday in Singapore) names no destination, which is how the
+// approved mockup reads ("\u00b7 London"). With no such group the trip's own destinations stand.
+export function tripCities(groups, trip) {
+  const cities = [];
+  for (const group of groups) {
+    const spent = group.nights > 0 || group.days.some(({ entries }) => entries.some((entry) => entry.kind === 'place' && !entry.isStay));
+    if (spent && group.city && !cities.includes(group.city)) cities.push(group.city);
+  }
+  return cities.length > 0 ? cities : (trip?.destinations || []);
 }
 
 // "SAT 23": weekday and day of the month, the date column of an outline row.
