@@ -1,0 +1,361 @@
+# Implementation Plan 41 — Today Redesign
+
+**Status:** 2026-12-22 — **WRITTEN, awaiting owner approval. Nothing is built.** Eight owner questions are open (Q-41-1 … Q-41-8, §4); no wave starts until they are ruled. W0 (verification) and W1 (mockup) change no product code.
+
+**Origin.** Owner ruling D-40-36 (2026-12-22): Today should show a journey as Plan does. On reflection the owner asked for a wider look, because Today predates most of what Trippy now knows and he has never seen it: the tab exists only while a trip is live.
+
+**Scope in one sentence:** Today becomes the screen that knows where you are in the day, on a travel day as well as an ordinary one, using what Trippy already holds (journeys, named booking details, document conditions, stop notes, pins and photos), with no new provider call and no model call.
+
+**Not in scope.**
+- No change to what a journey is (D-40-1, D-40-10) or to Plan, Logistics or the Map.
+- No stored "done" tick on a stop, and no migration (see Q-41-7).
+- No editing on Today. Stops are edited in Plan and bookings in Logistics.
+- No new flight-status behaviour. The status check stays a refresh on demand with its 10-minute cache (Plan 3 D6).
+- No live position, no gate push, no notifications.
+- No model call, and no facts in any place D-37-7 keeps them out of.
+- No change to when a trip counts as live, except what Q-41-8 rules.
+
+---
+
+## Bottom line, in plain language
+
+**What Today is now.** While a trip is running, the first tab is Today instead of Trips. It shows one framed card for the next thing that has a time, a plain list of the rest of the day, tonight's hotel and one line about tomorrow. It was built in Plan 3, before journeys, booking details, document conditions and stop photos existed, and it uses none of them.
+
+**What that looks like on your London trip** (screenshots in §2):
+- At 19:30 on the day you leave, the card says `FLIGHT · 21:00 · EK 355 · DEMO01`. It does not say London, Terminal 1, Business or Seat 23K. Plan says all of that for the same flight.
+- Underneath: "Tomorrow starts at 03:10 — EK007". Your connection in Dubai is presented as tomorrow's first appointment.
+- At 22:30, an hour and a half into the flight, Today says "Free day — nothing on the clock."
+- On the day you land it leads with the hotel and never mentions that you are arriving from Singapore.
+- Navigate on the flight card, before you leave home, opens Dubai airport.
+
+**What changes.**
+- A travel day reads as one journey that moves through its phases: before you leave, on the way, between flights, landed.
+- The focal block shows what you need for the thing in front of you: terminal, seat, the stop's note, the place's photo.
+- Deadlines and conditions from your documents that matter today appear on Today.
+- Today keeps the time of the place you are in, not the time your phone happens to show.
+- Tonight and tomorrow become one quiet line each, and nothing is shown twice.
+
+**Cost.** No migration. No new paid call. One additive, derived field on the trip read (a time zone per day) if Q-41-2 is ruled yes. The Today model is rewritten and its 15 tests replaced; five small components are replaced. A mockup is approved before any build.
+
+---
+
+## 1. Validated facts (do not re-derive)
+
+Read from the code at `5b34a29` on 2026-12-22.
+
+**How Today appears**
+- **F-41-1.** A trip is live when the device's local date is within its start and end dates, nothing else (`frontend/src/utils/tripStatus.js:6-10`). `TripPage.jsx:143` computes it and passes `live` to the outlet context (`:197`) and to `BottomNav` (`:243`).
+- **F-41-2.** While live, the nav's first slot is Today in place of Trips (`components/nav/BottomNav.jsx:33-35`), and a trip card opens `/today` instead of `/plan` (`components/trips/TripCard.jsx:20`). A trip that is not live redirects `/today` to Plan (`pages/TodayTab.jsx:25`). The header's "← Trips" link is the only way back to the trip list while live.
+
+**What Today reads**
+- **F-41-3.** `TodayTab` reads `trip`, `days`, `bookings` and `live` from the outlet context (`TodayTab.jsx:14`). It does not read `journeys`, which the same context already carries (`hooks/useTrip.js:63`), and it does not load document facts.
+- **F-41-4.** It calls `useMapData` (`TodayTab.jsx:15`), which requests `/api/trips/:id/map-data` (`services/mapApi.js:5`), only to learn the day's map provider for Navigate links.
+- **F-41-5.** Offline, the service worker caches `/detail`, `/map-config`, import files and attachments (`frontend/vite.config.js:62-135`). Its comment says the `/map-config` cache exists for Today offline, but Today requests `/map-data`, which is not cached, and `/facts` is not cached either. So with no signal Today still draws from the cached trip, but the day's map provider is unknown; `NavigateIcon` then depends on each stop's own country and draws nothing when that is unknown too (D-24-7). *Read from code; W0 confirms it in a browser with the network off.*
+- **F-41-6.** The screen re-reads the clock every 60 seconds (`TodayTab.jsx:18-21`).
+
+**How Today decides what to show** (`frontend/src/utils/todayModel.js`, 215 lines, 15 tests in `todayModel.test.js`)
+- **F-41-7.** "Today" is the device's local date (`todayModel.js:100`, `TodayTab.jsx:27`). The trip's own time zone plays no part.
+- **F-41-8.** An anchor is a stop with a time, or a non-hotel booking that starts today and has no stop (`:110-143`). A booking counts only on its departure date, never its arrival date (`:94-98`).
+- **F-41-9.** An anchor linked to a booking is judged "passed" against the booking's own time zone (`:155-156`, Plan 3 D1). A stop with no booking is judged against the device's clock (`:157`).
+- **F-41-10.** The hero is the next anchor that has not passed; with none left it is tonight's hotel; with no hotel it is the sentence "Free day — nothing on the clock." (`:183-191`, `TodayTab.jsx:57-60`).
+- **F-41-11.** A stop with no time collapses into "N earlier stops" only when a timed anchor placed after it has passed (`:193-209`). Otherwise it is listed under the hero, even when the hero is hours later in the day.
+- **F-41-12.** "Tonight" is the hotel whose stay covers today, from check-in up to the night before check-out (`:34-46`). Check-out day itself has no hotel and check-out is never an anchor.
+- **F-41-13.** "Tomorrow starts at…" is the earliest timed stop or booking on tomorrow's date (`:60-81`), whatever it is.
+- **F-41-14.** A journey's later legs are ordinary stops to this model. `planJourneys.js` folds them in Plan (D-40-11) and says they keep their place "in map and Today order" (`components/timeline/planJourneys.js:83-84`).
+
+**What Today draws** (`frontend/src/components/today/`)
+- **F-41-15.** `HeroCard.jsx`: a gold-bordered gradient card with a gold eyebrow (the raw stop or booking type: `TRANSIT`, `FLIGHT`, `BOOKED`, `FOOD`), the time, the title, a gold confirmation reference, a gold Navigate circle, a gold Ticket button and the flight status pill. That is five gold elements in one component; the design rule is one.
+- **F-41-16.** The title is the booking's or stop's stored title (`HeroCard.jsx:35`), so a flight reads "EK 355". No origin, destination, terminal, seat, cabin, note or photo is read anywhere in the folder.
+- **F-41-17.** Ticket opens `documents[0]` only (`HeroCard.jsx:19`).
+- **F-41-18.** The flight status pill looks the flight up when the card mounts unless a result under 10 minutes old is in `sessionStorage` (`StatusPill.jsx:84-96`). Seen in the screenshots: "CHECKED 19:30" with no tap. Each first sight of a flight hero is one AeroDataBox request.
+- **F-41-19.** `TodayTab.jsx:73` hides the Tonight card only when the hero's kind is `hotel`. On check-in day the hotel is the hero as a *stop*, so the hotel shows twice (screenshot 4).
+- **F-41-20.** No row is tappable. Nothing on Today opens the booking sheet, a stop's note or the document list.
+- **F-41-21.** Navigate on a booking's stop opens that stop's pin, and a transport booking's stop is pinned at its destination (D-40-31). So Navigate on a flight that has not left yet opens the airport you are flying to.
+- **F-41-22.** Layout is one column, `max-w-xl` (`TodayTab.jsx:39`); desktop is the same column, centred.
+
+**What the rest of the app now holds that Today could use**
+- **F-41-23. Journeys.** `journeys` on `/detail`: per journey `legIds`, `origin`, `destination`, `departsAt`, `arrivesAt`, `minutes`, per-leg minutes and `layovers` (place, minutes) (`backend/src/services/journeys.js:60-80`).
+- **F-41-24. Plan's journey wording** is pure functions of days, bookings and journeys: `planTimeline` (host row, folded stops, arrival and transit lines per day), `journeyRowText`, `arrivalLineText`, `transitLineText` (`components/timeline/planJourneys.js`). The transit line already says "In transit · On the way to London · Lands 07:10 tomorrow."
+- **F-41-25. Named details** per booking type (seat, cabin, arrival terminal, baggage, room type, note…) through `namedDetailsOf` (`utils/bookingDetails.js`); departure terminal in `terminalOrStation`; resolved `airlineName` on the booking.
+- **F-41-26. The booking sheet** takes `booking`, `journey`, `bookingsById` and callbacks and sits on `ModalShell` (`components/logistics/BookingSheet.jsx:62`); it can be opened from any tab.
+- **F-41-27. Document facts.** `useDocumentFacts(tripId)` gives facts by booking; `dueLines` gives deadlines still ahead, ordered, with a countdown (`components/logistics/dueLines.js`, D-37-6); `cardConditionLines` gives a booking's condition lines (`cardConditions.js:4`). Fact times carry a zone when one is known (D-37-10). Facts are private to the signed-in app (D-37-7); Today is inside it.
+- **F-41-28. Stops** carry `note`, `duration`, a stored photo with attribution, a pin with its coordinate system, and a country code. Today uses the pin only.
+- **F-41-29. Time zones.** A booking stores `originTz` and `destinationTz`. A stop and a day store none. The backend already has `geo-tz` and `countryZone` (`backend/src/services/factZone.js`) for giving a zone to a place.
+- **F-41-30. The co-pilot** already accepts `today` as a screen context (`utils/copilotContext.js:1`) and stamps each message with the time it was sent.
+
+**How the screenshots were made**
+- **F-41-31.** A throwaway copy of the London trip (the Plan 40 fixture data plus a few London stops) was inserted into the dev database by script, with no provider call, and the browser's clock was replaced in the page so the trip read as live. The trip, its session and the login page were deleted afterwards; the dev database holds the same seven trips as before. Production was not touched. The browser's zone stayed Singapore throughout, which is what a phone in flight mode does.
+
+---
+
+## 2. What Today looks like now (375px)
+
+All nine are the London trip: EK 355 + EK 007, Singapore to London by way of Dubai, on booking DEMO01; Citadines Barbican; EK 010 + EK 352 home.
+
+| # | When | Screenshot | What it shows |
+|---|---|---|---|
+| 0 | Sat 23 Jan, Plan tab, for comparison | [plan](../../assets/plan41-today-as-built/375-0-plan-same-day-for-comparison.jpg) | "Singapore to London. Lands 07:10 on Sunday. One stop in Dubai, 2h 10m. T1 · Business · Seat 23K" |
+| 1 | Sat 23 Jan 16:00, before the car | [1](../../assets/plan41-today-as-built/375-1-departure-day-1600.jpg) | Card: `TRANSIT 18:15 Car to Changi`. Row: `21:00 EK 355`. "Tomorrow starts at 03:10 — EK007" |
+| 2 | Sat 23 Jan 19:30, at the airport | [2](../../assets/plan41-today-as-built/375-2-departure-day-1930.jpg) | Card: `FLIGHT 21:00 EK 355 DEMO01`, Navigate, "No status yet · checked 19:30" |
+| 3 | Sat 23 Jan 22:30, in the air | [3](../../assets/plan41-today-as-built/375-3-in-the-air-2230.jpg) | "2 earlier stops. Free day — nothing on the clock." |
+| 4 | Sun 24 Jan, on EK 007, phone still on Singapore time | [4](../../assets/plan41-today-as-built/375-4-arrival-day-mid-flight.jpg) | Header "London". Card: `HOTEL 09:30 Citadines`. Then lunch, Tate, dinner, and the hotel again as Tonight |
+| 5 | Tue 26 Jan 08:00, an ordinary day | [5](../../assets/plan41-today-as-built/375-5-ordinary-day-0800.jpg) | Card: `BOOKED 09:30 Client workshop`. Two untimed places, dinner at 19:00, Tonight |
+| 6 | Tue 26 Jan 14:00 | [6](../../assets/plan41-today-as-built/375-6-ordinary-day-1400.jpg) | Card jumps to `FOOD 19:00 Dishoom`. The two places for the afternoon sit below it |
+| 7 | Tue 26 Jan 21:30 | [7](../../assets/plan41-today-as-built/375-7-ordinary-day-2130.jpg) | "4 earlier stops". Card: Tonight, the hotel |
+| 8 | Thu 28 Jan 15:00, the day you fly home | [8](../../assets/plan41-today-as-built/375-8-return-day-1500.jpg) | Card: `FLIGHT 20:25 EK010`. One place. "Tomorrow starts at 10:05 — EK352". Check-out at 11:00 was never shown |
+| 9 | Fri 29 Jan, between flights in Dubai | [9](../../assets/plan41-today-as-built/375-9-return-connection-day.jpg) | Header "Singapore". Card: `FLIGHT 10:05 EK352`, a Dubai time with no zone |
+
+### Findings
+
+| Id | Severity | What you would see | Root cause |
+|---|---|---|---|
+| S-41-1 | High | A connection reads as two unrelated flights, the second one "tomorrow's start" (1, 2, 8) | Today never reads `journeys` (F-41-3, F-41-13, F-41-14) |
+| S-41-2 | High | In the air, Today says "Free day" (3) | A booking exists to the model only at its departure instant; nothing is "in progress" (F-41-8, F-41-10) |
+| S-41-3 | High | The day you land has no arrival; it opens on the hotel (4) | Bookings never anchor on their arrival date (F-41-8); Plan's arrival line is not used |
+| S-41-4 | High | The flight card holds less than Plan's text row for the same flight: no route, terminal, cabin, seat (2 against 0) | The card reads only title, time and reference (F-41-16) |
+| S-41-5 | High | Navigate before departure opens the destination airport (2) | A transport stop is pinned where it lands (F-41-21) |
+| S-41-6 | Medium | With the phone on home time, London stops count as passed eight hours early, and "today" can be the wrong date | Unbooked stops and the date itself use the device clock (F-41-7, F-41-9) |
+| S-41-7 | Medium | At 14:00 the card shows dinner at 19:00, above the two places you would visit first (6) | The hero is pulled out of day order; untimed stops are never "next" (F-41-10, F-41-11) |
+| S-41-8 | Medium | The hotel twice on check-in day (4) | The duplicate guard checks the hero's kind, not its booking (F-41-19) |
+| S-41-9 | Medium | Check-out day never says "check out by 11:00" (8) | Check-out is not an anchor (F-41-12) |
+| S-41-10 | Medium | A note such as "Level 31, ask for reception pass" is not on Today; nothing can be tapped (5) | Notes, photos, sheet: none are read (F-41-16, F-41-20) |
+| S-41-11 | Medium | Nothing from your documents: no deadline due today, no check-in window, no baggage allowance | Facts are not loaded (F-41-3) |
+| S-41-12 | Medium | A time in another zone is shown bare (9); the header names the day's city while you are elsewhere (4, 9) | No zone label; the header is the day's seeded geography |
+| S-41-13 | Low | Five gold elements on one card; transport drawn as a card after D-40-19 chose text for Plan | F-41-15 |
+| S-41-14 | Low | Offline, Navigate may be missing | `/map-data` is not cached (F-41-5) |
+| S-41-15 | Low | A status lookup is spent every time a flight card first appears | F-41-18. Existing behaviour under Plan 3 D6; kept, but only for the leg in front of you |
+
+The ordinary day (5, 6, 7) is the part that works: one clear next thing, the rest listed, the hotel at the end. The redesign keeps that shape.
+
+---
+
+## 3. Design
+
+### 3.1 Purpose
+
+> **Today tells you where you are in your day: what is happening now, what comes next and what you need for it, without opening another tab.**
+
+Plan is the whole trip, for arranging. Logistics is the paperwork, for looking things up. Today is one day, for living it, read on a phone in one hand.
+
+### 3.2 The screen, top to bottom
+
+1. **Header.** Weekday, day n of N, and where you are. On an ordinary day that is the day's place. While a journey is under way it is the journey ("Singapore to London").
+2. **Now.** One focal block for the thing in front of you. It is the only block on the screen with weight (Q-41-1 rules whether that weight is a frame or type alone).
+3. **Due today.** At most one line, only when a deadline from your documents falls today or within the next 24 hours (§3.6).
+4. **The rest of the day**, as text on a rail in Plan's language: time, label, name, one line of body. Earlier items collapse as they do now.
+5. **Tonight.** One line: the hotel, its Navigate, and "Check-in from 15:00" on the day you arrive.
+6. **Tomorrow.** One line, journey-aware.
+
+Nothing appears twice. A booking that is the Now block is not also a row or the Tonight line.
+
+### 3.3 A live journey, phase by phase
+
+The phase is worked out from the journey's legs and the trip's clock (§3.5). The wording reuses `planJourneys.js` so Plan and Today cannot drift.
+
+| Phase | When | Now block reads | Actions |
+|---|---|---|---|
+| **Before you leave** | Today is the departure date, first leg not yet departed | `EMIRATES · EK 355 + EK 007` / **21:00** · *in 1h 30m* / *Singapore to London* / "Lands 07:10 on Sunday. One stop in Dubai, 2h 10m." / `T1 · BUSINESS · SEAT 23K` | Navigate (Q-41-4), Ticket, Status for EK 355, tap for the sheet |
+| **On the way** | Between a leg's departure and its arrival | `IN THE AIR · EK 355` / *On the way to Dubai* / "Lands 01:00 Dubai time. Then 2h 10m in Dubai before EK 007." / `SEAT 23K` | Ticket, tap for the sheet |
+| **Between legs** | Between one leg's arrival and the next leg's departure | `IN DUBAI · 2H 10M` / **03:10** · *in 1h 45m* / *EK 007 to London* / "Lands 07:10 London time." / `T3 · BUSINESS · SEAT 23K` | Ticket, Status for EK 007, tap for the sheet |
+| **Landed** | After the last leg arrives, until the next anchor passes | Arrival line as text: `ARRIVED 07:10 · EK 007` / *London* / "From Singapore, by way of Dubai." / `T3`. The Now block moves to what is next: the hotel, with "Check-in from 09:30" | Navigate to the hotel |
+
+- A one-leg journey has the same phases without "between legs".
+- Trains, buses and ferries use the same phases with their own words ("On the train", station for terminal), as `journeyRowText` already does.
+- **Folded legs.** The later legs' stops never draw as rows of their own (D-40-11). They are still stored, and the Map is unchanged.
+- **A day wholly in transit** (neither departure nor landing date) is the "on the way" phase all day; the rest of the day is empty and the screen says so in one line.
+- **Seat and terminal follow the leg in front of you**, not the whole journey: before EK 355 it is T1 and its seat; between legs it is Dubai's terminal and EK 007's seat. D-40-32's "Seat 12K on EK 010" form is not needed, because one leg is in focus at a time.
+- **The arrival line** is the same text Plan draws (`arrivalLineText`), with the arrival terminal when Trippy holds it (D-40-5: nothing when it does not).
+
+### 3.4 An ordinary day
+
+- **Now** is the next thing with a time that has not passed, as today. It gains the stop's stored photo (reused, never fetched), its note and its expected duration; a booking gains its named details.
+- **Untimed places** are labelled by where they fall in the day: "Before 19:00" above the later anchor's row, "After" below it (Q-41-3 rules which leads the screen).
+- **Check-out** is an anchor on check-out day: `CHECK OUT BY 11:00 · Citadines` (S-41-9).
+- **Tonight** is one line of text. On check-in day it reads "Check-in from 15:00".
+- **A day with nothing timed** lists its places in Plan order under a plain line ("Nothing fixed today."), instead of "Free day" above a list of things to do.
+- **After the last anchor**, Now is tonight's hotel, as today.
+
+### 3.5 The trip's clock
+
+Every "now", "passed" and "today" is decided on the trip's clock, not the phone's (Q-41-2):
+- A booking's times are instants in the booking's own zones (already true, F-41-9).
+- A stop with no booking is timed in its day's zone. The day's zone is new, derived and never stored: tonight's hotel's zone, else the zone where that day's journey lands, else the zone of the day's first pinned stop (`geo-tz`), else the day's country when it has a single zone (`countryZone`), else none, in which case the phone's clock is used as now.
+- "Today" is the trip day whose date is the current date *in that day's zone*.
+- A time is shown in the place's own time, as everywhere else in Trippy. It carries a zone label ("Dubai time") only when that zone differs from the zone of the place you are in.
+- This adds one additive field, `timeZone`, to each day on `/detail`, computed beside `deriveDayGeo`. No migration.
+
+### 3.6 Conditions and deadlines
+
+- **Due today:** `dueLines` filtered to deadlines within the next 24 hours of the trip's clock, one line, same wording and countdown as the Logistics Due strip (D-37-6). Absent when there is none.
+- **On the Now block:** when it is a booking, up to two of its condition lines from `cardConditionLines` (for example "Check-in · from 15:00", "Baggage · 40 kg"). The full list stays in the sheet (D-37-5).
+- Facts load through `useDocumentFacts`, which already degrades quietly on failure. The "Reading…" row (D-37-15) is not shown on Today; a document being read is Logistics' business.
+- The display never filters a fact by its content (D-37-14); Today chooses by kind and time only.
+- `/facts` is added to the service worker's cached reads so conditions survive a flight (W0 confirms the cache rule; facts stay private and authenticated).
+
+### 3.7 Navigate
+
+- A place: its pin, as today (`NavigateIcon`, D-24-7).
+- A journey you have not started: where it leaves from (Q-41-4).
+- A journey under way: no Navigate.
+- Landed: the next place, usually the hotel.
+- The day's map provider comes from `/map-config`, which is already cached offline, in place of `/map-data` (S-41-14).
+
+### 3.8 Tapping
+
+- The Now block or a row for a booking opens the booking sheet with its journey (F-41-26). Editing from that sheet behaves as it does in Logistics.
+- A row for a place opens in place to show its note, photo and duration. No edit controls.
+- Ticket lists every document of the leg in focus, not only the first (S-41-10, F-41-17).
+
+### 3.9 Material and type
+
+- Playfair Display italic for place and journey names, Cormorant Garamond for body, DM Mono for labels and times. Tokens from `index.css` only.
+- Gold once per component: on the Now block it is the countdown. The reference, Navigate and Ticket are quiet (`tone="quiet"` exists on `NavigateIcon`).
+- The hero's hand-written gradient, glow and text shadows go. If Q-41-1 keeps a frame, it is the obsidian material (`--obsidian-surface`, `--obsidian-border`).
+- Desktop is the same column, wider, with the rest of the day beside the Now block from 1024px.
+- The clock still ticks once a minute; a phase change swaps content without animation beyond a fade that respects reduced motion.
+
+---
+
+## 4. Owner questions
+
+None of these is decided. Each has a recommendation; the mockup (W1) draws the ones that are easier to judge by eye.
+
+### Q-41-1 — Is the "now" block a framed panel, or text like Plan?
+
+- **Plain language.** The thing in front of you needs to stand out. It can be the one framed block on the screen, or it can be text set larger than the rest, with no box at all.
+- **Example.** At 19:30 on 23 January: "Singapore to London · 21:00 · in 1h 30m · T1 · Business · Seat 23K" either inside one dark panel, or as large type at the top of the rail.
+- **Implication.** You chose text over boxes for transport in Plan (D-40-19) because it looked cleaner. A frame on Today would be the one exception; text keeps the two tabs in one language but gives the eye less to land on at a glance.
+- **Recommendation: one framed panel, for whatever is "now", transport or not.** Today is read in a second, often walking; one anchored block serves that. W1 draws both so you can rule by looking.
+
+### Q-41-2 — Should Today keep the trip's time, or your phone's?
+
+- **Plain language.** Today has to know what time it is. It can trust your phone, or it can work out the time of the place your trip says you are in.
+- **Example.** You are on EK 007 with the phone in flight mode, still on Singapore time, reading 10:00. It is 02:00 in London. On phone time, Today believes Sunday is ten hours old and counts your 13:00 lunch at Borough Market as three hours away.
+- **Implication.** Trip time is right in the air and on landing before the phone catches up. It costs one derived field per day and more care in the model. Phone time costs nothing and is wrong exactly on travel days.
+- **Recommendation: the trip's time.** Travel days are the days Today matters most.
+
+### Q-41-3 — When free time comes before the next fixed time, which leads?
+
+- **Plain language.** Some places in your day have no time. Today can lead with the next thing that has a clock time, or with whatever is next in your Plan order.
+- **Example.** Tuesday 14:00: the workshop is over, British Museum and Daunt Books are untimed, dinner is 19:00. Either Now is "Dishoom 19:00" with the two places listed as "Before 19:00", or Now is "British Museum".
+- **Implication.** Leading with the clock means the thing you can miss is always on top, and it is what Today does now. Leading with Plan order reads more naturally but needs you to tell Trippy when you have finished a place (Q-41-7).
+- **Recommendation: lead with the clock, and label the untimed places "Before 19:00".** No new input from you.
+
+### Q-41-4 — Before you leave, where does Navigate take you?
+
+- **Plain language.** Today's Navigate on a flight opens the airport you land at. Before departure you want the one you leave from.
+- **Example.** 18:00 on 23 January: Navigate should open Changi, not Dubai.
+- **Implication.** Trippy holds coordinates for the departure airport only when the flight came from Lookup Flight. Your London flights came from Edward and hold none. The choices: show Navigate only when the departure point is known; or add a small bundled table of airport coordinates; or leave Navigate off journeys.
+- **Recommendation: Navigate to the departure point when Trippy holds it, and nothing otherwise** (D-40-5: no control for what Trippy does not hold). D-40-30 already declined an airport table for names; W0 counts how many of your flights this leaves without Navigate, and if it is most of them the table comes back to you as its own question.
+
+### Q-41-5 — Should Today show photos?
+
+- **Plain language.** Your places have photos in Plan. Today shows none.
+- **Example.** Tuesday 08:00: the Now block for a place could carry its photo behind the text, as a Plan card does.
+- **Implication.** A photo makes the block taller and warmer; it costs no request because the stored photo is reused. Transport never has one.
+- **Recommendation: yes, on the Now block only, and only for a place.** Rows stay text.
+
+### Q-41-6 — How much of your documents' conditions belong on Today?
+
+- **Plain language.** Trippy reads conditions and deadlines out of your documents. Today can show the ones that matter today.
+- **Example.** At 16:00 on 23 January in Singapore, the Citadines free-cancellation deadline (24 Jan 00:00 London) would appear as "Due · Free cancellation · in 16h". On the hotel's Now block: "Check-in · from 15:00".
+- **Implication.** Useful when it is right; a wrong fact is more visible here than in Logistics. Unverified image reads are shown as they are in Logistics.
+- **Recommendation: one Due line for deadlines within 24 hours, and at most two condition lines on the Now block.** Everything else stays in the sheet.
+
+### Q-41-7 — Do you want to tick a place off?
+
+- **Plain language.** Today works out what has passed from the clock. It cannot know you have finished an untimed place.
+- **Example.** You leave the British Museum at 15:00. It stays listed until dinner passes at 19:00.
+- **Implication.** A tick needs storing (a migration) and a new habit from you. Without it, untimed places linger.
+- **Recommendation: no tick in this plan.** Revisit after you have used Today on a real trip.
+
+### Q-41-8 — How do you see Today before a trip is live?
+
+- **Plain language.** Today exists only during a trip, so you cannot check it in production until 23 January.
+- **Example.** After the deploy, your production pass has nothing to open.
+- **Implication.** Either a throwaway trip dated today, added for the pass and deleted after (no product change), or a lasting "preview this day" entry on an upcoming trip (a new feature, and one more thing to keep right).
+- **Recommendation: a throwaway trip for the pass.** A preview is not needed once you trust the screen.
+
+---
+
+## 5. Waves
+
+### W0 — Verification (no product code)
+
+**Orchestrator:** Opus 5.5 at high effort, because every item is a read that the design depends on. No coding subagents.
+
+1. Offline: with the dev app loaded and the network off, record what Today draws and whether Navigate survives (F-41-5).
+2. Production, read-only: for every transport booking, whether departure coordinates are held (Q-41-4), and which fact kinds exist per booking (Q-41-6).
+3. Day zone: run the proposed derivation (§3.5) over a production copy and list any day that ends with no zone.
+4. Confirm `planJourneys.js` wording functions can be imported by Today unchanged, or name what must move to a shared module.
+
+**Done when:** each item has a recorded result in this plan as F-41-32 onward, and any result that changes a recommendation is put back to the owner.
+
+### W1 — Mockup (no product code)
+
+**Orchestrator:** Opus 5.5 at high effort, for the design judgement. One Sonnet subagent writes the HTML from §3.
+
+- `docs/superpowers/mockups/plan41-today.html`, in the language of `plan40-journeys-and-booking-details.html`, linked from `mockups/index.html`.
+- Frames at 375px, London trip: before you leave (16:00 and 19:30), on the way, between legs in Dubai, landed, ordinary day at 08:00, 14:00 and 21:30, check-out and flight home, a day with nothing timed. One desktop frame.
+- Both variants of Q-41-1 and Q-41-3, and the photo of Q-41-5, drawn side by side.
+- Each frame beside its screenshot from §2.
+
+**Done when:** the owner has ruled Q-41-1 … Q-41-8, the rulings are recorded as D-41-n here and in `docs/DECISIONS.md`, and the mockup shows only the ruled variants.
+
+### W2 — The model
+
+**Orchestrator:** Opus 5.5 at high effort, because the phase and clock rules are where this plan can go wrong. Sonnet A: frontend model and tests. Sonnet B: backend day zone and tests. They share no file.
+
+- `frontend/src/utils/todayModel.js` rewritten as a pure function of days, bookings, journeys, facts and now: the trip's clock, the journey phase, anchors including check-out, folded legs, arrival and transit lines, due lines, tonight, tomorrow. Wording comes from `planJourneys.js`.
+- Backend: `timeZone` per day on `/detail` beside `deriveDayGeo` (if D-41 rules Q-41-2 yes); mirrored in MCP `get_trip` only if the owner asks.
+- A dev-only clock override (`import.meta.env.DEV`, absent from the production bundle) so a browser can be put at any moment of a trip.
+
+**Done when:** the model's tests cover every row of §3.3 and §3.4 on the London fixtures, including the phone on home time; backend and frontend suites pass; no component has changed.
+
+### W3 — The screen
+
+**Orchestrator:** Opus 5.5 at high effort. Sonnet A: the Now block and its journey phases. Sonnet B: the rail, Due line, Tonight and Tomorrow. The orchestrator integrates `TodayTab.jsx`.
+
+- Components in `frontend/src/components/today/` replaced to the approved mockup; `HeroCard`, `UpcomingRow`, `TonightCard`, `CollapsedRow` removed; `NavigateIcon` and `StatusPill` kept.
+- Booking sheet, place expand, Ticket list, Navigate per §3.7, `/map-config` in place of `/map-data`, `/facts` cached.
+- D-41-n markers stamped in the code they govern; `docs/ENGINEERING.md` gains a Today paragraph.
+
+**Done when:** the orchestrator has walked the London trip through every phase in a real browser with the dev clock at 375px and desktop, with the network off for one pass, and the screenshots sit beside the mockup frames.
+
+### W4 — Deploy and owner pass
+
+**Orchestrator:** Sonnet 5.5 at medium effort; it is the deploy skill and a click-script.
+
+**Done when:** deployed through the `deploy` skill, and the owner's production pass (per Q-41-8) has passed.
+
+---
+
+## 6. Acceptance scenario — London Business Trip
+
+1. 23 Jan 16:00: Now is the car at 18:15; the journey is the next row, reading "Singapore to London"; no "Tomorrow starts at 03:10".
+2. 23 Jan 19:30: Now is the journey, with T1, Business, Seat 23K and a countdown; Navigate per the Q-41-4 ruling.
+3. 23 Jan 22:30: "In the air · EK 355 · On the way to Dubai". Never "Free day".
+4. In Dubai: "In Dubai", EK 007 at 03:10 with its terminal and seat.
+5. On EK 007 with the phone on Singapore time: still "On the way to London"; no London stop has passed.
+6. 24 Jan after 07:10 London: the arrival line, then the hotel as Now with its check-in time. The hotel appears once.
+7. 26 Jan 08:00, 14:00, 21:30: next timed thing; untimed places labelled; the workshop's note visible.
+8. 28 Jan morning: "Check out by 11:00". Evening: the journey home, "London to Singapore", Gatwick North.
+9. 29 Jan in Dubai: "In Dubai", EK 352 with "Dubai time" where it differs.
+10. Any day with the network off: the same screen from the cached trip.
+
+## 7. Test strategy
+
+- **Model:** unit tests on `todayModel.js` with `londonFixtures.js`, one per phase and per §3.4 rule, each also run with the device zone set away from the trip's. The 15 existing cases are re-expressed against the new shape, not deleted unexamined; each either carries over or is named as replaced by a ruling.
+- **Backend:** `timeZone` per day against the geography fixtures, including a day with no zone.
+- **Components:** render tests for the Now block per phase and for "nothing appears twice".
+- **Parity:** a test that Today's journey wording and Plan's come from the same functions.
+- **Browser:** the acceptance scenario with the dev clock, 375px and desktop, one pass offline. Green tests are not the proof.
+- **Cost:** a test that mounting Today makes no request beyond `/detail`, `/map-config`, `/facts` and the one status lookup for the leg in focus.
+
+## 8. Affected files (expected)
+
+- `frontend/src/pages/TodayTab.jsx`, `frontend/src/utils/todayModel.js` (+ test), `frontend/src/components/today/*`
+- `frontend/src/components/timeline/planJourneys.js` (shared wording, moved only if W0 item 4 says so)
+- `frontend/vite.config.js` (cached reads)
+- `backend/src/services/trips.js` (day `timeZone`), its tests
+- `docs/superpowers/mockups/plan41-today.html`, `docs/DECISIONS.md`, `docs/ENGINEERING.md`
