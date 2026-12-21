@@ -179,9 +179,9 @@ The phase is worked out from the journey's legs and the trip's clock (§3.5). Th
 ### 3.4 An ordinary day (D-41-3, D-41-7)
 
 **What is "now".** The day is read in Plan order. Now is the first item that is neither ticked nor passed:
-- A booking's own stop, a journey and a check-out pass by the clock, at their time. They carry no tick.
-- A place with a time passes when a later fixed time has passed, or when you tick it. Its own time passing does not move Today on: you are probably still at dinner.
-- A place with no time passes when you tick it, or when a fixed time placed after it in the day has passed (the rule Today has now, F-41-11).
+- **Anything with a time passes by the clock, at its own time** (owner ruling 2026-12-22, part of D-41-7: "otherwise it's going to turn into a chore ticking off places even though the time had obviously passed"). That is a booking's own stop, a journey, a check-out, and any stop with a time, a place or a ride alike. A booking's stop, a journey and a check-out carry no tick.
+- A place with a time can also be ticked before its time, if you are done early. Once its time has passed it is in "earlier" with or without a tick, so at 19:05 Now is already whatever follows dinner.
+- A place with no time is the only thing that waits for you: it passes when you tick it, or when a fixed time placed after it in the day has passed (the rule Today has now, F-41-11).
 
 **The next fixed time is always on screen.** When Now is not itself the next thing with a clock time, one line sits directly under the Now block: `NEXT FIXED TIME · 19:00 · Dishoom King's Cross · in 5h`. Its countdown is cream, and gold when under an hour away; in that state the Now block's own eyebrow is not gold.
 
