@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
 import LoadingScreen from './components/common/LoadingScreen.jsx';
 import ChunkErrorBoundary from './components/common/ChunkErrorBoundary.jsx';
+import RouteScroll from './components/common/RouteScroll.jsx';
 
 const ExpensesTab = lazy(() => import('./pages/ExpensesTab.jsx'));
 const LoginPage = lazy(() => import('./pages/LoginPage.jsx'));
@@ -66,6 +67,7 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
+        <RouteScroll />
         <AppRoutes />
       </BrowserRouter>
     </AuthProvider>
