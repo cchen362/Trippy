@@ -35,10 +35,10 @@ const {
   getArtifactFile,
   deleteArtifact,
   normalizeExtractedBooking,
-  normalizeFlightDetails,
   MAX_INPUTS,
 } = await import('../src/services/importer.js');
 const { EXTRACTION_FILE_NUMBERS } = await import('../src/services/claude.js');
+const { normalizeFlightDetails } = await import('../src/services/lookups.js');
 const { kickDocumentReads } = await import('../src/services/documentFacts.js');
 const { extractionReply, textReply } = await import('./helpers/extractionReply.js');
 
@@ -263,6 +263,26 @@ describe('flight number normalisation', () => {
     [{ carrierCode: 'CA', flightNumber: '421' }],
   ])('normalizeFlightDetails is a no-op on the schema-shaped flight %j (D-34-4)', (details) => {
     expect(normalizeFlightDetails(details)).toEqual(details);
+  });
+
+  // F-40-5 (Plan 40): a flight with no flightNumber detail takes its designator from the title.
+  it('normalizeFlightDetails reads the designator from the title when no flight number is held', () => {
+    expect(normalizeFlightDetails({}, { title: 'EK007' })).toEqual({ carrierCode: 'EK', flightNumber: '007' });
+    expect(normalizeFlightDetails({ flightNumber: '  ', carrierCode: 'ek' }, { title: 'EK 355' })).toEqual({ carrierCode: 'EK', flightNumber: '355' });
+    expect(normalizeFlightDetails({ flightNumber: null }, { title: 'ek-007' })).toEqual({ carrierCode: 'EK', flightNumber: '007' });
+    const named = { airlineName: 'Emirates' };
+    expect(normalizeFlightDetails(named, { title: 'Emirates to London' })).toBe(named);
+    const codeshare = { carrierCode: 'QF' };
+    expect(normalizeFlightDetails(codeshare, { title: 'EK007' })).toBe(codeshare);
+    const held = { carrierCode: 'KE', flightNumber: '012' };
+    expect(normalizeFlightDetails(held, { title: 'EK007' })).toEqual(held);
+    const unparsedHeld = { flightNumber: '012' };
+    expect(normalizeFlightDetails(unparsedHeld, { title: 'EK007' })).toBe(unparsedHeld);
+  });
+
+  it('normalizeExtractedBooking passes the title to the flight normalisation', () => {
+    const out = normalizeExtractedBooking({ type: 'flight', title: 'EK007', details: { seat: '23K', carrierCode: '' } }, meta);
+    expect(out.detailsJson).toMatchObject({ carrierCode: 'EK', flightNumber: '007', seat: '23K' });
   });
 
   it('is idempotent on confirm (re-normalising its own output)', () => {

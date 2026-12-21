@@ -40,6 +40,20 @@ export const attachmentKey = (id) => `attachment:${id}`;
 // the import artifact it was extracted from (if any) and any manually attached files.
 // Shared by bookings.js (single/list booking reads) and trips.js (trip detail reads) —
 // both need the same shape, and duplicating this logic previously let the two drift.
+// D-40-4 (Plan 40): how many documents a booking holds right now, read live from the stored row with the
+// same resolution the app uses. A booking that no longer exists holds none.
+export function countBookingDocuments(bookingId) {
+  const row = getDb().prepare('SELECT details_json FROM bookings WHERE id = ?').get(bookingId);
+  if (!row) return 0;
+  let detailsJson = {};
+  try {
+    detailsJson = row.details_json ? JSON.parse(row.details_json) : {};
+  } catch {
+    detailsJson = {};
+  }
+  return resolveBookingDocuments(bookingId, detailsJson).length;
+}
+
 export function resolveBookingDocuments(bookingId, detailsJson) {
   const db = getDb();
   const docs = [];

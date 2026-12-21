@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_FORM, normalizeForm, draftFormForType, resolveBookingMode, hydrateFormFromBooking } from './bookingForm.js';
+import {
+  DEFAULT_FORM, normalizeForm, draftFormForType, resolveBookingMode, hydrateFormFromBooking,
+  moreDetailKeys, holdsMoreDetails, setDetail, applyFlightLookup,
+} from './bookingForm.js';
 import { toBookingConfirmPayload } from '../../services/bookingPayload.js';
 
 describe('draftFormForType', () => {
@@ -215,5 +218,125 @@ describe('hotel detailsJson geo fields round-trip', () => {
 
     expect(hydrated.detailsJson).toMatchObject(geoDetailsJson);
     expect(hydrated.hotelCity).toBe('Kabupaten Badung');
+  });
+});
+
+describe('More details group (D-40-8)', () => {
+  it('lists each type\'s details minus the keys its main form edits', () => {
+    expect(moreDetailKeys('flight')).toEqual([
+      'operatedBy', 'arrivalTerminal', 'cabin', 'seat', 'aircraft', 'baggage', 'ticketNumber',
+      'loyaltyNumber', 'agentReference', 'note',
+    ]);
+    expect(moreDetailKeys('train')).toEqual(['coach', 'seat', 'ticketNumber', 'agentReference', 'note']);
+    expect(moreDetailKeys('bus')).toEqual(moreDetailKeys('ferry'));
+    expect(moreDetailKeys('hotel')).toEqual(['roomType', 'board', 'phone', 'agentReference', 'note']);
+    expect(moreDetailKeys('other')).toEqual(['agentReference']);
+  });
+
+  it('setDetail sets a key and keeps every other key', () => {
+    const before = { providerPayload: { a: 1 }, importedFrom: { artifactId: 'x' }, class: 'J', transfer: 'yes' };
+    const after = setDetail(before, 'seat', '23K');
+    expect(after).toEqual({ ...before, seat: '23K' });
+    expect(before.seat).toBeUndefined();
+  });
+
+  it('setDetail deletes the key when cleared to empty or whitespace, never storing ""', () => {
+    expect(setDetail({ seat: '23K', cabin: 'Business' }, 'seat', '')).toEqual({ cabin: 'Business' });
+    expect(setDetail({ seat: '23K' }, 'seat', '   ')).toEqual({});
+    expect('seat' in setDetail({ seat: '23K' }, 'seat', '')).toBe(false);
+  });
+
+  it('holdsMoreDetails is true only for a non-empty value of a group key', () => {
+    expect(holdsMoreDetails('flight', { seat: '23K' })).toBe(true);
+    expect(holdsMoreDetails('flight', { seat: ' ' })).toBe(false);
+    expect(holdsMoreDetails('flight', { flightNumber: '007' })).toBe(false);
+    expect(holdsMoreDetails('other', { note: 'x' })).toBe(false);
+    expect(holdsMoreDetails('hotel', null)).toBe(false);
+  });
+
+  it('a booking holding a seat keeps it, and its other details, through hydrate and normalize', () => {
+    const booking = {
+      type: 'flight',
+      title: 'EK 007',
+      startDatetime: '2026-12-01T10:00',
+      endDatetime: '2026-12-01T14:00',
+      origin: 'DXB',
+      destination: 'LHR',
+      terminalOrStation: '3',
+      detailsJson: {
+        carrierCode: 'EK', flightNumber: '007', seat: '23K', class: 'J', transfer: 'x',
+        providerPayload: { a: 1 }, arrivalTerminal: '2',
+      },
+    };
+    const payload = normalizeForm(hydrateFormFromBooking(booking));
+    expect(payload.detailsJson).toMatchObject({
+      seat: '23K', class: 'J', transfer: 'x', providerPayload: { a: 1 }, arrivalTerminal: '2',
+    });
+    expect(payload.terminalOrStation).toBe('3');
+  });
+});
+
+describe('applyFlightLookup (F-40-7)', () => {
+  const cities = { originCity: 'Dubai', destinationCity: 'London' };
+  const base = { ...DEFAULT_FORM, type: 'flight', flightQuery: 'EK7', departureDate: '2026-12-01' };
+  const found = {
+    lookupStatus: 'found',
+    provider: 'aerodatabox',
+    carrierCode: 'EK',
+    flightNumber: '7',
+    airlineName: 'Emirates',
+    aircraft: 'Airbus A380-800',
+    origin: 'DXB - Dubai',
+    destination: 'LHR - Heathrow',
+    startDatetime: '2026-12-01T10:00',
+    endDatetime: '2026-12-01T14:00',
+    departureTerminal: '3',
+    arrivalTerminal: '2',
+    detailsJson: { provider: 'aerodatabox', providerPayload: { raw: true } },
+  };
+
+  it('fills the departure terminal column and the arrival terminal detail', () => {
+    const next = applyFlightLookup(base, found, cities);
+    expect(next.terminalOrigin).toBe('3');
+    expect(next.detailsJson.arrivalTerminal).toBe('2');
+    expect(normalizeForm(next).terminalOrStation).toBe('3');
+  });
+
+  it('keeps held terminals when the provider returns none', () => {
+    const held = { ...base, terminalOrigin: '1', detailsJson: { arrivalTerminal: '5' } };
+    const next = applyFlightLookup(held, { ...found, departureTerminal: null, arrivalTerminal: null }, cities);
+    expect(next.terminalOrigin).toBe('1');
+    expect(next.detailsJson.arrivalTerminal).toBe('5');
+  });
+
+  it('leaves arrivalTerminal absent when neither side has one', () => {
+    const next = applyFlightLookup(base, { ...found, arrivalTerminal: null }, cities);
+    expect('arrivalTerminal' in next.detailsJson).toBe(false);
+  });
+
+  it('never overwrites or wipes the traveller\'s note', () => {
+    const held = { ...base, detailsJson: { note: 'window seat please' } };
+    expect(applyFlightLookup(held, found, cities).detailsJson.note).toBe('window seat please');
+    const manual = { lookupStatus: 'manual_only', provider: 'manual', note: 'Lookup is unavailable.', detailsJson: {} };
+    expect(applyFlightLookup(held, manual, cities).detailsJson.note).toBe('window seat please');
+    expect('note' in applyFlightLookup(base, manual, cities).detailsJson).toBe(false);
+  });
+
+  it('keeps held aircraft and airline when the provider returns null', () => {
+    const held = { ...base, airlineName: 'Emirates', detailsJson: { aircraft: 'Boeing 777-300ER', airlineName: 'Emirates' } };
+    const next = applyFlightLookup(held, { ...found, aircraft: null, airlineName: null }, cities);
+    expect(next.detailsJson.aircraft).toBe('Boeing 777-300ER');
+    expect(next.detailsJson.airlineName).toBe('Emirates');
+    expect(next.airlineName).toBe('Emirates');
+  });
+
+  it('still records lookup status, provider, payload and cities', () => {
+    const next = applyFlightLookup(base, found, cities);
+    expect(next.detailsJson).toMatchObject({
+      lookupStatus: 'found', provider: 'aerodatabox', providerPayload: { raw: true },
+      originCity: 'Dubai', destinationCity: 'London', aircraft: 'Airbus A380-800', airlineName: 'Emirates',
+    });
+    expect(next.carrierCode).toBe('EK');
+    expect(next.departure).toBe('2026-12-01T10:00');
   });
 });

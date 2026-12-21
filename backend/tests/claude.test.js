@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createHash } from 'node:crypto';
+import { BOOKING_DETAILS } from '../src/services/bookingDetails.js';
 
 // --- Mock @anthropic-ai/sdk before importing the service ---
 const mockCreate = vi.fn();
@@ -1513,8 +1514,10 @@ describe('default request bodies are byte-identical (Plan 30 W0)', () => {
     const labels = body.messages[0].content.filter((b) => b.type === 'text' && /^File \d+ of \d+ \(/.test(b.text));
     expect(labels.map((b) => b.text)).toEqual(['File 1 of 1 (pasted text):']);
     expect(body.system).toContain('10. Each input file is labelled');
-    expect(body.system).toContain('11. Do not explain your reasoning in prose.');
+    expect(body.system).toContain('11. Put every booking detail the input prints under its own `details` key');
+    expect(body.system).toContain('12. Do not explain your reasoning in prose.');
     expect(body.output_config.format.schema.$defs.booking.required).toContain('sourceFiles');
+    // Plan 40 W1: deliberate move — the 13 named details and rule 11 (D-40-13), structure asserted first, sha256 re-captured.
     // Plan 34 W1: the fourth deliberate move off the W0 pin — the D-34-1 schema contract and the §4.3 prompt (structure asserted first, sha256 re-captured).
     expect(Object.keys(body)).toEqual(['model', 'max_tokens', 'output_config', 'system', 'messages']);
     expect(body.model).toBe('claude-sonnet-5-5');
@@ -1525,7 +1528,7 @@ describe('default request bodies are byte-identical (Plan 30 W0)', () => {
     expect(body.output_config.format.schema).toBe(EXTRACTION_OUTPUT_SCHEMA);
     expect(body.system).toBe(EXTRACTION_SYSTEM);
     expect(body).not.toHaveProperty('thinking');
-    expect(sha256(body)).toBe('6ea11131db7649d3471d40f9793f9a842cae5ca2f1078b56d3dbbe54c1186218');
+    expect(sha256(body)).toBe('37f35ae47fbdc3db81df3572b02c8b65b7abea293b50c8d6083b6fd535538a48');
   });
 
   it('extractBookings rolled back to Sonnet 4.6 sends the same contract with no effort (Plan 30 W4 rollback, D-34-6)', async () => {
@@ -1540,7 +1543,7 @@ describe('default request bodies are byte-identical (Plan 30 W0)', () => {
     expect(body.output_config.format.schema).toBe(EXTRACTION_OUTPUT_SCHEMA);
     expect(body.system).toBe(EXTRACTION_SYSTEM);
     expect(body).not.toHaveProperty('thinking');
-    expect(sha256(body)).toBe('d81198fce12fd02728d6c66b03b9742e6aa07a82decef0e7d3b36f978b3256c8');
+    expect(sha256(body)).toBe('8f695b8d31dfea3119c383dae9fe8b8b0cf29afac92c2a149e6e515425231767');
   });
 
   it('generatePhotoDescriptor', async () => {
@@ -2168,6 +2171,11 @@ describe('validateAgainstSchema / toAppExtraction (D-34-2, D-34-3)', () => {
     expect(mapped.bookings[0].confidence).toEqual({ overall: 'high', fields: { title: 'medium', origin: 'low' } });
     expect(mapped.bookings[0].details).toEqual({ originCity: 'Seoul', destinationCity: 'New York', carrierCode: 'KE', flightNumber: '012' });
   });
+
+  it('toAppExtraction keeps a filled named detail (D-40-13) and drops an empty one', () => {
+    const mapped = toAppExtraction(JSON.parse(bookingsAnswer(schemaBooking({}, { carrierCode: 'EK', flightNumber: '007', seat: '23K', arrivalTerminal: '3', cabin: '', originCity: '', destinationCity: '' }))));
+    expect(mapped.bookings[0].details).toEqual({ carrierCode: 'EK', flightNumber: '007', seat: '23K', arrivalTerminal: '3' });
+  });
 });
 
 describe('extraction output schema budget (D-34-5)', () => {
@@ -2196,9 +2204,9 @@ describe('extraction output schema budget (D-34-5)', () => {
     expect(unions.length).toBeLessThanOrEqual(16);
   });
 
-  it('details requires all 16 keys as strings, and every pattern accepts ""', () => {
+  it('details requires all 29 keys as strings, and every pattern accepts ""', () => {
     expect(details.required).toEqual(EXTRACTION_DETAIL_FIELDS);
-    expect(EXTRACTION_DETAIL_FIELDS).toHaveLength(16);
+    expect(EXTRACTION_DETAIL_FIELDS).toHaveLength(29);
     expect(Object.keys(details.properties)).toEqual(EXTRACTION_DETAIL_FIELDS);
     for (const prop of Object.values(details.properties)) {
       expect(prop.type).toBe('string');
@@ -2209,7 +2217,9 @@ describe('extraction output schema budget (D-34-5)', () => {
   it('lists every confidence field name once, and the details keys it can be unsure of are among them', () => {
     const enumList = EXTRACTION_OUTPUT_SCHEMA.$defs.booking.properties.fieldConfidence.items.properties.field.enum;
     expect(enumList).toEqual(EXTRACTION_CONFIDENCE_FIELDS);
-    expect(new Set(enumList).size).toBe(26);
+    expect(new Set(enumList).size).toBe(39);
+    // D-40-13: every details key the reader can fill is a name it can be unsure of.
+    for (const key of EXTRACTION_DETAIL_FIELDS.filter((k) => k !== 'note')) expect(enumList).toContain(key);
     for (const key of ['originCity', 'carrierCode', 'flightNumber', 'localName']) expect(enumList).toContain(key);
   });
 
@@ -2307,14 +2317,23 @@ describe('extraction file provenance (Plan 38 D-38-1/D-38-2)', () => {
 });
 
 describe('extraction prompt text (Plan 34 §4.3)', () => {
-  // Plan 38 W1: deliberate move — file labels and the sourceFiles rule (D-38-1/D-38-2); rule 10 is new, the reasoning line is now 11.
+  // Plan 40 W1: deliberate move — rule 11 (the named booking details, D-40-13) is new, the reasoning line is now 12. The text is the one Plan 40 W0 measured.
   it('pins the prompt text', () => {
-    expect(createHash('sha256').update(EXTRACTION_SYSTEM).digest('hex')).toBe('ebf4ab9676378903d2ec1ab5167aa7094dce48972c5b40553026f88389bf770c');
+    expect(createHash('sha256').update(EXTRACTION_SYSTEM).digest('hex')).toBe('508727c868cca1df2c26ec896defe2a3f8f1e86d318e337248441191d62eb6f2');
+  });
+
+  it('pins the schema the W0 eval measured, and sends the detail wording from bookingDetails.js (D-40-8, D-40-13)', () => {
+    expect(createHash('sha256').update(JSON.stringify(EXTRACTION_OUTPUT_SCHEMA)).digest('hex')).toBe('e26f448a0c80aff5e23f44c69d14af6090d4fe4a5a0a67ca6c9a13177fc9f7a6');
+    const props = EXTRACTION_OUTPUT_SCHEMA.$defs.booking.properties.details.properties;
+    for (const key of ['operatedBy', 'arrivalTerminal', 'cabin', 'seat', 'aircraft', 'baggage', 'ticketNumber', 'loyaltyNumber', 'coach', 'roomType', 'board', 'phone', 'agentReference', 'seatClass']) {
+      expect(props[key]).toEqual({ type: 'string', description: BOOKING_DETAILS[key].description });
+    }
   });
 
   it('carries the file-label rule before the reasoning line (D-38-2)', () => {
     expect(EXTRACTION_SYSTEM).toContain('10. Each input file is labelled "File n of N". In `sourceFiles`, list the number of every file the booking');
-    expect(EXTRACTION_SYSTEM.indexOf('\n10. Each input file')).toBeLessThan(EXTRACTION_SYSTEM.indexOf('\n11. Do not explain'));
+    expect(EXTRACTION_SYSTEM.indexOf('\n10. Each input file')).toBeLessThan(EXTRACTION_SYSTEM.indexOf('\n11. Put every booking detail'));
+    expect(EXTRACTION_SYSTEM.indexOf('\n11. Put every booking detail')).toBeLessThan(EXTRACTION_SYSTEM.indexOf('\n12. Do not explain'));
   });
 
   it('carries the classification rule and the carrier/number rule, and no output-format instruction', () => {
@@ -2322,7 +2341,7 @@ describe('extraction prompt text (Plan 34 §4.3)', () => {
     expect(EXTRACTION_SYSTEM).toContain('9. Put the airline code in `details.carrierCode` and only the number in `details.flightNumber`.');
     // Kept on measurement (W1 browser pass): without it, inputs that ask to see the reasoning draw a
     // reasoning_extraction refusal under the schema; the old contract never did.
-    expect(EXTRACTION_SYSTEM.endsWith('\n11. Do not explain your reasoning in prose.')).toBe(true);
+    expect(EXTRACTION_SYSTEM.endsWith('\n12. Do not explain your reasoning in prose.')).toBe(true);
     for (const gone of ['fenced', '```', 'Output shape', 'isTravelRelated']) expect(EXTRACTION_SYSTEM).not.toContain(gone);
   });
 });

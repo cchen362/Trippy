@@ -15,8 +15,9 @@ import {
   normalizeTz,
   findDuplicateConfirmationRef,
   bookingDatePosition,
-  normalizeFlightDetails,
 } from '../importer.js';
+import { normalizeFlightDetails } from '../lookups.js';
+import { BOOKING_DETAILS, unlistedDetailKeys } from '../bookingDetails.js';
 import { resolvePlace } from '../placeResolver.js';
 import { cityFromIata, cityFromAirportString } from '../../utils/airports.js';
 import { find as tzFind } from 'geo-tz';
@@ -81,6 +82,19 @@ async function suggestTimezoneForField(detailsJson, locationValue) {
     if (fromCity) return fromCity;
   }
   return null;
+}
+
+// D-29-3: a null detail is "absent". D-40-5: a named detail that is empty or only whitespace is never
+// stored. Both are dropped before anything reads detailsJson; every other key is kept as sent (D-40-9).
+function cleanDetailsJson(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return {};
+  const cleaned = {};
+  for (const [key, detail] of Object.entries(value)) {
+    if (detail === null || detail === undefined) continue;
+    if (Object.hasOwn(BOOKING_DETAILS, key) && typeof detail === 'string' && detail.trim() === '') continue;
+    cleaned[key] = detail;
+  }
+  return cleaned;
 }
 
 function validateSourceShape(source, issues, bookingsLength) {
@@ -235,8 +249,18 @@ async function validateOneBooking(booking, index, { tripRow, existingBookingRows
     }
   }
 
-  const rawDetailsJson = booking.detailsJson && typeof booking.detailsJson === 'object' ? booking.detailsJson : {};
-  const detailsJson = type === 'flight' ? normalizeFlightDetails(rawDetailsJson) : rawDetailsJson;
+  const rawDetailsJson = cleanDetailsJson(booking.detailsJson);
+  const detailsJson = type === 'flight' ? normalizeFlightDetails(rawDetailsJson, { title: booking.title }) : rawDetailsJson;
+
+  // D-40-9: a detail key that is neither shown for this type nor Trippy's own is stored as sent. The
+  // preview states that as a fact, once per booking; it never blocks and a sparse booking raises nothing (D-40-5).
+  const unlistedKeys = type ? unlistedDetailKeys(type, detailsJson) : [];
+  if (unlistedKeys.length) {
+    issues.push({
+      severity: 'info', code: 'details_not_shown', bookingIndex: index, keys: unlistedKeys, inSummary: true,
+      message: `detailsJson ${unlistedKeys.length === 1 ? 'key' : 'keys'} ${unlistedKeys.join(', ')} ${unlistedKeys.length === 1 ? 'is' : 'are'} stored and not shown in the app.`,
+    });
+  }
 
   // D-28-10: tz omitted (not "invalid" — that's handled above) is informational only.
   const tzGapsToCheck = [];

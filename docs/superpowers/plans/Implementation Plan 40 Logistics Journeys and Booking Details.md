@@ -1,6 +1,6 @@
 # Implementation Plan 40 — Logistics Journeys and Booking Details
 
-**Status:** 2026-12-21 — **W0 COMPLETE (2026-12-21; no product code; nothing pushed or deployed).** O-40-1 answered: the fallback airline table comes from Wikidata (CC0), and its generator is `backend/scripts/generateAirlineTable.mjs`. O-40-2 answered: the 13 new extraction keys cost no accuracy on the 43-fixture eval set (479/479 critical fields, no refusal) and fill correctly on a four-leg flight document; cost per extraction rises about 21%; the eval spend was $1.76. The journey rule forms exactly the two London journeys and joins nothing wrongly in production. The `details_json` key list is recorded. All of it is in §4. **Q-40-1 ruled by the owner the same day (D-40-15: the backfill also moves `seatClass` and `transfer`). Nothing is open. W1 is next.** **APPROVED (owner, 2026-12-21).** Owner rulings D-40-1 … D-40-6 were given in the planning discussion on 2026-12-21 and are recorded in §2 and in `docs/DECISIONS.md`. Design decisions D-40-7 … D-40-14 were approved with the plan. No code changed. Production access was read-only (the London trip's bookings, stops, attachments and document reads). W0 is next.
+**Status:** 2026-12-21 — **W1 COMPLETE (2026-12-21; committed on `main`, not pushed, not deployed). W1b is next; Deploy A ships W1 and W1b.** The details list, the MCP keys, the import reader's new keys, airline resolution, title parsing, Lookup Flight's terminals and the form's "More details" group are built and verified; see §5 W1. Decisions D-40-16 and D-40-17 were settled in W1. Earlier: **W0 COMPLETE (2026-12-21; no product code; nothing pushed or deployed).** O-40-1 answered: the fallback airline table comes from Wikidata (CC0), and its generator is `backend/scripts/generateAirlineTable.mjs`. O-40-2 answered: the 13 new extraction keys cost no accuracy on the 43-fixture eval set (479/479 critical fields, no refusal) and fill correctly on a four-leg flight document; cost per extraction rises about 21%; the eval spend was $1.76. The journey rule forms exactly the two London journeys and joins nothing wrongly in production. The `details_json` key list is recorded. All of it is in §4. **Q-40-1 ruled by the owner the same day (D-40-15: the backfill also moves `seatClass` and `transfer`). Nothing is open. W1 is next.** **APPROVED (owner, 2026-12-21).** Owner rulings D-40-1 … D-40-6 were given in the planning discussion on 2026-12-21 and are recorded in §2 and in `docs/DECISIONS.md`. Design decisions D-40-7 … D-40-14 were approved with the plan. No code changed. Production access was read-only (the London trip's bookings, stops, attachments and document reads). W0 is next.
 
 **Origin.** The owner's real trip "London Business Trip" (2027-01-23 → 2027-01-29) was added by his assistant, Edward, over the MCP from two documents: an Emirates ticket receipt and an Egencia itinerary. In the app the four flights show as four unrelated cards with no airline on three of them, no terminals, no layovers, and nothing of the seat, cabin or baggage the documents state. The Plan tab shows each flight as a tile of three strings.
 
@@ -244,6 +244,45 @@ Results are in §4; Q-40-1 was ruled the same day (D-40-15). Nothing in `backend
 **Orchestrator:** Opus 5.5 at high effort. Two Sonnet subagents: one on `backend/` (details module, MCP, extraction, mapper), one on `frontend/` (form, lookup). They share no file.
 
 **Done when:** backend and frontend suites are green; a real MCP client reads the keys in `tools/list` and creates a flight with them; an import of the Emirates PDF returns terminals, cabin, seat and baggage; Lookup Flight on a saved flight fills both terminals in the browser at 375px.
+
+**COMPLETE 2026-12-21.** What shipped:
+- `backend/src/services/bookingDetails.js` holds the §3.1 list (D-40-8), with labels, descriptions, `TRIPPY_DETAIL_KEYS`, `unlistedDetailKeys` and `namedDetailsOf`. `frontend/src/utils/bookingDetails.js` mirrors it, and `bookingDetails.test.js` imports both and fails on any difference.
+- MCP:
+  - `prepare_draft` publishes all 21 keys under `detailsJson`.
+  - A `null` or empty named detail is dropped.
+  - Unlisted keys are stored and named in one `details_not_shown` info issue.
+  - `get_trip` bookings gain `terminalOrStation`, `airlineName` and `details`.
+  - `apply_draft` and `get_apply_status` give each booking a live `documentCount`.
+- Extraction: the 13 keys, `seatClass`'s new description and rule 11 ship, with the reasoning line as rule 12. The shipped schema and system prompt were checked byte-identical to the W0 request.
+- `formatBooking` returns a resolved `airlineName`: the stored name, else `backend/src/utils/airlines.json` by `carrierCode`, else `null`.
+- `normalizeFlightDetails` moved to `lookups.js` and reads the designator from the title. It runs on every flight write: REST create and update, import, and MCP.
+- Lookup Flight fills both terminals through `applyFlightLookup`, and no longer overwrites `note` (D-40-17).
+- The booking form has a collapsed "More details" group per type. It starts open on a booking that holds one of the group's values.
+
+Choices made in W1:
+- The airline table lives in `backend/src/utils/airlines.json` (D-40-16). The generator now drops Wikidata's bracketed disambiguation and legal forms. Of the 11 punctuated names, 8 were cleaned, and `Jet2.com`, `Zimbabwe flyafrica.com` and `African Transport Trading & Investment Co` are kept. 958 codes, retrieved 2026-12-21.
+- The eval scorer imports `normalizeFlightDetails` from `lookups.js` and calls it with the title, as the importer does.
+
+How it was verified:
+- **Suites:** backend 1655 passed, 7 skipped (pre-existing). Frontend 586 passed. `npm run build` clean.
+- **Real MCP client:** MCP Inspector `--cli`, against a local server on a copy of the dev database.
+  - `tools/list` showed the 21 keys with descriptions, each nullable, with no `additionalProperties`.
+  - `prepare_draft` sent a flight titled `EK007` with no flight number, cabin, seat, arrival terminal, baggage, ticket number, `aircraft: null`, `loyaltyNumber: ""` and an unlisted `transfer`.
+  - The preview split EK + 007, dropped the null and the empty value, and gave one note naming `transfer`.
+  - `apply_draft` returned `documentCount: 0`.
+  - `get_trip` returned `airlineName: "Emirates"` from the table, the named details, and no `transfer`.
+- **Import:** the owner's real Emirates ticket PDF, provided in-session, read once on the copy and never committed. 4 legs came back:
+  - departure terminals `Terminal 1`, `Terminal 3`, `North Terminal`, `Terminal 3`;
+  - arrival terminals `3`, `3`, `3`, `1`;
+  - `Business Flex` on every leg, seats `23K`, `23K`, `12K`, `06K`, baggage `40 kg`;
+  - ticket and frequent-flyer numbers on every leg; `aircraft` empty, as the ticket prints none.
+  - One liberty: `operatedBy: "Emirates"`, which the ticket prints although it is the same airline.
+- **Lookup Flight, in the browser at 375px** (local dev servers, QA trip "Shanghai - Hangzhou (W3 verify)", SQ 832): it filled Departure Terminal `3` and Arrival terminal `2`. On save, `terminal_or_station = "3"` and `details_json.arrivalTerminal = "2"`, with no empty-string keys. The desktop width showed the collapsed group opening to two columns.
+- **Eval re-run on the shipped prompt (§7):**
+  - critical fields 479/479, booking count 43/43, result kind 43/43;
+  - flight numbers 30/30 usable and 0/30 rewritten, file provenance 15/15;
+  - 0 refusals, median $0.0169 per extraction;
+  - spend $0.90, plus about $0.02 for the owner's ticket. Run file `backend/data/model-eval/runs/extraction/control/2026-12-21T12-20-08-357Z.jsonl` (gitignored).
 
 ### W1b — Backfill
 

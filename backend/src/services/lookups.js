@@ -393,6 +393,28 @@ export function parseFlightDesignator(value) {
   return match ? { carrierCode: match[1], flightNumber: match[2] } : null;
 }
 
+// Shared with the MCP draft validator (Plan 28 W2.1), the importer and the booking writer —
+// never duplicate this normalization logic.
+// Trippy stores a flight as carrierCode "KE" + flightNumber "012": manual entry,
+// the flight card and the status lookup all assume it. MCP clients and the confirm
+// step's client-edited bookings often send the full designator "KE012" in
+// flightNumber instead. Extraction no longer does: under the Plan 34 D-34-4 schema
+// the API pattern forces the split form, so this is a no-op there (a test proves
+// it) and stays only for the callers that are not schema-constrained. The airline
+// code is stripped only when it matches carrierCode (or fills a missing one); a
+// different airline (a codeshare) or an unparseable value is left as given.
+// F-40-5 (Plan 40): a flight with no flightNumber detail takes its designator from the title
+// ("EK007" is EK + 007) under the same carrierCode rule; a flightNumber that is held always wins.
+export function normalizeFlightDetails(details, { title } = {}) {
+  const held = typeof details.flightNumber === 'string' ? details.flightNumber.trim() : details.flightNumber;
+  const hasFlightNumber = held !== undefined && held !== null && held !== '';
+  const designator = parseFlightDesignator(hasFlightNumber ? details.flightNumber : title);
+  if (!designator) return details;
+  const carrierCode = typeof details.carrierCode === 'string' ? details.carrierCode.trim().toUpperCase() : '';
+  if (carrierCode && carrierCode !== designator.carrierCode) return details;
+  return { ...details, carrierCode: designator.carrierCode, flightNumber: designator.flightNumber };
+}
+
 export function normalizeFlightQuery({ carrierCode, flightNumber, flightQuery }) {
   const combined = cleanFlightPart(flightQuery);
 

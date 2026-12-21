@@ -3,7 +3,7 @@ import { getDb } from '../db/database.js';
 import { extractBookings } from './claude.js';
 import { createBooking } from './bookings.js';
 import { assertTripAccess, listBookingsForTrip, listDaysForTrip } from './trips.js';
-import { parseFlightDesignator } from './lookups.js';
+import { normalizeFlightDetails } from './lookups.js';
 import { artifactFileKey, importFileRowsOf } from './documents.js';
 import { kickDocumentReads } from './documentFacts.js';
 
@@ -144,24 +144,6 @@ export function normalizeTz(tz) {
   }
 }
 
-// Shared with the MCP draft validator (Plan 28 W2.1) — never duplicate this
-// normalization logic in the MCP write path.
-// Trippy stores a flight as carrierCode "KE" + flightNumber "012": manual entry,
-// the flight card and the status lookup all assume it. MCP clients and the confirm
-// step's client-edited bookings often send the full designator "KE012" in
-// flightNumber instead. Extraction no longer does: under the Plan 34 D-34-4 schema
-// the API pattern forces the split form, so this is a no-op there (a test proves
-// it) and stays only for the callers that are not schema-constrained. The airline
-// code is stripped only when it matches carrierCode (or fills a missing one); a
-// different airline (a codeshare) or an unparseable value is left as given.
-export function normalizeFlightDetails(details) {
-  const designator = parseFlightDesignator(details.flightNumber);
-  if (!designator) return details;
-  const carrierCode = typeof details.carrierCode === 'string' ? details.carrierCode.trim().toUpperCase() : '';
-  if (carrierCode && carrierCode !== designator.carrierCode) return details;
-  return { ...details, carrierCode: designator.carrierCode, flightNumber: designator.flightNumber };
-}
-
 // D-38-3 (Plan 38): the file positions a booking was read from. They come from the extraction
 // (`raw.filePositions`) or, at confirm, from the round-tripped `detailsJson.importedFrom`. Unlike
 // artifactId/model/extractedAt they are accepted from the client, but only after this check: every
@@ -199,7 +181,7 @@ export function normalizeExtractedBooking(raw, { artifactId, model, extractedAt,
   for (const [key, value] of Object.entries(rawDetails)) {
     if (value !== null && value !== undefined && value !== '') detailsJson[key] = value;
   }
-  if (type === 'flight') detailsJson = normalizeFlightDetails(detailsJson);
+  if (type === 'flight') detailsJson = normalizeFlightDetails(detailsJson, { title });
   // Server-stamped — never trust a client-supplied importedFrom: the artifact id is what grants
   // access to the files. D-38-3: filePositions is the one field read back from the client, after
   // validatedFilePositions has proved it can only select among this artifact's own files.

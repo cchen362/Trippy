@@ -54,6 +54,19 @@ function parseArgs(argv) {
   return { out: resolve(argv[at + 1]) };
 }
 
+// D-40-16 (Plan 40): a Wikidata label is an encyclopedia title, not the name a traveller reads on a ticket. A
+// trailing bracketed disambiguation ("Nexus Airlines (Australia)", "Island Air (Hawaii)") and a trailing
+// legal form ("Eastern Airlines, LLC", "EL AL Israel Airlines Ltd.", "Small Planet Airlines Sp. z o. o.")
+// are dropped. Read on the 2026-12-21 table: those were 8 of the 11 names with punctuation; "Jet2.com",
+// "Zimbabwe flyafrica.com" and "African Transport Trading & Investment Co" are brand names and are kept.
+const BRACKETED_SUFFIX = /\s*\([^()]*\)$/;
+const LEGAL_FORM_SUFFIX = /(,\s*(LLC|SIA|Inc\.?|Ltd\.?)|\s+(Ltd\.|Sp\. z o\. o\.))$/;
+
+function displayName(label) {
+  const cleaned = label.replace(BRACKETED_SUFFIX, '').replace(LEGAL_FORM_SUFFIX, '').trim();
+  return cleaned || label;
+}
+
 const qNumber = (uri) => Number(/Q(\d+)$/.exec(uri)?.[1] ?? Number.MAX_SAFE_INTEGER);
 
 async function fetchRows() {
@@ -69,7 +82,7 @@ async function fetchRows() {
   return body.results.bindings.map((b) => ({
     item: b.item.value,
     code: b.code.value.trim().toUpperCase(),
-    label: b.label.value.trim(),
+    label: displayName(b.label.value.trim()),
     links: Number(b.links.value),
   }));
 }

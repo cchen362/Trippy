@@ -1,4 +1,5 @@
 import { cityFromAirportString, cityFromIata, canonicalCity } from '../../utils/airports.js';
+import { DETAIL_KEYS_BY_TYPE } from '../../utils/bookingDetails.js';
 
 // train/bus/ferry share one form (route + station + departure/arrival + seat/class);
 // this just relabels the section for whichever type is active.
@@ -46,6 +47,69 @@ export const DEFAULT_FORM = {
   destinationTz: '',
   detailsJson: {},
 };
+
+// D-40-8 (Plan 40): the keys each type's main form already edits, so the "More details" group
+// holds the rest of that type's named details and never a second input for the same value.
+const MAIN_FORM_DETAIL_KEYS = {
+  flight: ['airlineName', 'carrierCode', 'flightNumber'],
+  train: ['trainNumber', 'originStation', 'destinationStation', 'seatClass'],
+  bus: ['trainNumber', 'originStation', 'destinationStation', 'seatClass'],
+  ferry: ['trainNumber', 'originStation', 'destinationStation', 'seatClass'],
+  other: ['note'],
+};
+
+export function moreDetailKeys(type) {
+  const excluded = MAIN_FORM_DETAIL_KEYS[type] || [];
+  return (DETAIL_KEYS_BY_TYPE[type] || []).filter((key) => !excluded.includes(key));
+}
+
+// True when the booking already holds a value for one of the group's keys, so the group opens
+// showing it rather than hiding held data behind a closed disclosure.
+export function holdsMoreDetails(type, detailsJson) {
+  return moreDetailKeys(type).some((key) => {
+    const value = detailsJson?.[key];
+    return typeof value === 'string' && value.trim() !== '';
+  });
+}
+
+// D-40-5 (Plan 40): an empty detail is absent, never stored as "". Every other key survives.
+export function setDetail(detailsJson, key, value) {
+  const next = { ...detailsJson };
+  if (typeof value === 'string' && value.trim() !== '') next[key] = value;
+  else delete next[key];
+  return next;
+}
+
+// D-40-17 (Plan 40): merges a flight lookup into the form. A lookup only fills what the provider returned: it never
+// blanks a value the booking holds, and it never writes `note`, which is the traveller's own
+// (the provider's status sentence is not a booking detail). F-40-7: both terminals are filled.
+export function applyFlightLookup(current, f, { originCity, destinationCity }) {
+  const detailsJson = {
+    ...current.detailsJson,
+    ...f.detailsJson,
+    lookupStatus: f.lookupStatus,
+    provider: f.provider,
+    destinationCity,
+    originCity,
+  };
+  if (f.airlineName) detailsJson.airlineName = f.airlineName;
+  if (f.aircraft) detailsJson.aircraft = f.aircraft;
+  if (f.arrivalTerminal) detailsJson.arrivalTerminal = f.arrivalTerminal;
+  return {
+    ...current,
+    carrierCode: f.carrierCode || current.carrierCode,
+    flightNumber: f.flightNumber || current.flightNumber,
+    airlineName: f.airlineName || current.airlineName,
+    origin: f.origin || current.origin,
+    destination: f.destination || current.destination,
+    departure: f.startDatetime || current.departure,
+    arrival: f.endDatetime || current.arrival,
+    terminalOrigin: f.departureTerminal || current.terminalOrigin,
+    originTz: f.originTz || current.originTz,
+    destinationTz: f.destinationTz || current.destinationTz,
+    detailsJson,
+  };
+}
 
 export function withDefaultTime(datetimeStr, defaultTime) {
   if (!datetimeStr) return null;

@@ -9,12 +9,32 @@ import { BOOKING_TYPES } from '../importer.js';
 import { DISCOVERY_CATEGORIES } from '../claude.js';
 import { searchStoredPlaces } from '../copilotGrounding.js';
 import { MEDIA_TYPE_WHITELIST } from '../attachments.js';
+import { resolveAirlineName } from '../airlines.js';
+import { countBookingDocuments } from '../documents.js';
+import { BOOKING_DETAILS, DETAIL_KEYS_BY_TYPE, namedDetailsOf } from '../bookingDetails.js';
 import { createDraft, getDraftForUser, findDraftByIdempotencyKey, computeBookingFingerprint } from './drafts.js';
 import { applyDraft } from './apply.js';
 import { prepareItineraryDraft } from './itineraryDraft.js';
 import { MCP_RULES } from '../itineraryOps.js';
 import { issueUploadTicket, getUploadTicket, uploadUrlFor } from './uploads.js';
 import { validateDelete, computeDeleteFingerprint, summarizeDelete, resolveBookingIds, MAX_DELETE_BOOKINGS } from './prepareDelete.js';
+
+// D-40-9 (Plan 40): prepare_draft publishes every named booking detail (D-40-8) as an optional string, so a
+// client sees the keys in tools/list. There is no additionalProperties: false, because a key that is not
+// named is still stored and named by the preview. The description names the keys Trippy itself reads off a
+// booking (lat, lng, city, countryCode).
+const DETAILS_JSON_SCHEMA = {
+  type: 'object',
+  description:
+    'Named booking details, each an optional string: leave a key out when the document does not print it. ' +
+    `Shown for a flight: ${DETAIL_KEYS_BY_TYPE.flight.join(', ')}. Shown for a train, bus or ferry: ${DETAIL_KEYS_BY_TYPE.train.join(', ')}. ` +
+    `Shown for a hotel: ${DETAIL_KEYS_BY_TYPE.hotel.join(', ')}. Shown for other: ${DETAIL_KEYS_BY_TYPE.other.join(', ')}. ` +
+    'A key that is not listed is stored and not shown in the app. ' +
+    'lat and lng (the booking\'s coordinates, numbers) and city and countryCode (its city and country) are read by Trippy and are not shown as details.',
+  properties: Object.fromEntries(
+    Object.entries(BOOKING_DETAILS).map(([key, { description }]) => [key, { type: 'string', description }]),
+  ),
+};
 
 // D-29-1: the ONLY place `content` is built in this file. Every return site —
 // success, refusal, not-found, scope error — goes through this constructor so the
@@ -295,7 +315,7 @@ export function registerReadTools(server, { userId, scopes, appUrl }) {
         'Fetches one trip by id, including its status and destinations. Read-only. ' +
         'Pass include: ["days"], ["bookings"] and/or ["stops"] to also fetch the day-by-day ' +
         'itinerary (resolved city/country, stop count), logistics bookings (confirmation ref, ' +
-        'times, document count) and each day\'s stops. "stops" includes the days section, and ' +
+        'times, terminal or station, airline name, the named booking details it holds, document count) and each day\'s stops. "stops" includes the days section, and ' +
         'lists every stop in display order with its id, 0-based position, time, title, type, note, ' +
         'duration, coordinates, coordinateSystem and locationStatus. A stop with bookingLinked true ' +
         'is the itinerary entry of a booking (bookingId names it): its title, time and note follow ' +
@@ -381,8 +401,13 @@ export function registerReadTools(server, { userId, scopes, appUrl }) {
           endDatetime: booking.endDatetime,
           origin: booking.origin,
           destination: booking.destination,
+          terminalOrStation: booking.terminalOrStation,
           originTz: booking.originTz,
           destinationTz: booking.destinationTz,
+          // D-40-6: the same resolver formatBooking uses (a stored name, else the table, else null).
+          airlineName: booking.type === 'flight' ? resolveAirlineName(booking.detailsJson) : null,
+          // D-40-9: only the named details the booking holds, for its type; the rest of detailsJson is not listed.
+          details: namedDetailsOf(booking.type, booking.detailsJson),
           documentCount: booking.documents.length,
           url: `${appUrl}/trips/${tripId}/logistics`,
         }));
@@ -479,7 +504,10 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
         'with no conversion. source describes where the booking came from; for a screenshot or ' +
         'PDF, sha256/mediaType/sizeBytes let apply_draft issue an upload ticket afterward. ' +
         'Required per type: flight/train/bus/ferry need origin and destination; hotel needs ' +
-        'endDatetime and destination; other needs only title and startDatetime.',
+        'endDatetime and destination; other needs only title and startDatetime. ' +
+        'detailsJson holds the named booking details (each is a string; leave a key out, or null, ' +
+        'when the document does not print it). A detailsJson key that is not named is stored and not ' +
+        'shown in the app; free text for the traveller goes in detailsJson.note.',
       inputSchema: fromJsonSchema(withNullableOptionals({
         type: 'object',
         properties: {
@@ -509,7 +537,7 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
                 terminalOrStation: { type: 'string' },
                 originTz: { type: 'string', description: 'IANA zone, optional.' },
                 destinationTz: { type: 'string', description: 'IANA zone, optional.' },
-                detailsJson: { type: 'object', description: 'Free-form extras (seat, room type, lat/lng if known).' },
+                detailsJson: DETAILS_JSON_SCHEMA,
                 showInItinerary: { type: 'boolean' },
               },
               required: ['type', 'title', 'startDatetime'],
@@ -778,7 +806,10 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
         return toolResult({ text, structuredContent: { ...result, tripUrl } });
       }
 
-      const bookings = result.bookings.map((booking) => ({ ...booking, url: `${tripUrl}/logistics` }));
+      // D-40-4: documentCount is read live, so a document uploaded since the apply is counted.
+      const bookings = result.bookings.map((booking) => ({
+        ...booking, documentCount: countBookingDocuments(booking.bookingId), url: `${tripUrl}/logistics`,
+      }));
       const sourceDocument = presentSourceDocument(result.sourceDocument, publicUrl);
 
       const lines = bookings.map((booking, index) => {
@@ -851,9 +882,15 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
       const tripUrl = draft.tripId ? `${appUrl}/trips/${draft.tripId}` : undefined;
       let result = {};
       if (draft.result?.bookings) {
+        const isBookingDraft = draft.kind === 'booking';
         result = {
           ...draft.result,
-          bookings: draft.result.bookings.map((booking) => ({ ...booking, url: `${tripUrl}/logistics` })),
+          bookings: draft.result.bookings.map((booking) => ({
+            ...booking,
+            // D-40-4: documentCount is read live, for a booking draft's bookings only.
+            ...(isBookingDraft ? { documentCount: countBookingDocuments(booking.bookingId) } : {}),
+            url: `${tripUrl}/logistics`,
+          })),
           sourceDocument: presentSourceDocument(draft.result.sourceDocument, publicUrl),
         };
       } else if (draft.result) {

@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { config } from '../config.js';
 import { PROPOSE_ITINERARY_CHANGES_TOOL, SEARCH_DISCOVERY_CATALOGUE_TOOL, CHECK_TRIP_HEALTH_TOOL } from './copilotTools.js';
 import { normaliseForMatch } from './documentText.js';
+import { BOOKING_DETAILS } from './bookingDetails.js';
 
 let _client = null;
 
@@ -186,7 +187,8 @@ export function coerceSceneType(value) {
 // Local-script names are preserved in the title/station fields, not here.
 // D-38-2 (Plan 38): rule 10 names the "File n of N" labels extractBookings puts before each file, so
 // `sourceFiles` can say which upload a booking came from; it sits before the reasoning line so that stays last.
-// Plan 34 W1: rule 11 (rule 10 until Plan 38) is the surviving half of the old fenced-block rule 9, kept on measurement. Under
+// D-40-13 (Plan 40): rule 11 names every detail the reader puts under its own `details` key, so the reasoning line is rule 12; wording measured in W0.
+// Plan 34 W1: rule 12 (rule 9 before Plan 38, then rule 10, then 11) is the surviving half of the old fenced-block rule 9, kept on measurement. Under
 // the schema contract, an input that asks the model to show its reasoning ("Please show your
 // thinking…") drew a reasoning_extraction refusal on 5/6 and 6/12 calls without it, and 0 with it —
 // the same as the pre-schema contract. It lets the model decline that request and still extract.
@@ -206,7 +208,8 @@ Rules:
 8. Ground transfers, car rentals, tour tickets, event tickets, and anything that does not fit flight/train/bus/ferry/hotel should use type "other" with a descriptive title (e.g. "Airport transfer — Chengdu Shuangliu to hotel").
 9. Put the airline code in \`details.carrierCode\` and only the number in \`details.flightNumber\`.
 10. Each input file is labelled "File n of N". In \`sourceFiles\`, list the number of every file the booking's details were read from: one number when a booking comes from one file, all of them when one booking is spread across several files, and the same number on several bookings when one file holds several bookings.
-11. Do not explain your reasoning in prose.`;
+11. Put every booking detail the input prints under its own \`details\` key, as printed: for a flight the arrival terminal, cabin and fare, seat, aircraft, baggage allowance, ticket number, frequent-flyer number and, when another airline flies it, the operating airline; for a train, bus or ferry the class, coach and seat; for a hotel the room type, meal plan and phone number; and a travel agent's own reference in \`agentReference\`. A detail printed once for several legs belongs to each leg it covers. Write "" for a detail the input does not print.
+12. Do not explain your reasoning in prose.`;
 
 function deepFreeze(value) {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
@@ -235,11 +238,14 @@ const EXTRACTION_BOOKING_TYPES = Object.freeze(['flight', 'train', 'bus', 'ferry
 // many files one request holds, so extractBookings checks each number against files.length after validation.
 export const EXTRACTION_FILE_NUMBERS = Object.freeze([1, 2, 3, 4]);
 
-// The sixteen `details` keys, in schema order. Every one is a required string in the schema.
+// The `details` keys, in schema order. Every one is a required string in the schema.
+// D-40-13 (Plan 40): the last thirteen are the keys Plan 40 W0 measured; their wording is read from bookingDetails.js (D-40-8).
 export const EXTRACTION_DETAIL_FIELDS = Object.freeze([
   'originCity', 'destinationCity', 'originCountryCode', 'destinationCountryCode', 'city', 'countryCode',
   'carrierCode', 'flightNumber', 'airlineName', 'trainNumber', 'originStation', 'destinationStation',
   'seatClass', 'address', 'localName', 'note',
+  'operatedBy', 'arrivalTerminal', 'cabin', 'seat', 'aircraft', 'baggage', 'ticketNumber', 'loyaltyNumber',
+  'coach', 'roomType', 'board', 'phone', 'agentReference',
 ]);
 
 // The names a model may attach a per-field confidence to (booking fields plus the details keys it
@@ -251,7 +257,12 @@ export const EXTRACTION_CONFIDENCE_FIELDS = Object.freeze([
   'originCity', 'destinationCity', 'originCountryCode', 'destinationCountryCode',
   'city', 'countryCode', 'carrierCode', 'flightNumber', 'airlineName', 'trainNumber',
   'originStation', 'destinationStation', 'seatClass', 'address', 'localName',
+  'operatedBy', 'arrivalTerminal', 'cabin', 'seat', 'aircraft', 'baggage', 'ticketNumber', 'loyaltyNumber',
+  'coach', 'roomType', 'board', 'phone', 'agentReference',
 ]);
+
+// D-40-13 (Plan 40): a named detail is a required string whose description is the one in bookingDetails.js (D-40-8).
+const detailText = (key) => ({ type: 'string', description: BOOKING_DETAILS[key].description });
 
 export const EXTRACTION_OUTPUT_SCHEMA = deepFreeze({
   type: 'object',
@@ -353,10 +364,23 @@ export const EXTRACTION_OUTPUT_SCHEMA = deepFreeze({
             trainNumber: { type: 'string' },
             originStation: { type: 'string' },
             destinationStation: { type: 'string' },
-            seatClass: { type: 'string' },
+            seatClass: detailText('seatClass'),
             address: { type: 'string' },
             localName: { type: 'string', description: 'The name in its original local script.' },
             note: { type: 'string' },
+            operatedBy: detailText('operatedBy'),
+            arrivalTerminal: detailText('arrivalTerminal'),
+            cabin: detailText('cabin'),
+            seat: detailText('seat'),
+            aircraft: detailText('aircraft'),
+            baggage: detailText('baggage'),
+            ticketNumber: detailText('ticketNumber'),
+            loyaltyNumber: detailText('loyaltyNumber'),
+            coach: detailText('coach'),
+            roomType: detailText('roomType'),
+            board: detailText('board'),
+            phone: detailText('phone'),
+            agentReference: detailText('agentReference'),
           },
         },
         confidence: {

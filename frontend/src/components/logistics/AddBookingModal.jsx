@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { cityFromAirportString, cityFromIata, canonicalCity } from '../../utils/airports.js';
+import { BOOKING_DETAILS } from '../../utils/bookingDetails.js';
 import { toMinorUnits } from '../../utils/currency.js';
 import { localIso } from '../../utils/date.js';
 import { categoryForBookingType } from '../expenses/bookingCostDefaults.js';
@@ -12,6 +13,10 @@ import {
   showInItineraryValue,
   resolveBookingMode,
   draftFormForType,
+  moreDetailKeys,
+  holdsMoreDetails,
+  setDetail,
+  applyFlightLookup,
 } from './bookingForm.js';
 
 const COMMON_TZ_OPTIONS = [
@@ -83,6 +88,8 @@ export default function AddBookingModal({
   const [hotelSessionToken, setHotelSessionToken] = useState(null);
   // Optional booking-cost disclosure (create mode only) — a saved booking's costs are
   // managed from the detail sheet instead, never re-opened here.
+  // "More details" group (D-40-8): starts open when the booking already holds one of its values.
+  const [moreOpen, setMoreOpen] = useState(() => Boolean(booking) && holdsMoreDetails(booking.type, booking.detailsJson));
   const [costOpen, setCostOpen] = useState(false);
   const [costAmount, setCostAmount] = useState('');
   const [costCurrency, setCostCurrency] = useState(defaultCostCurrency || 'SGD');
@@ -97,6 +104,7 @@ export default function AddBookingModal({
       setSuggestions([]);
       setSelectedHotelText('');
       setHotelSessionToken(null);
+      setMoreOpen(Boolean(booking) && holdsMoreDetails(booking.type, booking.detailsJson));
       setCostOpen(false);
       setCostAmount('');
       setCostCurrency(defaultCostCurrency || 'SGD');
@@ -144,30 +152,7 @@ export default function AddBookingModal({
       const originCity = canonicalCity(
         (departureIata && cityFromIata(departureIata)) || cityFromAirportString(f.origin),
       ) || null;
-      setForm((current) => ({
-        ...current,
-        carrierCode: f.carrierCode || current.carrierCode,
-        flightNumber: f.flightNumber || current.flightNumber,
-        airlineName: f.airlineName || current.airlineName,
-        origin: f.origin || current.origin,
-        destination: f.destination || current.destination,
-        departure: f.startDatetime || current.departure,
-        arrival: f.endDatetime || current.arrival,
-        terminalOrigin: current.terminalOrigin,
-        originTz:      f.originTz      || current.originTz,
-        destinationTz: f.destinationTz || current.destinationTz,
-        detailsJson: {
-          ...current.detailsJson,
-          ...f.detailsJson,
-          lookupStatus: f.lookupStatus,
-          note: f.note,
-          provider: f.provider,
-          airlineName: f.airlineName,
-          aircraft: f.aircraft,
-          destinationCity,
-          originCity,
-        },
-      }));
+      setForm((current) => applyFlightLookup(current, f, { originCity, destinationCity }));
     } catch (err) {
       setError(err.message);
     } finally {
@@ -199,6 +184,7 @@ export default function AddBookingModal({
       await onSubmit(payload);
       if (!isEditing) {
         setForm(DEFAULT_FORM);
+        setMoreOpen(false);
         setCostOpen(false);
         setCostAmount('');
         setCostCurrency(defaultCostCurrency || 'SGD');
@@ -219,10 +205,13 @@ export default function AddBookingModal({
       // Draft mode: an unconfirmed extraction may be misclassified — retain the
       // type-agnostic canonical fields (route/times/tz/confirmationRef) and
       // remap them into the new type instead of wiping the form.
-      setForm(draftFormForType(form, type));
+      const next = draftFormForType(form, type);
+      setForm(next);
+      setMoreOpen(holdsMoreDetails(type, next.detailsJson));
       return;
     }
     // Reset all fields; preserve only the shared booking fields
+    setMoreOpen(false);
     setForm({
       ...DEFAULT_FORM,
       type,
@@ -312,6 +301,33 @@ export default function AddBookingModal({
     className: 'modal-input',
   });
   const showInItinerary = showInItineraryValue(form);
+  const detailField = (key) => ({
+    value: form.detailsJson?.[key] ?? '',
+    onChange: (e) => setForm((c) => ({ ...c, detailsJson: setDetail(c.detailsJson, key, e.target.value) })),
+    className: 'modal-input',
+  });
+  const moreDetails = (
+    <>
+      <div className="sm:col-span-2">
+        <button
+          type="button"
+          onClick={() => setMoreOpen(!moreOpen)}
+          aria-expanded={moreOpen}
+          className="flex items-center gap-2 font-mono text-[11px] tracking-[0.22em] uppercase"
+          style={{ color: 'var(--cream-mute)' }}
+        >
+          {moreOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+          More details
+        </button>
+      </div>
+      {moreOpen && moreDetailKeys(form.type).map((key) => (
+        <label key={key} className="block">
+          <span className="modal-label">{BOOKING_DETAILS[key].label}</span>
+          <input {...detailField(key)} />
+        </label>
+      ))}
+    </>
+  );
 
   return (
     <ModalShell
@@ -438,6 +454,8 @@ export default function AddBookingModal({
                 <input type="datetime-local" {...field('checkOut')} />
               </label>
 
+              {moreDetails}
+
               <div className="sm:col-span-2 pt-4" style={{ borderTop: '1px solid var(--ink-border)' }}>
                 <span className="modal-section-label">Reference</span>
               </div>
@@ -514,9 +532,11 @@ export default function AddBookingModal({
               </label>
 
               <label className="block sm:col-span-2">
-                <span className="modal-label">Terminal</span>
+                <span className="modal-label">Departure Terminal</span>
                 <input {...field('terminalOrigin')} placeholder="e.g. Terminal 3" />
               </label>
+
+              {moreDetails}
 
               <div className="sm:col-span-2 pt-4" style={{ borderTop: '1px solid var(--ink-border)' }}>
                 <span className="modal-section-label">Reference</span>
@@ -585,6 +605,8 @@ export default function AddBookingModal({
                 <input {...field('seatClass')} placeholder="e.g. Business / 商务座, Second / 二等座" />
               </label>
 
+              {moreDetails}
+
               <div className="sm:col-span-2 pt-4" style={{ borderTop: '1px solid var(--ink-border)' }}>
                 <span className="modal-section-label">Reference</span>
               </div>
@@ -644,6 +666,8 @@ export default function AddBookingModal({
                 <span className="modal-label">Notes</span>
                 <input {...field('notes')} placeholder="Any additional details" />
               </label>
+
+              {moreDetails}
 
               <div className="sm:col-span-2 pt-4" style={{ borderTop: '1px solid var(--ink-border)' }}>
                 <span className="modal-section-label">Reference</span>

@@ -28,8 +28,7 @@
 //     from the app-shaped isTravelRelated + bookings; the summary line says which source a run used.
 
 import { rate, median, max, sum } from './common.mjs';
-import { normalizeFlightQuery } from '../../../../src/services/lookups.js';
-import { normalizeFlightDetails } from '../../../../src/services/importer.js';
+import { normalizeFlightQuery, normalizeFlightDetails } from '../../../../src/services/lookups.js';
 
 const norm = (v) => (typeof v === 'string' ? v.trim().toLowerCase() : v);
 const alnum = (v) => (typeof v === 'string' ? v.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '') : v);
@@ -290,9 +289,10 @@ function scoreRecord(record) {
       if (path === 'details.flightNumber') {
         base.flightNumbers += 1;
         if (resolvesToDesignator(act, want)) base.flightNumbersUsable += 1;
-        // Plan 34 D-34-4: under the contract the importer's normaliser must become a no-op.
+        // Plan 34 D-34-4: under the contract the importer's normaliser must become a no-op. It is called as
+        // the importer calls it, with the title (Plan 40, F-40-5).
         const details = act.details ?? {};
-        const normalized = normalizeFlightDetails(details);
+        const normalized = normalizeFlightDetails(details, { title: act.title });
         if (normalized.carrierCode !== details.carrierCode || normalized.flightNumber !== details.flightNumber) {
           base.flightNumbersRewritten += 1;
         }

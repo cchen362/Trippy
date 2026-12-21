@@ -2,6 +2,8 @@ import { getDb } from '../db/database.js';
 import { syncStopWithBooking } from './stops.js';
 import { assertBookingAccess, assertTripAccess } from './trips.js';
 import { resolveBookingDocuments } from './documents.js';
+import { resolveAirlineName } from './airlines.js';
+import { normalizeFlightDetails } from './lookups.js';
 import { prepareExpenseCreate, insertPreparedExpense, finalizeExpenseCreate } from './expenses.js';
 
 function parseJson(value) {
@@ -31,6 +33,8 @@ export function formatBooking(row, expenseSummary = null) {
     originTz:      row.origin_tz      || null,
     destinationTz: row.destination_tz || null,
     detailsJson,
+    // D-40-6 (Plan 40): the airline's name for display, resolved here and nowhere else; detailsJson stays as stored.
+    airlineName: row.type === 'flight' ? resolveAirlineName(detailsJson) : null,
     createdAt: row.created_at,
     documents: resolveBookingDocuments(row.id, detailsJson),
     expenseSummary: expenseSummary || null,
@@ -62,6 +66,13 @@ function computeBookingExpenseSummaries(tripId) {
 function normalizeDetailsJson(value) {
   if (!value) return '{}';
   return JSON.stringify(value);
+}
+
+// F-40-5 (Plan 40): a flight whose title is its designator ("EK007") and which holds no flightNumber
+// detail is stored as carrierCode + flightNumber, on every write path (manual form, import, MCP apply).
+function detailsForWrite(type, title, detailsJson) {
+  if (type !== 'flight') return detailsJson;
+  return normalizeFlightDetails(detailsJson || {}, { title });
 }
 
 function validateBookingPayload(input, { partial = false } = {}) {
@@ -122,7 +133,7 @@ export function writeBookingRow(tripId, input) {
     input.origin || null,
     input.destination || null,
     input.terminalOrStation || null,
-    normalizeDetailsJson(input.detailsJson),
+    normalizeDetailsJson(detailsForWrite(input.type, input.title, input.detailsJson)),
     defaultShowInItinerary(input),
     input.originTz      || null,
     input.destinationTz || null,
@@ -172,6 +183,18 @@ export async function updateBooking(userId, bookingId, input) {
   const existing = assertBookingAccess(userId, bookingId);
   const db = getDb();
 
+  // The details the row will hold: the incoming ones, else the stored ones, with a flight's designator
+  // taken from the title when no flight number is held. details_json is written only when the client
+  // sent it or the normalisation changed it, so an unrelated edit never rewrites it.
+  const nextType = input.type ?? existing.type;
+  const nextTitle = input.title?.trim() ?? existing.title;
+  const detailsSent = input.detailsJson !== undefined;
+  const currentDetails = detailsSent ? input.detailsJson : parseJson(existing.details_json);
+  const nextDetails = detailsForWrite(nextType, nextTitle, currentDetails);
+  const detailsJsonColumn = detailsSent || nextDetails !== currentDetails
+    ? normalizeDetailsJson(nextDetails)
+    : existing.details_json;
+
   const row = db.prepare(`
     UPDATE bookings
     SET
@@ -200,7 +223,7 @@ export async function updateBooking(userId, bookingId, input) {
     input.origin ?? existing.origin,
     input.destination ?? existing.destination,
     input.terminalOrStation ?? existing.terminal_or_station,
-    input.detailsJson !== undefined ? normalizeDetailsJson(input.detailsJson) : existing.details_json,
+    detailsJsonColumn,
     input.showInItinerary !== undefined ? (input.showInItinerary ? 1 : 0) : existing.show_in_itinerary,
     input.originTz      !== undefined ? (input.originTz      || null) : existing.origin_tz,
     input.destinationTz !== undefined ? (input.destinationTz || null) : existing.destination_tz,
