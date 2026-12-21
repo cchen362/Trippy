@@ -1,3 +1,5 @@
+import airportTable from './airportCoordinates.json' with { type: 'json' };
+
 // IATA airport code → city name for major hubs.
 // Keep in sync with backend/src/utils/airports.js.
 const IATA_CITY = {
@@ -26,7 +28,7 @@ const IATA_CITY = {
   RGN: 'Yangon',
   VTE: 'Vientiane',
   // Malaysia
-  IPN: 'Ipoh', PEN: 'Penang', LGK: 'Langkawi',
+  IPH: 'Ipoh', PEN: 'Penang', LGK: 'Langkawi',
   JHB: 'Johor Bahru', BKI: 'Kota Kinabalu', KCH: 'Kuching',
   MKZ: 'Melaka', SZB: 'Kuala Lumpur',
   // Thailand (additional)
@@ -148,7 +150,7 @@ const IATA_TZ = {
   RGN: 'Asia/Yangon',
   VTE: 'Asia/Vientiane',
   // Malaysia (additional)
-  IPN: 'Asia/Kuala_Lumpur', PEN: 'Asia/Kuala_Lumpur', LGK: 'Asia/Kuala_Lumpur',
+  IPH: 'Asia/Kuala_Lumpur', PEN: 'Asia/Kuala_Lumpur', LGK: 'Asia/Kuala_Lumpur',
   JHB: 'Asia/Kuala_Lumpur', BKI: 'Asia/Kuala_Lumpur', KCH: 'Asia/Kuala_Lumpur',
   MKZ: 'Asia/Kuala_Lumpur',
   // Thailand (additional)
@@ -255,6 +257,17 @@ const CITY_ALIASES = {
   SUVARNABHUMI: 'Bangkok',
   'DON MUEANG': 'Bangkok',
 };
+
+// Every airport code this file names, in either map. The coordinate table is generated for exactly this list.
+export function listedAirportCodes() {
+  return [...new Set([...Object.keys(IATA_CITY), ...Object.keys(IATA_TZ)])].sort();
+}
+
+// D-41-4 (Plan 41): an airport's departure point for Navigate, from the generated table (backend/scripts/generateAirportCoordinates.mjs); never displayed (D-40-30).
+export function airportCoordinates(iataCode) {
+  if (!iataCode) return null;
+  return airportTable.airports[iataCode.trim().toUpperCase()] ?? null;
+}
 
 export function cityFromIata(iataCode) {
   if (!iataCode) return null;

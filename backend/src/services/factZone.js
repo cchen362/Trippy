@@ -47,17 +47,27 @@ export function isKnownZone(zone) {
 // `booking` is the bookings row (type, origin_tz, destination_tz, details_json as stored text).
 // `dayCountry` is the resolved country of the trip day the booking starts on, or null/undefined.
 export function bookingZone(booking, { at, dayCountry } = {}) {
-  const details = JSON.parse(booking.details_json || '{}');
-  const columns = booking.type === 'flight' || booking.type === 'train'
-    ? [booking.origin_tz, booking.destination_tz]
-    : [booking.destination_tz, booking.origin_tz];
-  const fromColumn = [...columns, details.tz].find(isKnownZone);
+  return bookingFieldsZone({
+    type: booking.type,
+    originTz: booking.origin_tz,
+    destinationTz: booking.destination_tz,
+    details: JSON.parse(booking.details_json || '{}'),
+  }, { at, dayCountry });
+}
+
+// The same rule over a booking already mapped to the app's shape (`details` is its parsed detailsJson), so a day's
+// zone (D-41-2, services/dayZone.js) and a fact's zone cannot read a booking differently.
+export function bookingFieldsZone({ type, originTz, destinationTz, details }, { at, dayCountry } = {}) {
+  const columns = type === 'flight' || type === 'train'
+    ? [originTz, destinationTz]
+    : [destinationTz, originTz];
+  const fromColumn = [...columns, details?.tz].find(isKnownZone);
   if (fromColumn) return fromColumn;
 
-  if (Number.isFinite(details.lat) && Number.isFinite(details.lng)) {
+  if (Number.isFinite(details?.lat) && Number.isFinite(details?.lng)) {
     const fromCoordinates = tzFind(details.lat, details.lng)[0];
     if (fromCoordinates) return fromCoordinates;
   }
 
-  return countryZone(details.countryCode || dayCountry, at);
+  return countryZone(details?.countryCode || dayCountry, at);
 }

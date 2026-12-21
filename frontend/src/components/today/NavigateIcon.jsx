@@ -9,7 +9,7 @@ import { resolveDeepLinkTarget } from '../../utils/deepLinkTarget.js';
 // directly. Renders nothing while that resolution is unknown (e.g. before
 // trip context has loaded) instead of falling back to a Google default, so
 // no link is ever emitted for the wrong app or the wrong datum (D-24-7).
-export default function NavigateIcon({ stop, label, mapConfig, tone = 'gold' }) {
+export default function NavigateIcon({ stop, label, mapConfig, tone = 'gold', variant = 'icon' }) {
   const target = resolveDeepLinkTarget(stop, mapConfig);
 
   if (!target) {
@@ -18,6 +18,23 @@ export default function NavigateIcon({ stop, label, mapConfig, tone = 'gold' }) 
 
   const { provider, lat, lng } = target;
   const href = buildDeepLink(provider, lat, lng, label, stop.googlePlaceId);
+
+  if (variant === 'action') {
+    // Plan 41 W3: the Now block's action row draws Navigate as a labelled quiet button (Plan 41 section 3.9: never gold).
+    return (
+      <a
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`Navigate to ${label}`}
+        onClick={(event) => event.stopPropagation()}
+        className="td-act"
+      >
+        <Navigation size={14} />
+        Navigate
+      </a>
+    );
+  }
 
   const quiet = tone === 'quiet';
   const circleStyle = quiet

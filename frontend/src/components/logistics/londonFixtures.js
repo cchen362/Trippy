@@ -78,3 +78,58 @@ export const LOWCOST_JOURNEY = {
   legs: [{ id: 'ak706', minutes: 65 }, { id: 'ak852', minutes: 90 }],
   layovers: [{ place: 'KUL', minutes: 95 }],
 };
+
+// Plan 41 W2: the London trip's days as /detail serves them (a `timeZone` per day, Plan 41 section 3.5),
+// with the stops the Today model is tested against. Each call returns fresh objects, so a test may tick a stop.
+const londonStop = (dayId, id, sortOrder, extra) => ({
+  id, dayId, bookingId: null, type: 'sight', time: null, title: id, note: '', duration: '', sortOrder,
+  lat: null, lng: null, coordinateSystem: 'WGS84', countryCode: null,
+  unsplashPhotoUrl: null, photoAttribution: null, doneAt: null, ...extra,
+});
+
+export function londonDays() {
+  const day = (index, date, resolvedCity, resolvedCountry, timeZone, stops) => ({
+    id: `d${index}`, date, dayIndex: index, resolvedCity, resolvedCountry, timeZone,
+    stops: stops.map(([id, extra], order) => londonStop(`d${index}`, id, order, extra)),
+  });
+  return [
+    day(0, '2027-01-23', 'Singapore', 'SG', 'Asia/Singapore', [
+      ['car', { type: 'transit', time: '18:15', title: 'Car to Changi', note: 'Driver confirmed, pickup at the lobby.' }],
+      ['s355', { type: 'flight', bookingId: 'ek355', time: '21:00', title: 'EK 355' }],
+    ]),
+    day(1, '2027-01-24', 'London', 'GB', 'Europe/London', [
+      ['s007', { type: 'flight', bookingId: 'ek007', time: '03:10', title: 'EK007' }],
+      ['shotel', { type: 'hotel', bookingId: 'hotel1', time: '09:30', title: CITADINES.title }],
+      ['borough', { time: '13:00', title: 'Borough Market', note: 'Lunch, then walk the river.' }],
+      ['tate', { title: 'Tate Modern' }],
+      ['stjohn', { time: '19:30', title: 'St. JOHN Smithfield' }],
+    ]),
+    day(2, '2027-01-25', 'London', 'GB', 'Europe/London', [
+      ['soane', { title: "Sir John Soane's Museum" }],
+      ['hampstead', { title: 'Hampstead Heath' }],
+    ]),
+    day(3, '2027-01-26', 'London', 'GB', 'Europe/London', [
+      ['workshop', { type: 'booked', time: '09:30', title: 'Client workshop', note: 'Level 31, ask for reception pass.', duration: '2 hours' }],
+      ['british', { title: 'British Museum' }],
+      ['daunt', { title: 'Daunt Books Marylebone' }],
+      ['dishoom', { time: '19:00', title: "Dishoom King's Cross" }],
+    ]),
+    day(4, '2027-01-27', 'London', 'GB', 'Europe/London', []),
+    day(5, '2027-01-28', 'London', 'GB', 'Europe/London', [
+      ['columbia', { title: 'Columbia Road' }],
+      ['s010', { type: 'flight', bookingId: 'ek010', time: '20:25', title: 'EK010' }],
+    ]),
+    day(6, '2027-01-29', 'Singapore', 'SG', 'Asia/Singapore', [
+      ['s352', { type: 'flight', bookingId: 'ek352', time: '10:05', title: 'EK352' }],
+    ]),
+  ];
+}
+export const LONDON_DAYS = londonDays();
+
+// The one fact the hotel's document holds (F-41-35 shape): a free-cancellation deadline in London time.
+export const LONDON_FACTS = {
+  hotel1: [{
+    id: 'fact-cancel', kind: 'deadline', label: 'Free cancellation until', value: '24 Jan 00:00',
+    at: '2027-01-24T00:00', tz: 'Europe/London',
+  }],
+};

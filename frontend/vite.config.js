@@ -91,6 +91,23 @@ export default defineConfig({
             },
           },
           {
+            // Plan 41 (F-41-32): a booking's document facts, so Today's conditions and Due line survive a flight.
+            // Private, authenticated data like /detail above, and served from the same origin only.
+            urlPattern: ({ url, request }) => (
+              request.method === 'GET' &&
+              /^\/api\/trips\/[^/]+\/facts$/.test(url.pathname)
+            ),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'trippy-trip-facts',
+              expiration: {
+                maxEntries: 20,
+                maxAgeSeconds: 7 * 24 * 60 * 60,
+              },
+              networkTimeoutSeconds: 3,
+            },
+          },
+          {
             // Map provider config (Google Maps vs AMap) — cache so offline
             // Today-tab usage doesn't silently fall back to Google Maps deep
             // links when AMap is the configured provider (e.g. in China).

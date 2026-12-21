@@ -49,6 +49,7 @@ function formatStop(row) {
     duration: row.duration,
     sortOrder: row.sort_order,
     isFeatured: Boolean(row.is_featured),
+    doneAt: row.done_at ?? null,
     createdAt: row.created_at,
   };
 }
@@ -730,13 +731,32 @@ function bookingStopRefusal(action) {
   );
 }
 
+// D-41-7 (Plan 41): done is a boolean, true stamps the server's clock, false clears it; absent leaves it alone.
+function resolveDone(requested) {
+  if (requested === undefined || typeof requested === 'boolean') return requested;
+  throw Object.assign(new Error('Done must be true or false.'), { status: 400 });
+}
+
+// D-41-7 (Plan 41): the tick is one column write. It never resolves a place, searches a photo or moves the stop.
+function writeStopDone(stopId, done) {
+  const row = getDb().prepare('UPDATE stops SET done_at = ? WHERE id = ? RETURNING *')
+    .get(done ? new Date().toISOString() : null, stopId);
+  return formatStop(row);
+}
+
 export async function updateStop(userId, stopId, input) {
   const existing = assertStopAccess(userId, stopId);
+  // D-41-7 (Plan 41): done is not a booking-stop field, so the guard below refuses it there like any other edit.
   if (existing.booking_id) {
     const locked = Object.keys(input || {}).some((key) => input[key] !== undefined && !BOOKING_STOP_EDITABLE_FIELDS.has(key));
     if (locked) throw bookingStopRefusal('edited');
   }
-  return writeUpdateStop(await resolveUpdateStopData(userId, stopId, input));
+  const { done, ...fields } = input || {};
+  const tick = resolveDone(done);
+  const hasFields = Object.values(fields).some((value) => value !== undefined);
+  if (!hasFields && tick !== undefined) return writeStopDone(stopId, tick);
+  const stop = writeUpdateStop(await resolveUpdateStopData(userId, stopId, fields));
+  return tick === undefined ? stop : writeStopDone(stopId, tick);
 }
 
 export function deleteStop(userId, stopId) {

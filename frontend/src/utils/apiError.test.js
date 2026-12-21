@@ -35,4 +35,14 @@ describe('friendlyError', () => {
     expect(friendlyError({}, 'auth')).toBe('Something went wrong. Please try again.');
     expect(friendlyError({}, 'trips')).toBe('Something went wrong. Please try again.');
   });
+
+  it("uses the caller's fallback only for an error with no code or status", () => {
+    expect(friendlyError({ message: 'x is undefined' }, null, 'Could not move that stop.')).toBe('Could not move that stop.');
+    expect(friendlyError({ code: 'NETWORK_ERROR', message: 'Failed to fetch' }, null, 'Could not move that stop.')).toBe(
+      "Can't reach Trippy right now. Check your connection and try again."
+    );
+    expect(friendlyError({ status: 409, message: 'This stop belongs to a booking.' }, null, 'Could not move that stop.')).toBe(
+      'This stop belongs to a booking.'
+    );
+  });
 });

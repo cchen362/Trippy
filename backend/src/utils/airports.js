@@ -30,7 +30,7 @@ export const IATA_CITY = {
   RGN: 'Yangon',
   VTE: 'Vientiane',
   // Malaysia
-  IPN: 'Ipoh', PEN: 'Penang', LGK: 'Langkawi',
+  IPH: 'Ipoh', PEN: 'Penang', LGK: 'Langkawi',
   JHB: 'Johor Bahru', BKI: 'Kota Kinabalu', KCH: 'Kuching',
   MKZ: 'Melaka', SZB: 'Kuala Lumpur',
   // Thailand (additional)

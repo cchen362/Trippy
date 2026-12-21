@@ -39,7 +39,7 @@ function writeCache(key, entry) {
   }
 }
 
-export default function StatusPill({ booking }) {
+export default function StatusPill({ booking, variant = 'default' }) {
   const [state, setState] = useState('idle'); // idle | loading | result | unavailable | error
   const [flight, setFlight] = useState(null);
   const [checkedAt, setCheckedAt] = useState(null);
@@ -112,6 +112,23 @@ export default function StatusPill({ booking }) {
         : state === 'error'
           ? 'Status check failed'
           : 'Status';
+
+  const checkedLine = checkedAt && state !== 'loading' && state !== 'idle'
+    ? `checked ${checkedAt.getHours().toString().padStart(2, '0')}:${checkedAt.getMinutes().toString().padStart(2, '0')}`
+    : null;
+
+  if (variant === 'action') {
+    // Plan 41 W3: the Now block's action row draws Status as a quiet button; the lookup behaviour above is unchanged (Plan 3 D6).
+    return (
+      <div className="inline-flex flex-col items-start">
+        <button type="button" onClick={(event) => { event.stopPropagation(); handleCheck(); }} disabled={state === 'loading'} className="td-act">
+          <RefreshCw size={14} />
+          {label}
+        </button>
+        {checkedLine && <span className="td-act-sub">{checkedLine}</span>}
+      </div>
+    );
+  }
 
   return (
     <div className="inline-flex flex-col items-start gap-1">

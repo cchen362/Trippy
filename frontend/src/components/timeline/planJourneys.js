@@ -215,6 +215,89 @@ export function transitLineText(journey, legs, dayDate) {
   };
 }
 
+// Plan 41 W2 (D-41-3, §3.3): the words Today uses while a journey is under way. They sit beside Plan's
+// own so the two screens cannot drift: the same designators, city names and terminal wording.
+const MODE_PHASE_LABEL = { flight: 'In the air', train: 'On the train', bus: 'On the bus', ferry: 'On the ferry' };
+
+// The city a leg starts from or arrives at; a train, bus or ferry prefers the city its booking holds.
+export function legPlaceCity(leg, side) {
+  if (leg.type !== 'flight') {
+    const held = leg.detailsJson?.[side === 'origin' ? 'originCity' : 'destinationCity'];
+    if (typeof held === 'string' && held.trim()) return held.trim();
+  }
+  return placeCity(side === 'origin' ? leg.origin : leg.destination);
+}
+
+// What the traveller needs from the leg in front of them (§3.3 "Seat and terminal follow the leg"). A
+// flight that holds no departure terminal takes the arrival terminal of the leg before it: a
+// connection leaves from where the last one landed. Nothing held means nothing shown (D-40-5).
+export function focusLegMeta(journey, legs, legIndex) {
+  const leg = legs[legIndex];
+  const named = namedDetailsOf(leg.type, leg.detailsJson);
+  if (journey.type === 'flight') {
+    const previous = legIndex > 0 ? namedDetailsOf(legs[legIndex - 1].type, legs[legIndex - 1].detailsJson) : {};
+    const terminal = leg.terminalOrStation || previous.arrivalTerminal || '';
+    return [terminalShort(terminal), named.cabin || '', named.seat ? `Seat ${named.seat}` : ''].filter(Boolean);
+  }
+  return [
+    leg.terminalOrStation || '',
+    named.seatClass || '',
+    named.coach ? `Coach ${named.coach}` : '',
+    named.seat ? `Seat ${named.seat}` : '',
+  ].filter(Boolean);
+}
+
+function landsClause(clock, zoneLabel) {
+  return clock ? `Lands ${clock}${zoneLabel ? ` ${zoneLabel}` : ''}.` : '';
+}
+
+// The sentence about the stop after leg `legIndex`: "Then 2h 10m in Dubai before EK 007."
+function thenClause(journey, legs, legIndex) {
+  const next = legs[legIndex + 1];
+  if (!next) return '';
+  const layover = (journey.layovers || [])[legIndex];
+  const city = placeCity(layover?.place) || legPlaceCity(legs[legIndex], 'destination');
+  const duration = formatDuration(layover?.minutes);
+  const where = city ? ` in ${city}` : '';
+  return `Then ${duration ? `${duration}${where}` : `a stop${where}`} before ${legDesignator(next)}.`;
+}
+
+// Between a leg's departure and its arrival: "In the air · EK 355 / On the way to Dubai".
+export function onTheWayText(journey, legs, legIndex, { zoneLabel = '' } = {}) {
+  const leg = legs[legIndex];
+  const to = legPlaceCity(leg, 'destination');
+  const seat = namedDetailsOf(leg.type, leg.detailsJson).seat;
+  return {
+    time: '',
+    eyebrow: [MODE_PHASE_LABEL[journey.type] || 'On the way', legDesignator(leg)].filter(Boolean),
+    title: to ? `On the way to ${to}` : 'On the way',
+    body: [landsClause(clockOf(leg.endDatetime), zoneLabel), thenClause(journey, legs, legIndex)].filter(Boolean).join(' '),
+    meta: seat ? [`Seat ${seat}`] : [],
+  };
+}
+
+// After one leg arrives and before the next leaves: "In Dubai · 2h 10m / EK 007 to London".
+export function betweenLegsText(journey, legs, nextIndex, { zoneLabel = '' } = {}) {
+  const next = legs[nextIndex];
+  const layover = (journey.layovers || [])[nextIndex - 1];
+  const city = placeCity(layover?.place) || legPlaceCity(legs[nextIndex - 1], 'destination');
+  const to = legPlaceCity(next, 'destination');
+  const designator = legDesignator(next);
+  return {
+    time: clockOf(next.startDatetime),
+    eyebrow: [city ? `In ${city}` : 'Between legs', formatDuration(layover?.minutes)].filter(Boolean),
+    title: to ? `${designator} to ${to}` : designator,
+    body: [landsClause(clockOf(next.endDatetime), zoneLabel), thenClause(journey, legs, nextIndex)].filter(Boolean).join(' '),
+    meta: focusLegMeta(journey, legs, nextIndex),
+  };
+}
+
+// Before the first leg leaves: Plan's own row, with the terminal, cabin and seat of the first leg only.
+export function beforeDepartureText(journey, legs) {
+  const { time, eyebrow, title, body } = journeyRowText(journey, legs);
+  return { time, eyebrow, title, body, meta: focusLegMeta(journey, legs, 0) };
+}
+
 // D-40-14: one Remove hides every leg of the journey, and the sentence says so.
 export function removeConfirmText(legs) {
   if (legs.length <= 1) return 'Hides it from the plan. The booking stays in Logistics.';
