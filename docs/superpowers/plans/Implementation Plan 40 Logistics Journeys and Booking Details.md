@@ -1,6 +1,6 @@
 # Implementation Plan 40 — Logistics Journeys and Booking Details
 
-**Status:** 2026-12-21 — **WRITTEN, awaiting owner approval.** Owner rulings D-40-1 … D-40-6 were given in the planning discussion on 2026-12-21 and are recorded in §2 and in `docs/DECISIONS.md`. Design decisions D-40-7 … D-40-14 are proposed with this plan and stand once it is approved. No code changed. Production access was read-only (the London trip's bookings, stops, attachments and document reads). W0 is next.
+**Status:** 2026-12-21 — **APPROVED (owner, 2026-12-21).** Owner rulings D-40-1 … D-40-6 were given in the planning discussion on 2026-12-21 and are recorded in §2 and in `docs/DECISIONS.md`. Design decisions D-40-7 … D-40-14 were approved with the plan. No code changed. Production access was read-only (the London trip's bookings, stops, attachments and document reads). W0 is next.
 
 **Origin.** The owner's real trip "London Business Trip" (2027-01-23 → 2027-01-29) was added by his assistant, Edward, over the MCP from two documents: an Emirates ticket receipt and an Egencia itinerary. In the app the four flights show as four unrelated cards with no airline on three of them, no terminals, no layovers, and nothing of the seat, cabin or baggage the documents state. The Plan tab shows each flight as a tile of three strings.
 
