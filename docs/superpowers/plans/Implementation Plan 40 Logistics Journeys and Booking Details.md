@@ -426,7 +426,7 @@ It is built in W3 with the sheet's move to `ModalShell`: one frame, one material
 - D-40-37 built: `useAnySheetOpen` (`components/shell/ModalShell.jsx`, on the shells' own open stack) hides the co-pilot button in `TripPage` while any sheet is open.
 - D-40-35 (Edward's rule stays) and D-40-36 (Today should show a journey; its own plan) change no code here.
 - Suites: backend 1729 passed, 7 skipped; frontend 716 passed; build clean. In the browser at 375px (dev, an invented trip, test bookings removed afterwards): a bus and a ferry created without a show choice, as an import or the MCP creates them, came back shown and appear in Plan as text rows ("09:00 · Bus · Bangkok to Pattaya · Lands 12:00 · Seat 14", "08:10 · Ferry · Singapore to Batam · Lands 09:50"); the co-pilot button was absent while Add place was open and back when it closed.
-- Deploy: pre-flight backend 1729 passed, frontend 716 passed, build clean; production backup `~/backups/trippy-pre-plan40-rulings-2026-12-21-103313.db` (server clock; integrity ok, 21 bookings); no migration; container rebuilt, health ok with MCP enabled, both D-40-34 markers present in the running backend, log clean. The owner's production look at a bus or ferry booking and at a sheet with the co-pilot button hidden is his to do.
+- Deploy: pre-flight backend 1729 passed, frontend 716 passed, build clean; production backup `~/backups/trippy-pre-plan40-rulings-2026-12-21-103313.db` (server clock; integrity ok, 21 bookings); no migration; container rebuilt, health ok with MCP enabled, both D-40-34 markers present in the running backend, log clean. Owner's production pass of both: PASSED 2026-12-22. Nothing in Plan 40 is open.
 
 ---
 
