@@ -12,7 +12,7 @@ OPS procedure — no app code changes in a deploy session. If the working tree h
 - Project dir on server: `~/Trippy` (capital T), a git clone of this repo
 - Container: `trippy-trippy-1` (hyphens, `docker compose` v2 naming — not `trippy_trippy_1`)
 - Rebuild command: `docker compose up -d --build` (v2 syntax, no dash)
-- App port: host port **6768** — verify with `curl http://localhost:6768/api/health` on the server. Host port 3001 is a *different* app (medical-companion); hitting it returns a misleading "Authentication required" response that looks like Trippy but isn't.
+- App port: host port **6768**, bound to 127.0.0.1 only (D-41-10) — verify with `curl http://localhost:6768/api/health` on the server. Host port 3001 is a *different* app (medical-companion); hitting it returns a misleading "Authentication required" response that looks like Trippy but isn't.
 - DB volume: `~/Trippy/data/trippy.db` — SQLite WAL mode, `-shm`/`-wal` files present. The DB lives OUTSIDE the container; a rebuild must never touch it.
 - Daily backup cron exists on the server — confirm it's still active while you're there.
 

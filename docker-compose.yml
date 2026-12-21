@@ -2,7 +2,10 @@ services:
   trippy:
     build: .
     ports:
-      - "6768:3001"
+      # D-41-10: this machine only. The tunnel below is the public way in; a
+      # request sent straight to the port could forge its client address and
+      # reset the sign-in limit (D-41-9).
+      - "127.0.0.1:6768:3001"
     volumes:
       - ./data:/app/data
     env_file:
