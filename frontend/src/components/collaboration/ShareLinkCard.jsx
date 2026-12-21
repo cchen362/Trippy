@@ -41,7 +41,7 @@ export default function ShareLinkCard({ tripId, shareLink, saving, onCreateShare
           Create share link
         </button>
       ) : (
-        <div className="grid sm:grid-cols-[144px,1fr] gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-[144px,1fr] gap-4">
           <div
             className="w-36 h-36 rounded-xl flex items-center justify-center"
             style={{ background: 'var(--cream)' }}

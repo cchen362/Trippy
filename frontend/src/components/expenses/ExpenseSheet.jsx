@@ -296,7 +296,7 @@ export default function ExpenseSheet({
         )}
 
         <div className="flex items-end gap-3">
-          <label className="block flex-1">
+          <label className="block flex-1 min-w-0">
             <span className="modal-label">Amount</span>
             <input
               type="number"

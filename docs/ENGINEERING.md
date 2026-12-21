@@ -206,6 +206,8 @@ Used once per component. On type badges, active indicators, confirmation refs. N
 - Do not port touch gestures to desktop. Provide explicit pointer/keyboard controls.
 - Avoid uninitiated motion. Content growth must not resize the co-pilot sheet, switch tabs, or move the user unexpectedly.
 - Preserve reduced-motion support for new animation work.
+- **A field's text is never under 16px, on any device (2026-12-22).** iOS zooms the page into a focused input, textarea or select whose text is smaller and does not zoom back out. The floor lives in `frontend/src/index.css` (`.modal-input` and a base `input, textarea, select` rule for fields that set no size) and is held by `frontend/src/fieldTextFloor.test.js`, which reads every field's inline `fontSize`, Tailwind size classes and the `index.css` rules for its classes. Keep the look with padding or tracking, never with a smaller size, and never by disabling zoom in the viewport meta (`maximum-scale`, `user-scalable=no`), which takes pinch-zoom away from everyone.
+- **Date and time fields fit their container (2026-12-22).** iOS draws `date`, `time` and `datetime-local` inputs as native controls whose own width ignores `width: 100%`. The base rule in `index.css` drops the native appearance and the automatic minimum width; a form grid of fields declares `grid-cols-1` at phone width (an unstated column is `auto` and grows to its widest content), and a `flex-1` wrapper around a field carries `min-w-0`.
 
 ## API Cost and Provider Discipline
 

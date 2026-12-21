@@ -372,13 +372,13 @@ export default function MapTab() {
                 style={{
                   width: '100%',
                   boxSizing: 'border-box',
-                  padding: '8px 10px',
+                  padding: '6px 10px',
                   borderRadius: 6,
                   border: '1px solid rgba(240,234,216,0.18)',
                   background: 'rgba(240,234,216,0.05)',
                   color: 'var(--cream)',
                   fontFamily: "'DM Mono', monospace",
-                  fontSize: 12,
+                  fontSize: 16,
                   outline: 'none',
                 }}
               />

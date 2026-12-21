@@ -170,7 +170,7 @@ export default function EditTripModal({ trip, days, open, onClose, onSubmit, sav
       }
     >
       <form id={formId} onSubmit={handleSubmit} className="pb-6">
-        <div className="grid sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <label className="block sm:col-span-2">
             <span className="modal-label">Trip Title</span>
             <input

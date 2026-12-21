@@ -200,7 +200,7 @@ export default function AddPlaceModal({ open, day, saving, onClose, onSubmit, lo
       )}
     >
       <form id={FORM_ID} onSubmit={handleSubmit} className="pb-5 sm:pb-7">
-        <div className="grid gap-4">
+        <div className="grid grid-cols-1 gap-4">
           <label className="block relative">
             <span className="modal-label">Place Name</span>
             <input
@@ -251,7 +251,7 @@ export default function AddPlaceModal({ open, day, saving, onClose, onSubmit, lo
             <span className="modal-section-label">DETAILS — OPTIONAL</span>
           </div>
 
-          <div className="grid sm:grid-cols-2 gap-4 opacity-70">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 opacity-70">
             <label className="block">
               <span className="modal-label">Time</span>
               <input

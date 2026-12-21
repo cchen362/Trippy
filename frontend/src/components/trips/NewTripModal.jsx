@@ -301,7 +301,7 @@ export default function NewTripModal({ open, onClose, onSubmit, saving, lookupCi
 
       {isDetails && (
         <form id={FORM_ID} onSubmit={handleSubmit} className="pb-5 sm:pb-7">
-          <div className="grid sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <label className="block sm:col-span-2">
               <span className="modal-label">Trip Title</span>
               <input

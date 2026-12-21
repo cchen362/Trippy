@@ -90,15 +90,41 @@ a {
   color: var(--cream-mute);
 }
 
+/* A field's text is never under 16px (docs/ENGINEERING.md, Mobile-First): iOS zooms the
+   page into any focused field whose text is smaller and does not zoom back out. The
+   padding is trimmed so the field keeps its old height. */
 .modal-input {
   width: 100%;
-  padding: 0.85rem 1rem;
+  min-width: 0;
+  padding: 0.8rem 1rem;
   border-radius: 0.75rem;
   border: 1px solid var(--ink-border);
   background: var(--ink-mid);
   color: var(--cream);
   font-family: 'DM Mono', monospace;
-  font-size: 0.9rem;
+  font-size: 16px;
+  line-height: 1.25;
+}
+
+/* Date and time fields fit their container (docs/ENGINEERING.md, Mobile-First): iOS
+   draws date, time and datetime-local fields as native controls with their own intrinsic
+   width, which ignores width: 100% and runs past the edge of a sheet. Dropping the native
+   appearance and the automatic minimum width lets them size like any text field. An empty
+   iOS date field has no text to give it height, so the value box keeps one line. */
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+  max-width: 100%;
+}
+
+input[type="date"]::-webkit-date-and-time-value,
+input[type="time"]::-webkit-date-and-time-value,
+input[type="datetime-local"]::-webkit-date-and-time-value {
+  min-height: 1.25em;
+  text-align: left;
 }
 
 .modal-action {
@@ -186,6 +212,15 @@ button,
 input,
 select {
   outline: none;
+}
+
+/* The 16px floor for a field that sets no size of its own. Without it a field inherits
+   its parent's size (Tailwind's preflight sets 100%), and a field inside small UI text
+   would make iOS zoom. fieldTextFloor.test.js holds every field to the same floor. */
+input,
+textarea,
+select {
+  font-size: 16px;
 }
 
 ::-webkit-scrollbar { width: 4px; height: 4px; }

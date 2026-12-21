@@ -401,7 +401,7 @@ export default function AddBookingModal({
 
           {/* ── Hotel ── */}
           {form.type === 'hotel' && (
-            <div className="grid sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className="block sm:col-span-2">
                 <span className="modal-label">Hotel Name</span>
                 <input
@@ -487,7 +487,7 @@ export default function AddBookingModal({
 
           {/* ── Flight ── */}
           {form.type === 'flight' && (
-            <div className="grid sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className="block">
                 <span className="modal-label">Flight Number</span>
                 <input {...field('flightQuery')} placeholder="e.g. SQ317 or CZ6099" />
@@ -569,7 +569,7 @@ export default function AddBookingModal({
 
           {/* ── Train / Bus / Ferry ── */}
           {['train', 'bus', 'ferry'].includes(form.type) && (
-            <div className="grid sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className="block sm:col-span-2">
                 <span className="modal-label">{TRANSIT_LABEL[form.type]} Number</span>
                 <input {...field('trainNumber')} placeholder="e.g. G8694 or D3212" />
@@ -654,7 +654,7 @@ export default function AddBookingModal({
 
           {/* ── Other ── */}
           {form.type === 'other' && (
-            <div className="grid sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className="block sm:col-span-2">
                 <span className="modal-label">Name</span>
                 <input {...field('name')} placeholder="e.g. Museum entry, Car rental" />
@@ -736,7 +736,7 @@ export default function AddBookingModal({
               {costOpen && (
                 <div className="mt-4 space-y-3">
                   <div className="flex items-end gap-3">
-                    <label className="block flex-1">
+                    <label className="block flex-1 min-w-0">
                       <span className="modal-label">Amount</span>
                       <input
                         type="number"

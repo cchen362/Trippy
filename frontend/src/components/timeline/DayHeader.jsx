@@ -52,8 +52,8 @@ export default function DayHeader({ day, dayNumber, onCityOverride, stopCount })
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={handleKeyDown}
               disabled={saving}
-              className="font-mono text-[11px] tracking-[0.28em] uppercase bg-transparent border-b"
-              style={{ color: 'var(--gold)', borderColor: 'var(--gold-line)', outline: 'none', width: '160px' }}
+              className="font-mono text-[16px] tracking-[0.14em] uppercase bg-transparent border-b"
+              style={{ color: 'var(--gold)', borderColor: 'var(--gold-line)', outline: 'none', width: 'min(220px, 60vw)' }}
             />
             <button
               type="button"
