@@ -831,7 +831,7 @@ export function buildDestinationsGeo(storedScopes, dayDerivedPairs, stopCoordByC
 // pinned at the Chengdu end), so it must never stand in for a destination centroid.
 // This is a Trips-Home-cover concern ONLY; the day's resolvedCity (its header) is
 // already decided upstream in listDaysForTrip and is not affected by this filter.
-function buildTripDestinationsGeo(db, tripId, days, storedScopes, dayDerivedPairs) {
+export function buildTripDestinationsGeo(db, tripId, days, storedScopes, dayDerivedPairs) {
   const dayCityKeyById = new Map(days.map((d) => [d.id, canonicalGeoKey(d.resolvedCity)]));
   const stopRows = db.prepare(`
     SELECT s.day_id, s.lat, s.lng, s.coordinate_system, s.type

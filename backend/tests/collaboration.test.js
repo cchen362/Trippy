@@ -206,9 +206,11 @@ describe('share service', () => {
       scopes: [{ label: 'Chengdu', countryCode: 'CN', kind: null, source: 'picker' }],
       startDate: '2026-05-01',
       endDate: '2026-05-02',
-      travellers: 'friends',
-      interestTags: ['tea'],
-      pace: 'moderate',
+      // D-42-6 (Plan 42): the destination coordinates Trips Home draws its cover from; no stop is located here, so lat/lng are null.
+      destinationsGeo: [{ name: 'Chengdu', countryCode: 'CN', lat: null, lng: null, coordinateSystem: null }],
+      // D-42-3 (Plan 42): one entry per hotel booking that has a stop; this trip holds none.
+      stays: [],
+      // S-42-9, D-42 standing rule (Plan 42): travellers, interestTags and pace are no longer sent.
     });
 
     expect(shared.days).toHaveLength(2);
@@ -227,6 +229,8 @@ describe('share service', () => {
       // Additive-only new fields
       expect(day.resolvedCity).toBe('Chengdu');
       expect(day.resolvedCountry).toBe('CN');
+      // D-42-7 (Plan 42): the deep-link provider for the day's country (CN is Amap), never the tile URL.
+      expect(day.mapConfig).toEqual({ deepLinkProvider: 'amap' });
     });
 
     expect(shared.days[0].stops).toHaveLength(1);
