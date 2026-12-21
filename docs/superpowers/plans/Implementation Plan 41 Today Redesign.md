@@ -399,7 +399,11 @@ Every "now", "passed" and "today" is decided on the trip's clock, not the phone'
 
 **Merge facts (checked 2026-12-22 against main at `ed7af8d`).** `refs/heads/claude/plan41-w3` (tip `a0ff661`) contains W2, so merging it brings W2 and W3 together. A dry-run merge conflicts only at the end of `frontend/src/index.css`, where main's Plan 42 `share-*` block and W3's `td-*` block were each appended; keep both blocks (no shared selector; Plan 42's plan says the same). `docs/ENGINEERING.md` and `backend/src/services/trips.js` auto-merge; after the merge, check `ENGINEERING.md` names **043** as the next migration. Main also holds Plan 42 W2 and W3, merged and not deployed, so the first deploy after this merge ships both plans.
 
-**Status: DEPLOYED 2026-12-22 at `a3a2486`; owner pass open.** `042_stop_done_at.sql` applied at startup and read back from `_migrations`; `stops.done_at` exists. Health `ok`. Test results and the backup are in Plan 42's W4 status. The Today screen has not yet been exercised on production.
+**Status: DEPLOYED 2026-12-22 at `a3a2486`; owner pass open.** `042_stop_done_at.sql` applied at startup and read back from `_migrations`; `stops.done_at` exists. Health `ok`. Test results and the backup are in Plan 42's W4 status. The Today screen was not exercised at deploy time.
+
+**Production pass, run by the agent on the owner's request (2026-12-22, built-in browser at 375px, throwaway trip).** Passed: Now block with the next fixed time under it; two connecting flights as one journey; Tonight's "Check-in from 15:00"; tick, undo and tick again; Navigate links to the right pins; hotel and journey sheets; the public share response of the trip carries no tick and no reference, and its page renders. Not run: the offline step (the pane registers no service worker), and a flight phase other than before departure.
+- **F-41-50. The Tomorrow line words a check-out as a start.** With only a check-out the next day it reads "Starts at 11:00 with Test Hotel Fullerton." (`components/today/TodayLines.jsx` words every first item the same way). Open.
+- **F-41-51. Sign-in was refused after a few app loads.** `authLimiter` (20 per 15 minutes per address) covers all of `/api/auth`, so the status and session checks on each load spend the same allowance as password attempts; the sign-in form itself got "Too many requests". Pre-existing, not from Plans 41 or 42. Open.
 
 ---
 
