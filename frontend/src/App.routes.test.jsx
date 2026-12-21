@@ -10,10 +10,12 @@ afterEach(cleanup);
 // Mutable auth state the mocked useAuth() reads on every render — tests set this
 // before rendering so each MemoryRouter case exercises a different auth branch.
 let mockAuthState = { user: null, needsSetup: false, loading: false };
+// How many times the auth layer was asked who is signed in; the shared page must never ask (S-42-12).
+let mockAuthReads = 0;
 
 vi.mock('./context/AuthContext.jsx', () => ({
-  useAuth: () => mockAuthState,
-  AuthProvider: ({ children }) => children,
+  useAuth: () => { mockAuthReads += 1; return mockAuthState; },
+  AuthProvider: ({ children }) => { mockAuthReads += 1; return children; },
 }));
 
 // Trivial stand-ins for every lazily-loaded page so the route-graph test exercises
@@ -45,11 +47,20 @@ function renderAt(path) {
 describe('AppRoutes — route graph resolves the right lazy page per path', () => {
   beforeEach(() => {
     mockAuthState = { user: null, needsSetup: false, loading: false };
+    mockAuthReads = 0;
   });
 
   it('renders ShareViewPage for /share/:token regardless of auth state', async () => {
     renderAt('/share/tok-123');
     expect(await screen.findByTestId('page-share')).toBeInTheDocument();
+  });
+
+  it('routes a share link outside the auth layer, so it makes no /api/auth call (Plan 42 S-42-12)', async () => {
+    mockAuthState = { user: null, needsSetup: false, loading: true };
+    renderAt('/share/tok-123');
+    expect(await screen.findByTestId('page-share')).toBeInTheDocument();
+    expect(mockAuthReads).toBe(0);
+    expect(screen.queryByText('Opening Trippy...')).not.toBeInTheDocument();
   });
 
   it('shows the full LoadingScreen while auth is loading', () => {

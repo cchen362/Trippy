@@ -2,6 +2,7 @@ import { Reorder, motion, useDragControls } from 'framer-motion';
 import { useEffect, useRef, useState } from 'react';
 import JourneyRow from './JourneyRow.jsx';
 import PlanArrivalLine from './PlanArrivalLine.jsx';
+import PlanRail from './PlanRail.jsx';
 import StopCard from './StopCard.jsx';
 import TransitStop from './TransitStop.jsx';
 import useMediaQuery from '../../hooks/useMediaQuery.js';
@@ -116,8 +117,7 @@ export default function Timeline({ day, onReorder, saving, onDelete, onUpdate, d
   if (!day) return null;
 
   return (
-    <div className="relative pl-2">
-      <div className="absolute left-[20px] top-0 bottom-0 w-px" style={{ background: 'linear-gradient(to bottom, rgba(201,168,76,0) 0%, rgba(201,168,76,0.35) 20%, rgba(201,168,76,0.35) 80%, rgba(201,168,76,0) 100%)' }} />
+    <PlanRail>
       <Reorder.Group axis="y" values={items} onReorder={handleReorder} className="space-y-4">
         {placeLines(items, journeyPlan?.lines).map((entry) => {
           if (entry.kind === 'line') {
@@ -154,6 +154,6 @@ export default function Timeline({ day, onReorder, saving, onDelete, onUpdate, d
           Saving order...
         </p>
       )}
-    </div>
+    </PlanRail>
   );
 }

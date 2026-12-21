@@ -1,88 +1,34 @@
-import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
-import { motion } from 'framer-motion';
-import NoteText from '../components/timeline/NoteText.jsx';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation, useParams } from 'react-router-dom';
 import LoadingScreen from '../components/common/LoadingScreen.jsx';
+import ShareDayHead from '../components/share/ShareDayHead.jsx';
+import ShareDayTimeline from '../components/share/ShareDayTimeline.jsx';
+import ShareFoot from '../components/share/ShareFoot.jsx';
+import ShareMasthead from '../components/share/ShareMasthead.jsx';
+import OpenAllButton from '../components/share/ShareOpenAll.jsx';
+import ShareOutline from '../components/share/ShareOutline.jsx';
+import { buildShareDays } from '../components/share/shareDay.js';
+import { cityGroups, dayRow, tripCities } from '../components/share/shareOutline.js';
+import { locatedCount } from '../components/trips/TripRouteCover.jsx';
+import useMediaQuery from '../hooks/useMediaQuery.js';
 import { tripsApi } from '../services/tripsApi.js';
-import { dayDisplayLabel } from '../utils/dayGeo.js';
+import { localIso } from '../utils/date.js';
+import { tripIsLive } from '../utils/tripStatus.js';
 
-function formatDate(value) {
-  return new Date(`${value}T00:00:00`).toLocaleDateString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  });
+const DATE_HASH = /^#(\d{4}-\d{2}-\d{2})$/;
+
+// A share link's day anchor ("…/share/<token>#2027-01-24"): the date it points at, if any.
+function hashDate(hash) {
+  const match = DATE_HASH.exec(hash || '');
+  return match ? match[1] : null;
 }
 
-function StopPreview({ stop, index }) {
-  return (
-    <motion.article
-      initial={{ opacity: 0, y: 14 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ delay: index * 0.045 }}
-      className="relative overflow-hidden rounded-xl border"
-      style={{ borderColor: 'var(--ink-border)', background: 'var(--ink-mid)' }}
-    >
-      {stop.unsplashPhotoUrl && (
-        <div
-          className="relative h-36 bg-cover bg-center"
-          style={{ backgroundImage: `linear-gradient(180deg, rgba(13,11,9,0.05), rgba(13,11,9,0.82)), url(${stop.unsplashPhotoUrl})` }}
-        >
-          {stop.photoAttribution && (
-            <p
-              className="absolute bottom-2 right-3"
-              style={{
-                fontFamily: "'DM Mono', monospace",
-                fontSize: '9px',
-                letterSpacing: '0.2em',
-                textTransform: 'uppercase',
-                color: 'rgba(240,234,216,0.35)',
-              }}
-            >
-              <a
-                href={stop.photoAttribution.photographerUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ color: 'inherit' }}
-              >
-                {stop.photoAttribution.photographer}
-              </a>
-              {' / '}
-              <a
-                href={stop.photoAttribution.unsplashUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{ color: 'inherit' }}
-              >
-                Unsplash
-              </a>
-            </p>
-          )}
-        </div>
-      )}
-      <div className="p-4">
-        <div className="flex items-start justify-between gap-3 mb-2">
-          <p className="font-mono text-[11px] tracking-[0.22em] uppercase" style={{ color: 'var(--gold)' }}>
-            {stop.time || 'Flexible'}
-          </p>
-          <span className="pill">{stop.type}</span>
-        </div>
-        <h3 className="font-display italic text-2xl mb-2" style={{ color: 'var(--cream)' }}>
-          {stop.title}
-        </h3>
-        <NoteText text={stop.note} clampLines={4} style={{ fontSize: '18px' }} />
-        <div className="flex flex-wrap gap-2 mt-4">
-          {stop.duration && <span className="pill">{stop.duration}</span>}
-          {stop.bestTime && <span className="pill">{stop.bestTime}</span>}
-          {stop.estimatedCost && <span className="pill">{stop.estimatedCost}</span>}
-        </div>
-      </div>
-    </motion.article>
-  );
-}
-
+// The shared page (Plan 42): a one-screen outline of the trip that opens a day at a time. It reads only
+// the public response, which is built from PUBLIC_SHARE_FIELDS on the server (D-42-2, D-42-3).
 export default function ShareViewPage() {
   const { token } = useParams();
+  const location = useLocation();
+  const wide = useMediaQuery('(min-width: 1024px)');
   const [detail, setDetail] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -120,47 +66,108 @@ export default function ShareViewPage() {
     );
   }
 
-  return (
-    <div className="min-h-screen" style={{ background: 'var(--ink-deep)' }}>
-      <main className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12">
-        <header className="pb-8 sm:pb-10 border-b" style={{ borderColor: 'var(--ink-border)' }}>
-          <p className="font-mono text-[11px] tracking-[0.32em] uppercase mb-3" style={{ color: 'var(--gold)' }}>
-            Shared itinerary
-          </p>
-          <h1 className="font-display italic text-5xl sm:text-6xl mb-4" style={{ color: 'var(--cream)' }}>
-            {detail.trip.title}
-          </h1>
-          <p className="font-body text-xl" style={{ color: 'var(--cream-dim)' }}>
-            {detail.trip.startDate} to {detail.trip.endDate}
-          </p>
-        </header>
+  return <SharedTrip detail={detail} wide={wide} hash={location.hash} />;
+}
 
-        <div className="space-y-10 py-8">
-          {detail.days.map((day, dayIndex) => (
-            <section key={day.id}>
-              <div className="mb-4">
-                <p className="font-mono text-[11px] tracking-[0.28em] uppercase mb-2" style={{ color: 'var(--cream-mute)' }}>
-                  Day {dayIndex + 1} / {formatDate(day.date)}
-                </p>
-                <h2 className="font-display italic text-3xl" style={{ color: 'var(--cream)' }}>
-                  {dayDisplayLabel(day) || day.theme || 'Open day'}
-                </h2>
-              </div>
-              <div className="grid gap-4">
-                {day.stops.length > 0 ? (
-                  day.stops.map((stop, stopIndex) => (
-                    <StopPreview key={stop.id} stop={stop} index={stopIndex} />
-                  ))
-                ) : (
-                  <p className="font-mono text-[11px] tracking-[0.2em] uppercase" style={{ color: 'var(--cream-mute)' }}>
-                    No stops scheduled
-                  </p>
-                )}
-              </div>
-            </section>
-          ))}
+function SharedTrip({ detail, wide, hash }) {
+  const { trip } = detail;
+  const shareDays = useMemo(() => buildShareDays(detail), [detail]);
+  const groups = useMemo(() => cityGroups(shareDays, trip.stays), [shareDays, trip.stays]);
+  const places = useMemo(() => tripCities(groups, trip), [groups, trip]);
+  const openable = useMemo(
+    () => shareDays.filter(({ entries }) => !dayRow(entries).free).map(({ day }) => day.date),
+    [shareDays],
+  );
+
+  // A live trip marks today, and today takes the page's one gold; otherwise the eyebrow does, unless the
+  // route cover's gold line is drawn (Plan 42 W1, the approved gold placement).
+  const todayDate = tripIsLive(trip) ? localIso() : null;
+  const coverDrawn = locatedCount(trip.destinationsGeo) >= 2;
+  const eyebrowGold = !todayDate && !coverDrawn;
+
+  const anchored = hashDate(hash);
+  const anchorDate = anchored && openable.includes(anchored) ? anchored : null;
+
+  // D-42-1: on a phone days open in place, several at once; a link with a day anchor opens that day.
+  const [openDates, setOpenDates] = useState(() => new Set(anchorDate ? [anchorDate] : []));
+  // D-42-1: on desktop one day reads on the right: the anchored day, else today, else the first day with something in it.
+  const [chosenDate, setChosenDate] = useState(() => anchorDate
+    || (todayDate && openable.includes(todayDate) ? todayDate : null)
+    || openable[0]
+    || null);
+
+  useEffect(() => {
+    if (!anchorDate) return;
+    setOpenDates((current) => (current.has(anchorDate) ? current : new Set([...current, anchorDate])));
+    setChosenDate(anchorDate);
+    document.getElementById(anchorDate)?.scrollIntoView({ block: 'start' });
+  }, [anchorDate]);
+
+  const toggleDay = useCallback((date) => {
+    setOpenDates((current) => {
+      const next = new Set(current);
+      if (next.has(date)) next.delete(date);
+      else next.add(date);
+      return next;
+    });
+  }, []);
+
+  const allOpen = openable.length > 0 && openable.every((date) => openDates.has(date));
+  const toggleAll = () => setOpenDates(allOpen ? new Set() : new Set(openable));
+
+  const renderDay = useCallback(
+    ({ day, entries }) => <ShareDayTimeline entries={entries} mapConfig={day.mapConfig} />,
+    [],
+  );
+
+  const masthead = (
+    <ShareMasthead trip={trip} dayCount={shareDays.length} places={places} eyebrowGold={eyebrowGold} />
+  );
+
+  if (wide) {
+    const chosen = shareDays.find(({ day }) => day.date === chosenDate);
+    return (
+      <main className="share-page">
+        <div className="share-desk">
+          <aside className="share-left">
+            {masthead}
+            <ShareOutline
+              groups={groups}
+              todayDate={todayDate}
+              openDates={openDates}
+              onToggleDay={setChosenDate}
+              chosenDate={chosenDate}
+              variant="desktop"
+            />
+            <ShareFoot />
+          </aside>
+          <section className="share-right">
+            {chosen && (
+              <>
+                <ShareDayHead day={chosen.day} />
+                <div className="share-day-body">{renderDay(chosen)}</div>
+              </>
+            )}
+          </section>
         </div>
       </main>
-    </div>
+    );
+  }
+
+  return (
+    <main className="share-page">
+      {masthead}
+      <ShareOutline
+        groups={groups}
+        todayDate={todayDate}
+        openDates={openDates}
+        onToggleDay={toggleDay}
+        variant="phone"
+        renderDay={renderDay}
+      />
+      {/* D-42-1: "Open all days" is on the phone layout only; desktop shows one day at a time. */}
+      {openable.length > 0 && <OpenAllButton allOpen={allOpen} onClick={toggleAll} />}
+      <ShareFoot />
+    </main>
   );
 }

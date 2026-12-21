@@ -58,6 +58,10 @@ export default function ShareLinkCard({ tripId, shareLink, saving, onCreateShare
                 {shareUrl}
               </p>
             </div>
+            {/* D-42-8: place notes are public, and the share window says so in one line. */}
+            <p className="font-body mb-3" style={{ color: 'var(--cream-dim)', fontSize: '16px', lineHeight: 1.35 }}>
+              Anyone with this link can read your places and their notes.
+            </p>
             <div className="flex items-center gap-3">
               <button
                 type="button"

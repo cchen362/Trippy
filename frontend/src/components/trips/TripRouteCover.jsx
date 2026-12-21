@@ -1,26 +1,46 @@
 import { useId } from 'react';
 import { wgs84ToGcj02 } from '../../utils/coordinates.js';
 
-const VW = 600;
-const VH = 300;
-// Route region — a top-right hero band inside the 600x300 viewBox. It is deliberately
+// Two layouts share one code path (projection, frame unification, de-collision, air/ground rule).
+// 'card' is TripCard's absolutely positioned backdrop; 'masthead' (Plan 42 W3) is the share page's
+// in-flow band, drawn at its own 343x132 size so the route fills the width of a phone screen.
+//
+// Card: the route region is a top-right hero band inside the 600x300 viewBox. It is deliberately
 // confined to the UPPER portion (Y1=146 of 300) so a data-driven route never dips into
 // the bottom-anchored title/date in TripCard's copy layer. The card is drawn with
 // preserveAspectRatio=slice into a 264px (desktop) / 236px (mobile) tall card with no
 // vertical crop, so viewBox-y 146 maps to ~128px (desktop) / ~115px (mobile) — clear of
 // the title band that begins ~160px down. The right/wide extent keeps E-W trips legible;
 // the overlay's dark-left wedge keeps the copy legible over the route.
-const REGION_X0 = 250;
-const REGION_X1 = 500;
-const REGION_Y0 = 36;
-const REGION_Y1 = 146;
-const REGION_PAD = 0.08; // fractional padding applied inside the region on the long axis
-// Labels always point INWARD (toward the region centre) so they never run off the
+// Card labels always point INWARD (toward the region centre) so they never run off the
 // card's right edge on the narrow mobile viewport, where preserveAspectRatio=slice
 // crops the viewBox to roughly x[96..503]. A node right of centre anchors its label
-// to the left; a node left of centre anchors right.
-const ANCHOR_FLIP_X = (REGION_X0 + REGION_X1) / 2;
-
+// to the left; a node left of centre anchors right. The masthead is not cropped, so its
+// labels point OUTWARD from the route and the nodes are hollow, as the approved mockup draws them.
+const LAYOUTS = {
+  card: {
+    vw: 600,
+    vh: 300,
+    x0: 250,
+    x1: 500,
+    y0: 36,
+    y1: 146,
+    pad: 0.08, // fractional padding applied inside the region on the long axis
+    labelsInward: true,
+    graticule: { vx: 150, vStep: 105, vCount: 5, vBulge: 34, vOver: 20, hy: 70, hStep: 85, hCount: 3, hBow: 26, hStartX: 120, hOver: 20 },
+  },
+  masthead: {
+    vw: 343,
+    vh: 132,
+    x0: 96,
+    x1: 244,
+    y0: 40,
+    y1: 100,
+    pad: 0,
+    labelsInward: false,
+    graticule: { vx: 40, vStep: 70, vCount: 5, vBulge: 14, vOver: 10, hy: 28, hStep: 38, hCount: 3, hBow: 12, hStartX: -10, hOver: 10 },
+  },
+};
 function isLocated(node) {
   return Number.isFinite(node?.lat) && Number.isFinite(node?.lng);
 }
@@ -30,6 +50,12 @@ function isLocated(node) {
 // gold cue must sit ABOVE the legibility overlay, which only the copy layer can.
 export function hasLocatedGeo(destinationsGeo) {
   return (destinationsGeo || []).some(isLocated);
+}
+
+// How many nodes the cover would actually draw: located, with duplicates collapsed, exactly as
+// the cover itself counts them. The share page asks this before drawing a masthead route (D-42-6).
+export function locatedCount(destinationsGeo) {
+  return dedupeLocated(unifyCoordinateFrame((destinationsGeo || []).filter(isLocated))).length;
 }
 
 function sameCountry(a, b) {
@@ -71,7 +97,7 @@ function unifyCoordinateFrame(nodes) {
 // scale (so real bearings/shape are preserved) rather than stretching each axis
 // independently. A tight cluster (small span) gets scaled UP to fill the region, so a
 // 3-city cluster like Shanghai/Suzhou/Hangzhou still reads as spread out, not cramped.
-function buildProjector(nodes) {
+function buildProjector(nodes, layout) {
   const lats = nodes.map((n) => n.lat);
   const lngs = nodes.map((n) => n.lng);
   const minLat = Math.min(...lats);
@@ -79,10 +105,10 @@ function buildProjector(nodes) {
   const minLng = Math.min(...lngs);
   const maxLng = Math.max(...lngs);
 
-  const regionW = (REGION_X1 - REGION_X0) * (1 - REGION_PAD);
-  const regionH = (REGION_Y1 - REGION_Y0) * (1 - REGION_PAD);
-  const regionCx = (REGION_X0 + REGION_X1) / 2;
-  const regionCy = (REGION_Y0 + REGION_Y1) / 2;
+  const regionW = (layout.x1 - layout.x0) * (1 - layout.pad);
+  const regionH = (layout.y1 - layout.y0) * (1 - layout.pad);
+  const regionCx = (layout.x0 + layout.x1) / 2;
+  const regionCy = (layout.y0 + layout.y1) / 2;
 
   const lngSpan = maxLng - minLng;
   const latSpan = maxLat - minLat;
@@ -109,19 +135,19 @@ function buildProjector(nodes) {
   };
 }
 
-function buildGraticule() {
+function buildGraticule(layout) {
+  const { vw, vh, graticule: g } = layout;
   const paths = [];
-  for (let i = 0; i < 5; i++) {
-    const bx = 150 + i * 105;
-    paths.push(`M ${bx} -20 Q ${bx + 34} ${VH / 2} ${bx} ${VH + 20}`);
+  for (let i = 0; i < g.vCount; i++) {
+    const bx = g.vx + i * g.vStep;
+    paths.push(`M ${bx} -${g.vOver} Q ${bx + g.vBulge} ${vh / 2} ${bx} ${vh + g.vOver}`);
   }
-  for (let j = 0; j < 3; j++) {
-    const by = 70 + j * 85;
-    paths.push(`M 120 ${by} Q ${VW / 2} ${by - 26} ${VW + 20} ${by}`);
+  for (let j = 0; j < g.hCount; j++) {
+    const by = g.hy + j * g.hStep;
+    paths.push(`M ${g.hStartX} ${by} Q ${vw / 2} ${by - g.hBow} ${vw + g.hOver} ${by}`);
   }
   return paths;
 }
-
 function groundPath(a, b) {
   const cxp = (a[0] + b[0]) / 2 + (b[1] - a[1]) * 0.12;
   const cyp = (a[1] + b[1]) / 2 - (b[0] - a[0]) * 0.12;
@@ -138,14 +164,15 @@ const LABEL_MIN_GAP = 16; // ~1.45x the 11px label, enough to keep a dense clust
 const LABEL_OFFSET = 13; // node → label gap
 const LABEL_CHAR_W = 6.6; // DM Mono advance at font-size 11 (monospace, so exact enough)
 
-function labelAnchor(x) {
-  return x > ANCHOR_FLIP_X ? 'end' : 'start';
+function labelAnchor(x, layout) {
+  const rightOfCentre = x > (layout.x0 + layout.x1) / 2;
+  return rightOfCentre === layout.labelsInward ? 'end' : 'start';
 }
 
 // Estimated horizontal extent [xMin, xMax] of a node's label, accounting for anchor side.
-function labelExtent(p) {
+function labelExtent(p, layout) {
   const w = (p.name || '').length * LABEL_CHAR_W;
-  if (labelAnchor(p.x) === 'end') {
+  if (labelAnchor(p.x, layout) === 'end') {
     const right = p.x - LABEL_OFFSET;
     return [right - w, right];
   }
@@ -158,8 +185,8 @@ function labelExtent(p) {
 // and overlap across anchor sides, which a per-side pass never catches. Sort by y and
 // push any label down whose x-range overlaps an already-placed label within one
 // line-height, regardless of which side each is anchored.
-function layoutLabels(points) {
-  const meta = points.map((p, idx) => ({ idx, y: p.y + 3.5, ext: labelExtent(p) }));
+function layoutLabels(points, layout) {
+  const meta = points.map((p, idx) => ({ idx, y: p.y + 3.5, ext: labelExtent(p, layout) }));
   const order = meta.slice().sort((a, b) => a.y - b.y);
   const placed = [];
   for (const m of order) {
@@ -176,8 +203,63 @@ function layoutLabels(points) {
   return labelY;
 }
 
-export default function TripRouteCover({ destinationsGeo = [], status = 'upcoming' }) {
+// How a node and its label are inked. The card keeps its soft ring and gold dot; the masthead draws the
+// mockup's hollow node (ink centre, cream ring) so two cities read as two places, with tokens for every colour.
+function inkFor(layout, { muted, active }) {
+  if (layout === LAYOUTS.masthead) {
+    return {
+      route: 'var(--gold)',
+      routeAlpha: 1,
+      strokeWidth: 1.6,
+      label: 'var(--cream-dim)',
+      labelSpacing: 1.6,
+      hollowNode: true,
+    };
+  }
+  return {
+    route: muted ? 'rgba(240,234,216,0.34)' : '#c9a84c',
+    soft: muted ? 'rgba(240,234,216,0.14)' : 'rgba(201,168,76,0.3)',
+    glow: muted ? 'rgba(240,234,216,0.05)' : 'rgba(201,168,76,0.14)',
+    routeAlpha: active ? 1 : (muted ? 0.6 : 0.82),
+    strokeWidth: active ? 1.7 : 1.4,
+    label: muted ? 'rgba(240,234,216,0.34)' : 'rgba(240,234,216,0.62)',
+    labelSpacing: 1.4,
+    hollowNode: false,
+  };
+}
+
+function Node({ x, y, primary, ink }) {
+  if (ink.hollowNode) {
+    return <circle cx={x} cy={y} r={3.6} fill="var(--ink-deep)" stroke="var(--cream)" strokeWidth="1.2" />;
+  }
+  return (
+    <>
+      <circle cx={x} cy={y} r={primary ? 8 : 6.5} fill="none" stroke={ink.soft} strokeWidth="1" />
+      <circle cx={x} cy={y} r={primary ? 3.4 : 2.6} fill={ink.route} fillOpacity={ink.routeAlpha} />
+    </>
+  );
+}
+
+function Label({ x, y, anchor, name, ink }) {
+  return (
+    <text
+      x={anchor === 'end' ? x - LABEL_OFFSET : x + LABEL_OFFSET}
+      y={y}
+      textAnchor={anchor}
+      fill={ink.label}
+      fontFamily="'DM Mono', monospace"
+      fontSize="11"
+      letterSpacing={ink.labelSpacing}
+    >
+      {(name || '').toUpperCase()}
+    </text>
+  );
+}
+
+export default function TripRouteCover({ destinationsGeo = [], status = 'upcoming', layout: layoutName = 'card' }) {
   const reactId = useId();
+  const layout = LAYOUTS[layoutName] || LAYOUTS.card;
+  const masthead = layout === LAYOUTS.masthead;
   const muted = status === 'past';
   const active = status === 'active';
 
@@ -190,50 +272,59 @@ export default function TripRouteCover({ destinationsGeo = [], status = 'upcomin
     return null;
   }
 
-  const accent = muted ? 'rgba(240,234,216,0.34)' : '#c9a84c';
-  const accentSoft = muted ? 'rgba(240,234,216,0.14)' : 'rgba(201,168,76,0.3)';
-  const glowStart = muted ? 'rgba(240,234,216,0.05)' : 'rgba(201,168,76,0.14)';
-  const routeAlpha = active ? 1 : (muted ? 0.6 : 0.82);
-  const strokeWidth = active ? 1.7 : 1.4;
+  const ink = inkFor(layout, { muted, active });
   const glowId = `route-glow-${reactId.replace(/[:]/g, '')}`;
-  const graticulePaths = buildGraticule();
+  const graticulePaths = buildGraticule(layout);
+  const graticuleStroke = masthead ? 'rgba(240,234,216,0.07)' : 'rgba(240,234,216,0.05)';
+
+  // The card is a backdrop (decorative, cropped to fill); the masthead is a whole figure in the page flow.
+  const svgProps = masthead
+    ? {
+      className: 'share-cover',
+      viewBox: `0 0 ${layout.vw} ${layout.vh}`,
+      preserveAspectRatio: 'xMidYMid meet',
+      role: 'img',
+      'aria-label': `Route: ${located.map((n) => n.name).filter(Boolean).join(' to ')}`,
+    }
+    : {
+      className: 'absolute inset-0 w-full h-full',
+      viewBox: `0 0 ${layout.vw} ${layout.vh}`,
+      preserveAspectRatio: 'xMidYMid slice',
+      'aria-hidden': 'true',
+    };
+
+  const defs = masthead ? null : (
+    <defs>
+      <radialGradient id={glowId} cx="0.5" cy="0.5" r="0.5">
+        <stop offset="0%" stopColor={ink.glow} />
+        <stop offset="100%" stopColor="rgba(201,168,76,0)" />
+      </radialGradient>
+    </defs>
+  );
+  const graticule = (
+    <g stroke={graticuleStroke} strokeWidth="1" fill="none">
+      {graticulePaths.map((d, i) => <path key={i} d={d} />)}
+    </g>
+  );
 
   if (located.length === 1) {
     const only = located[0];
-    const x = (REGION_X0 + REGION_X1) / 2;
-    const y = (REGION_Y0 + REGION_Y1) / 2;
-    const anchor = labelAnchor(x);
-    const lx = anchor === 'end' ? x - LABEL_OFFSET : x + LABEL_OFFSET;
+    const x = (layout.x0 + layout.x1) / 2;
+    const y = (layout.y0 + layout.y1) / 2;
+    const anchor = labelAnchor(x, layout);
     return (
-      <svg className="absolute inset-0 w-full h-full" viewBox={`0 0 ${VW} ${VH}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <defs>
-          <radialGradient id={glowId} cx="0.5" cy="0.5" r="0.5">
-            <stop offset="0%" stopColor={glowStart} />
-            <stop offset="100%" stopColor="rgba(201,168,76,0)" />
-          </radialGradient>
-        </defs>
-        <g stroke="rgba(240,234,216,0.05)" strokeWidth="1" fill="none">
-          {graticulePaths.map((d, i) => <path key={i} d={d} />)}
-        </g>
-        <ellipse cx={x} cy={y} rx={150} ry={120} fill={`url(#${glowId})`} />
-        <circle cx={x} cy={y} r={8} fill="none" stroke={accentSoft} strokeWidth="1" />
-        <circle cx={x} cy={y} r={3.4} fill={accent} fillOpacity={routeAlpha} />
-        <text
-          x={lx}
-          y={y + 3.5}
-          textAnchor={anchor}
-          fill={muted ? 'rgba(240,234,216,0.34)' : 'rgba(240,234,216,0.62)'}
-          fontFamily="'DM Mono', monospace"
-          fontSize="11"
-          letterSpacing="1.4"
-        >
-          {(only.name || '').toUpperCase()}
-        </text>
+      <svg {...svgProps}>
+        {defs}
+        {graticule}
+        {!masthead && <ellipse cx={x} cy={y} rx={150} ry={120} fill={`url(#${glowId})`} />}
+        <Node x={x} y={y} primary ink={ink} />
+
+        <Label x={x} y={y + 3.5} anchor={anchor} name={only.name} ink={ink} />
       </svg>
     );
   }
 
-  const project = buildProjector(located);
+  const project = buildProjector(located, layout);
   const points = located.map((n) => {
     const [x, y] = project(n.lat, n.lng);
     return { x, y, name: n.name, countryCode: n.countryCode };
@@ -258,54 +349,31 @@ export default function TripRouteCover({ destinationsGeo = [], status = 'upcomin
     });
   }
 
-  const labelY = layoutLabels(points);
+  const labelY = layoutLabels(points, layout);
 
   return (
-    <svg className="absolute inset-0 w-full h-full" viewBox={`0 0 ${VW} ${VH}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <defs>
-        <radialGradient id={glowId} cx="0.5" cy="0.5" r="0.5">
-          <stop offset="0%" stopColor={glowStart} />
-          <stop offset="100%" stopColor="rgba(201,168,76,0)" />
-        </radialGradient>
-      </defs>
-      <g stroke="rgba(240,234,216,0.05)" strokeWidth="1" fill="none">
-        {graticulePaths.map((d, i) => <path key={i} d={d} />)}
-      </g>
-      <ellipse cx={cx} cy={cy} rx={150} ry={120} fill={`url(#${glowId})`} />
+    <svg {...svgProps}>
+      {defs}
+      {graticule}
+      {!masthead && <ellipse cx={cx} cy={cy} rx={150} ry={120} fill={`url(#${glowId})`} />}
       {segments.map((seg) => (
         <path
           key={seg.key}
           d={seg.d}
           fill="none"
-          stroke={accent}
-          strokeWidth={strokeWidth}
+          stroke={ink.route}
+          strokeWidth={ink.strokeWidth}
           strokeLinecap="round"
-          strokeOpacity={routeAlpha}
+          strokeOpacity={masthead ? undefined : ink.routeAlpha}
           strokeDasharray={seg.isAir ? '2 6' : 'none'}
         />
       ))}
-      {points.map((p, idx) => {
-        const primary = idx === 0;
-        const anchor = labelAnchor(p.x);
-        const lx = anchor === 'end' ? p.x - LABEL_OFFSET : p.x + LABEL_OFFSET;
-        return (
-          <g key={idx}>
-            <circle cx={p.x} cy={p.y} r={primary ? 8 : 6.5} fill="none" stroke={accentSoft} strokeWidth="1" />
-            <circle cx={p.x} cy={p.y} r={primary ? 3.4 : 2.6} fill={accent} fillOpacity={routeAlpha} />
-            <text
-              x={lx}
-              y={labelY[idx]}
-              textAnchor={anchor}
-              fill={muted ? 'rgba(240,234,216,0.34)' : 'rgba(240,234,216,0.62)'}
-              fontFamily="'DM Mono', monospace"
-              fontSize="11"
-              letterSpacing="1.4"
-            >
-              {(p.name || '').toUpperCase()}
-            </text>
-          </g>
-        );
-      })}
+      {points.map((p, idx) => (
+        <g key={idx}>
+          <Node x={p.x} y={p.y} primary={idx === 0} ink={ink} />
+          <Label x={p.x} y={labelY[idx]} anchor={labelAnchor(p.x, layout)} name={p.name} ink={ink} />
+        </g>
+      ))}
     </svg>
   );
 }

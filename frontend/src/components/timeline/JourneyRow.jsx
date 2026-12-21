@@ -1,7 +1,8 @@
-import { Fragment, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { placeCity } from '../logistics/bookingDisplay.js';
 import NavigateIcon from '../today/NavigateIcon.jsx';
 import DragHandle from './DragHandle.jsx';
+import { JourneyLegList, JourneyRowBody } from './JourneyRowText.jsx';
 import PlanEyebrow from './PlanEyebrow.jsx';
 import { journeyRowText, removeConfirmText } from './planJourneys.js';
 
@@ -29,23 +30,12 @@ export default function JourneyRow({ stop, journey, legs, landingStop, expanded,
         </span>
       </div>
       <button type="button" className="plan-line-text" onClick={() => onExpand(stop.id)} aria-expanded={expanded}>
-        <h3 className="plan-line-title">{text.title}</h3>
-        {text.body && <p className="plan-line-body">{text.body}</p>}
-        {text.meta.length > 0 && (
-          <p className="plan-line-meta">{text.meta.map((item, i) => <span key={i}>{item}</span>)}</p>
-        )}
+        <JourneyRowBody text={text} />
       </button>
 
       {expanded && (
         <div className="plan-line-open">
-          {text.legLines.map((leg, i) => (
-            <Fragment key={i}>
-              <p className="plan-line-leg">
-                <b>{leg.designator}</b> {leg.route}{leg.offset ? <sup>{leg.offset}</sup> : null}
-              </p>
-              {text.layovers[i] && <p className="plan-line-lay">{text.layovers[i].text}</p>}
-            </Fragment>
-          ))}
+          <JourneyLegList text={text} />
           {!confirming ? (
             <div className="plan-line-actions">
               <button type="button" onClick={() => setConfirming(true)}>Remove</button>
