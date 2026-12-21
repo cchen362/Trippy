@@ -335,6 +335,8 @@ Production run (2026-12-21, owner go-ahead in chat):
 
 **Done when:** suites and build are green, and the London trip in a browser at 375px and desktop shows two journey cards with their layovers, each leg's sheet shows its details, and a sparse test booking shows no empty row.
 
+**Waiting to ship with W3 (owner, 2026-12-21):** `1664a82`, committed on `main` and not deployed. The booking form's Note (in "More details") and the Other type's Notes are full-width text boxes sized by `noteEditRows`; before it, both were single-line inputs that cut off a long note (owner's production pass after Deploy A). Verified locally at 375px and 1280px.
+
 ### W4 — Plan
 
 - The journey row, the arrival line, leg folding and Remove on a journey (§3.4, D-40-14).
