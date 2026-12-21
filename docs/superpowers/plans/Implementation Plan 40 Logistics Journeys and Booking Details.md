@@ -1,6 +1,6 @@
 # Implementation Plan 40 — Logistics Journeys and Booking Details
 
-**Status:** 2026-12-21 — **APPROVED (owner, 2026-12-21).** Owner rulings D-40-1 … D-40-6 were given in the planning discussion on 2026-12-21 and are recorded in §2 and in `docs/DECISIONS.md`. Design decisions D-40-7 … D-40-14 were approved with the plan. No code changed. Production access was read-only (the London trip's bookings, stops, attachments and document reads). W0 is next.
+**Status:** 2026-12-21 — **W0 COMPLETE (2026-12-21; no product code; nothing pushed or deployed).** O-40-1 answered: the fallback airline table comes from Wikidata (CC0), and its generator is `backend/scripts/generateAirlineTable.mjs`. O-40-2 answered: the 13 new extraction keys cost no accuracy on the 43-fixture eval set (479/479 critical fields, no refusal) and fill correctly on a four-leg flight document; cost per extraction rises about 21%; the eval spend was $1.76. The journey rule forms exactly the two London journeys and joins nothing wrongly in production. The `details_json` key list is recorded. All of it is in §4. **Q-40-1 (W1b's backfill of keys the plan did not name) is open for the owner; it does not block W1. W1 is next.** **APPROVED (owner, 2026-12-21).** Owner rulings D-40-1 … D-40-6 were given in the planning discussion on 2026-12-21 and are recorded in §2 and in `docs/DECISIONS.md`. Design decisions D-40-7 … D-40-14 were approved with the plan. No code changed. Production access was read-only (the London trip's bookings, stops, attachments and document reads). W0 is next.
 
 **Origin.** The owner's real trip "London Business Trip" (2027-01-23 → 2027-01-29) was added by his assistant, Edward, over the MCP from two documents: an Emirates ticket receipt and an Egencia itinerary. In the app the four flights show as four unrelated cards with no airline on three of them, no terminals, no layovers, and nothing of the seat, cabin or baggage the documents state. The Plan tab shows each flight as a tile of three strings.
 
@@ -146,10 +146,64 @@ A leg's duration is computed from `start_datetime` in `origin_tz` and `end_datet
 
 ---
 
-## 4. Open items
+## 4. W0 results (2026-12-21)
 
-- **O-40-1 — The fallback airline table's source.** OpenFlights' `airlines.dat` is published under the Open Database License. Wikidata's airline designators are believed to be CC0; that was not confirmed. W0 picks one, records its licence and date, and writes the one-off script that generates the bundled table. If neither is usable, there is no table and W1b fills existing bookings by a one-off lookup instead; D-40-6 holds either way.
-- **O-40-2 — The extraction change must not cost accuracy.** W0 adds the new keys to a copy of the schema and runs the extraction eval set, comparing against the current scores and checking schema compile time (D-34-5).
+All of W0 ran on a copy of the nightly backup `~/backups/trippy-2026-12-21-030001.db`, pulled to a scratch folder outside the repository. Its counts were checked against the live database with one read-only query (21 bookings and 6 trips in both; newest booking 2026-12-16). Nothing was written to production. The throwaway scripts and the database copy stay outside the repository.
+
+- **O-40-1 — The fallback airline table's source: answered, Wikidata.**
+  - **Wikidata, property P229 ("IATA airline designator"), is used.** Its structured data is CC0 (stated on `Wikidata:Copyright`, read 2026-12-21), so the table needs no attribution and carries no share-alike terms. Retrieved 2026-12-21: 958 codes. It is current: TR is Scoot, VJ is VietJet Air, 9C is Spring Airlines, FZ is flydubai, OD is Batik Air Malaysia, TW is Trinity Airways (T'way's new name), and NK is absent because Spirit Airlines is recorded as dissolved in May 2026. Both codes in production flights (EK, SQ) and every common or low-cost carrier checked resolve correctly: EK, SQ, TR, AK, FR, U2, KE, CX, MH, QF, BA, LH, VJ, 5J, 3K, D7, W6, 9C, HO, FZ, TK, QR, EY, 6E, IX, 7C, LJ, QZ, JQ, GK, MM, IT, ZE, MU, CA, CZ, NH, JL, TG, VN, OZ, CI, BR, WN, B6, F9, G9, AF, KL, DL, UA, AA, AC, NZ, PR, GA, SL, FD, XJ, 3U, ZH.
+  - **OpenFlights `airlines.dat` was rejected.** Its data is under the Open Database License (openflights.org/data.php), whose share-alike terms would bind the bundled table, and its last data export on GitHub is from 2017: TR is still "Tiger Airways", VJ resolves to Royal Air Cambodge, 9C to "China SSS", and VietJet is missing.
+  - **Generator:** `backend/scripts/generateAirlineTable.mjs --out <path>` (beside the repository's other one-off scripts, which live in `backend/scripts/`). It drops deprecated statements, statements with an end date and dissolved airlines. It takes the English name, else the multilingual (`mul`) label Wikidata now keeps for shared names (Juneyao Air on HO has only that). When several live airlines hold one code (298 codes: cargo arms, regional subsidiaries, small operators), the one with the most Wikipedia sitelinks wins: Qantas Airways over QantasLink on QF, Turkish Airlines over AJet on TK, Peach over Malta MedAir on MM. It prints every contested code so the choices can be read, and writes `source`, `licence` and `retrievedAt` into the file. W1 chooses where the table lives, runs the generator and commits its output.
+  - **For W1 to read when it commits the table:** 11 names carry Wikidata's punctuation or disambiguation, such as `Nexus Airlines (Australia)`, `Eastern Airlines, LLC` and `Island Air (Hawaii)`. Lower-case brand names (`easyJet`, `flydubai`, `airblue`) are correct as they are.
+  - D-40-6 holds: a supplied name always wins, and the table is only a fallback.
+
+- **O-40-2 — The extraction change does not cost accuracy: answered.** Measured on the eval harness (`backend/scripts/modelEval/`) at the live extraction profile (Sonnet 5.5, effort `medium`). The new keys were added to a copy of the schema on the wire; `claude.js` was not changed.
+  - **What was measured.** The 13 new §3.1 keys (`operatedBy`, `arrivalTerminal`, `cabin`, `seat`, `aircraft`, `baggage`, `ticketNumber`, `loyaltyNumber`, `coach`, `roomType`, `board`, `phone`, `agentReference`) were added as required strings with a one-line description each. `details` goes from 16 to 29 keys. The same 13 names were added to the `fieldConfidence` field list. `seatClass` is now described as "Train, bus or ferry: the class as printed. A flight's cabin goes in cabin." One rule was added before the last rule, which stays last:
+    > 11. Put every booking detail the input prints under its own `details` key, as printed: for a flight the arrival terminal, cabin and fare, seat, aircraft, baggage allowance, ticket number, frequent-flyer number and, when another airline flies it, the operating airline; for a train, bus or ferry the class, coach and seat; for a hotel the room type, meal plan and phone number; and a travel agent's own reference in `agentReference`. A detail printed once for several legs belongs to each leg it covers. Write "" for a detail the input does not print.
+  - **The 43-fixture eval set, against a fresh control run the same day.** No regression anywhere: critical fields 479/479 in both runs, booking count 43/43, result kind 43/43, flight and train numbers as labelled 48/48, file provenance 15/15, schema-valid answers 43/43, no refusal, no service error, no `max_tokens` stop. 4 of 43 answers carried a thinking block, against 1 of 43 for control; none ran long (277 tokens at most).
+  - **Schema compile time: no measurable cost.** The first three calls on the new schema took 3.1 to 5.7 s, against 6.3 to 6.9 s for control's first calls. The schema adds no optional property and no union, so the D-34-5 budget is unchanged (4 of 16 unions, 0 of 24 optional properties).
+  - **Cost per extraction rises about 21%.** The median went from $0.0132 to $0.0167, from about 1,100 more input tokens (schema and prompt) and about 90 more output tokens. At the owner's volume this is a fraction of a cent per import.
+  - **The new keys are filled correctly on a multi-leg flight document.** Five synthetic fixtures with invented names and references were run, kept outside the repository: a four-leg Emirates e-ticket shaped like the London ticket, as text and as a PDF with a text layer; an agency itinerary with a flight and a hotel; a Eurostar ticket with coach and seat; and a bare low-cost flight. 76 of 76 expected values were found. Each of the four legs carries its own arrival terminal, seat (23K, 23K, 12K, 06K) and aircraft, plus the ticket's shared cabin, baggage, ticket number, frequent-flyer number and agent reference. The departure terminal stays in `terminalOrStation`. The check-in opening time went to `note`; the document reader still owns it as a Condition (D-40-3). The bare low-cost flight came back with every new key empty, and its old fields scored 66/66 across the five fixtures.
+  - **Nothing was invented on the standard set.** 35 bookings there gained a new key, and each value was read back to its source text: cabins, seats and coaches on trains, room types, baggage, an agency's file reference, the codeshare's operating airline. One small liberty: the ryokan's room type came back as `和室 (Japanese-style room)`, with an English gloss the document does not print.
+  - **`seatClass` now separates cleanly.** On control, flights wrote their cabin to `seatClass` (5 bookings) and trains wrote class, car and seat into it together (`二等座 (Second class), Car 06, Seat 11C`). With the new keys, no flight writes `seatClass`, and a train's `seatClass` holds only the class (`二等座`, `2. Klasse`), its coach and seat in their own keys.
+  - **W1 ships the measured wording, the descriptions above and the new rule as measured.** The frozen schema test and the eval run are repeated on the shipped prompt (§7).
+  - **Spend: $1.76** in total ($0.74 control, $0.90 for the variant on the standard set, $0.12 for the rich fixtures). The run files are under `backend/data/model-eval/runs/extraction/control/2026-12-21T11-48-45-924Z.jsonl`, `w0p40-keys-committed/` and `w0p40-keys-rich/` (gitignored).
+
+- **The journey rule against real data: correct, no wrong join and no missed join.** §3.2 was run as a throwaway script on the copy. Production holds 9 transport legs (7 flights, 2 trains, no bus or ferry) on 3 trips. The rule forms 7 journeys, 2 of them with two legs:
+  - **London Business Trip** (`d2b779db…`): exactly two journeys, as required. EK355 + EK007, Singapore → London Heathrow, 2h 10m in Dubai. EK010 + EK352, London Gatwick → Singapore, 2h 45m in Dubai.
+  - **Chengdu – Chongqing:** SQ 842 and SQ 843 share a reference and stay two journeys, because the return leaves 9 days later (rule 4). The two G-trains carry no reference and stay one-leg journeys, which is correct: they are an outbound and a return.
+  - **Kuala Lumpur:** one flight, one journey.
+  - No leg could have joined two journeys. The only pair that failed exactly one condition was SQ 842 → SQ 843, on time.
+  - **Two data shapes `journeys.js` must handle (W3).** First, times are stored with and without seconds (`2026-06-08T12:25:00` and `2026-06-09T11:18`), so comparison must go by wall-clock minutes, not by string. Second, a flight's `origin` is not always a bare code: SQ 125 holds `KUL - Kuala Lumpur` and `SIN - Singapore Changi`. The airport code has to be read out of the field (the script took the first three-capital-letter word). A field that holds no code at all fails rule 3 and stays a one-leg journey, which is the safe outcome.
+
+- **Every `details_json` key in production** (21 bookings: 12 hotels, 7 flights, 2 trains):
+  - **Hotel (12):** `city` 12, `placeId` 9, `place` 9, `placeText` 9, `suggestionName` 9, `displayName` 9, `formattedAddress` 9, `tz` 9, `countryCode` 7, `lat` 6, `lng` 6, `locality` 5, `sublocality` 5, `adminAreas` 5, `address` 2, `note` 2, `importedFrom` 2, `seatClass` 1, `localName` 1, `room` 1, `notes` 1.
+  - **Flight (7):** `aircraft` 5, `seat` 4, `class` 4, `airlineName` 3, `originCity` 3, `destinationCity` 3, `carrierCode` 3, `flightNumber` 3, `originCountryCode` 2, `destinationCountryCode` 2, `originStation` 2, `destinationStation` 2, `seatClass` 2, `note` 2, `importedFrom` 2, `transfer` 2, `provider` 1, `providerPayload` 1, `lookupStatus` 1, `departureDate` 1.
+  - **Train (2):** `trainNumber`, `originStation`, `destinationStation`, `originCity`, `destinationCity`, `seatClass`, 2 each.
+  - **Trippy's own keys, never shown as details:** the Places fields (`placeId`, `place`, `placeText`, `suggestionName`, `displayName`, `formattedAddress`, `lat`, `lng`, `locality`, `sublocality`, `adminAreas`, `tz`); the city and country keys; `importedFrom`; the lookup keys `provider`, `providerPayload` and `lookupStatus`; the form's `departureDate`; and the import reader's `address` and `localName`.
+  - **Keys in neither group — the ones W1b must decide:**
+    - `class` (4 London flights): the cabin. It is already in W1b's renames (`class` → `cabin`).
+    - `room` (1 hotel) and `notes` (1 hotel): already in W1b's renames.
+    - `seatClass` on a **flight** (2 imported flights): the cabin as the import reader wrote it. §3.1 gives flights no `seatClass`.
+    - `seatClass` on a **hotel** (1 imported hotel): it holds the room type.
+    - `originStation` / `destinationStation` on a **flight** (2 imported flights): the full airport names. §3.1 gives flights no station keys; the airport codes are already in `origin` and `destination`.
+    - `transfer` (2 London flights, from the assistant): the owner's own note on getting to and from the airport. No §3.1 key holds it.
+  - **Not a key problem:** two imported flights hold an arrival terminal inside `note` ("arrives Terminal 1 …"). `note` is shown, so nothing is lost, and the backfill does not parse it.
+
+### Q-40-1 — W1b's backfill and the keys the plan did not name: OPEN, needs the owner
+
+**In plain language.** Three of the details you already have sit under names the new detail sheet will not show: the cabin on two imported flights, the room type on one imported hotel, and the transfer notes your assistant added to two London flights. The plan as written renames only three keys and leaves everything else where it is, so these would stay saved but invisible.
+
+**Example.** You open EK355 after W3. The sheet shows Business Flex, seat 23K and both terminals, but not the line about your transfer to Changi, because that line is filed under `transfer`, a name nothing displays. On the imported Chongqing hotel, the room line is missing because the room type was filed as `seatClass`.
+
+**Implication.** Widening the backfill costs nothing to build: it is the same one-off script with three more lines, checked in the same dry run. What it changes is the owner's data, so it is your call. Leaving it costs those details being hidden until someone edits the booking by hand.
+
+**Recommendation: widen the backfill.** Move a flight's `seatClass` to `cabin` and a hotel's `seatClass` to `roomType`. Add the `transfer` text to the end of the booking's `note`, starting "Transfer:". Leave the flights' `originStation`/`destinationStation` as they are: they repeat the airport codes and lose nothing by staying unseen. The main reason is that every detail you were given stays visible, and nothing is dropped.
+
+---
+
+## 4a. Open items
+
 - **O-40-3 — Bus and ferry "show in itinerary" defaults disagree (F-40-18).** Which side is right is an owner ruling. Not changed until ruled.
 - **O-40-4 — Edward's side.** A standing ruling in his repository that a booking's own source document may be sent to Trippy when the owner asks him to add that booking, and a check of whether a chat attachment reaches his workbench. Not part of this plan. If chat attachments cannot be sent, a "document text" route into Trippy is a candidate for a later plan.
 - **O-40-5 — Today tab.** It keeps reading stop rows and is unchanged. Whether Today should show a journey is a later question.
@@ -164,6 +218,13 @@ A leg's duration is computed from `start_datetime` in `origin_tz` and `end_datet
 - O-40-2: measure the extraction schema with the new keys.
 - Run `deriveJourneys`' rule by hand against a production copy: list every trip's flights and trains and the journeys the rule would form, and read the list for a wrong join or a missed one.
 - List every distinct `details_json` key in production, so W1b's mapping covers real data.
+
+**COMPLETE 2026-12-21.** All four pieces ran on a copy of the 2026-12-21 nightly backup, outside the repository; production was read once, read-only, to confirm the copy's counts. What was run:
+- O-40-1: Wikidata's P229 and OpenFlights' `airlines.dat` were compared on licence, date and coverage. `backend/scripts/generateAirlineTable.mjs` was written and run once into the scratch folder (958 codes). The table is not wired in and not committed; W1 does that.
+- O-40-2: a fresh control run of the extraction eval set (43 fixtures). The same set was then run through the live `extractBookings` with the new keys and rule added to a copy of the schema and prompt on the wire, plus five synthetic rich fixtures. Spend $1.76.
+- The §3.2 rule as a throwaway script over every trip's flight, train, bus and ferry bookings.
+- A census of every `details_json` key by booking type.
+Results and the one open question (Q-40-1) are in §4. Nothing in `backend/src` or `frontend/src` changed.
 
 **Orchestrator:** Opus 5.5 at high effort, no coding subagent. The work is measuring and reading real data.
 
@@ -183,7 +244,7 @@ A leg's duration is computed from `start_datetime` in `origin_tz` and `end_datet
 
 ### W1b — Backfill
 
-- One idempotent script: parse the designator from the title where missing; copy terminals out of a stored `providerPayload`; rename the legacy keys found in W0 (`class` → `cabin`, `room` → `roomType`, `notes` → `note`); leave every other key as it is and list it.
+- One idempotent script: parse the designator from the title where missing; copy terminals out of a stored `providerPayload`; rename the legacy keys found in W0 (`class` → `cabin`, `room` → `roomType`, `notes` → `note`); leave every other key as it is and list it. Whether it also moves `seatClass` on flights and hotels and the `transfer` notes is Q-40-1 (§4), open for the owner.
 - Dry run on a production copy, with the before-and-after of every changed booking read by the orchestrator. Then a backup, the real run, and the same read.
 
 **Orchestrator:** Opus 5.5 at high effort, one Sonnet subagent for the script. The judgement is in reading the dry run.
