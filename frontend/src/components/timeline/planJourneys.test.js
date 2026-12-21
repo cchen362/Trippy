@@ -3,7 +3,7 @@ import {
   EK355, EK007, EK010, EK352, OUT_JOURNEY, BACK_JOURNEY, LOWCOST_A, LOWCOST_B, LOWCOST_JOURNEY,
 } from '../logistics/londonFixtures.js';
 import {
-  arrivalLineText, journeyRowText, placeLines, planTimeline, removeConfirmText, transitLineText, withFolded,
+  arrivalLineText, beforeDepartureText, betweenLegsText, focusLegMeta, journeyRowText, legPlaceCity, onTheWayText, placeLines, planTimeline, removeConfirmText, transitLineText, withFolded,
 } from './planJourneys.js';
 
 const DATES = ['2027-01-23', '2027-01-24', '2027-01-25', '2027-01-26', '2027-01-27', '2027-01-28', '2027-01-29'];
@@ -168,5 +168,44 @@ describe('withFolded', () => {
     expect(withFolded(['b', 'a'], dayStops, new Set(['f']))).toEqual(['b', 'f', 'a']);
     expect(withFolded(['a'], [{ id: 'a' }, { id: 'x' }, { id: 'y' }], new Set(['x', 'y']))).toEqual(['a', 'x', 'y']);
     expect(withFolded(['a'], dayStops, new Set())).toEqual(['a']);
+  });
+});
+
+describe('phase wording for Today (Plan 41 W2)', () => {
+  const out = [EK355, EK007];
+
+  it('names a leg\'s own cities', () => {
+    expect(legPlaceCity(EK355, 'origin')).toBe('Singapore');
+    expect(legPlaceCity(EK007, 'destination')).toBe('London');
+  });
+
+  it('on the way: the leg\'s eyebrow, destination, landing time and what follows', () => {
+    expect(onTheWayText(OUT_JOURNEY, out, 0, { zoneLabel: 'Dubai time' })).toEqual({
+      time: '', eyebrow: ['In the air', 'EK 355'], title: 'On the way to Dubai',
+      body: 'Lands 01:00 Dubai time. Then 2h 10m in Dubai before EK 007.', meta: ['Seat 23K'],
+    });
+    expect(onTheWayText(OUT_JOURNEY, out, 1).body).toBe('Lands 07:10.');
+  });
+
+  it('between legs: the next leg, with the terminal the last one landed at', () => {
+    expect(betweenLegsText(OUT_JOURNEY, out, 1, { zoneLabel: 'London time' })).toEqual({
+      time: '03:10', eyebrow: ['In Dubai', '2h 10m'], title: 'EK 007 to London', body: 'Lands 07:10 London time.',
+      meta: ['T3', 'Business', 'Seat 23K'],
+    });
+  });
+
+  it('a leg that holds nothing shows no meta (D-40-5)', () => {
+    expect(focusLegMeta(LOWCOST_JOURNEY, [LOWCOST_A, LOWCOST_B], 1)).toEqual([]);
+  });
+
+  it('before departure: Plan\'s row with the first leg\'s meta only', () => {
+    const text = beforeDepartureText(OUT_JOURNEY, out);
+    expect(text.meta).toEqual(['T1', 'Business', 'Seat 23K']);
+    expect(text.title).toBe(journeyRowText(OUT_JOURNEY, out).title);
+    expect(text.body).toBe(journeyRowText(OUT_JOURNEY, out).body);
+  });
+
+  it('Plan\'s own outputs are unchanged by the additions', () => {
+    expect(journeyRowText(BACK_JOURNEY, [EK010, EK352]).meta).toEqual(['North Terminal', 'Seats 12K, 10F']);
   });
 });

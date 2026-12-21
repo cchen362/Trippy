@@ -94,8 +94,14 @@ describe('migrations', () => {
     // (mcp_drafts), 035 (mcp_upload_tickets), 036
     // (copilot_message_notice), 037 (copilot_message_reply_to), 038
     // (document_facts), 039 (copilot_message_client_tz), 040
-    // (copilot_proposal_summary), and 041 (mcp_itinerary_drafts).
-    expect(count.c).toBe(41);
+    // (copilot_proposal_summary), 041 (mcp_itinerary_drafts), and 042
+    // (stop_done_at).
+    expect(count.c).toBe(42);
+  });
+
+  it('adds the nullable stop tick column (D-41-7)', () => {
+    const doneAt = getDb().prepare('PRAGMA table_info(stops)').all().find((column) => column.name === 'done_at');
+    expect(doneAt).toMatchObject({ type: 'TEXT', notnull: 0, dflt_value: null });
   });
 
   it('adds nullable co-pilot message context storage', () => {

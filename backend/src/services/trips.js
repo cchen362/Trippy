@@ -4,6 +4,7 @@ import { countryCodeFromName, countryCodeFromZone } from '../utils/countries.js'
 import { resolveBookingDocuments } from './documents.js';
 import { resolveAirlineName } from './airlines.js';
 import { chainJourneyLegs, deriveJourneys } from './journeys.js';
+import { deriveDayZone } from './dayZone.js';
 import { wallClockMinutes } from '../utils/wallClock.js';
 import { resolvePlace } from './placeResolver.js';
 import { canonicalGeoKey, scopesMatch, knownCityLabel } from '../utils/geoIdentity.js';
@@ -81,6 +82,8 @@ function mapStop(row) {
     duration: row.duration,
     sortOrder: row.sort_order,
     isFeatured: Boolean(row.is_featured),
+    // D-41-7 (Plan 41): Today's tick, ISO-8601 UTC or null; served by /detail only, never by the share, MCP or co-pilot.
+    doneAt: row.done_at ?? null,
     createdAt: row.created_at,
   };
 }
@@ -464,6 +467,32 @@ function transitGeoForDay(date, bookings, tripScopes) {
   return winner ? { city: winner.city, countryCode: winner.countryCode } : { city: null, countryCode: null };
 }
 
+// Hotel active tonight: check-in ≤ date < check-out. Overlapping hotels (Plan 9 Wave 3 D5) are resolved by
+// scanning every active hotel and keeping the one with the latest check-in date; a tie on check-in date is
+// broken by the latest createdAt (missing createdAt sorts as '', so it never wins a tie against a real
+// timestamp). Layer 2 of deriveDayGeo and the day's time zone (D-41-2) both read it.
+function activeHotelForNight(bookings, date) {
+  let activeHotel = null;
+  for (const b of bookings) {
+    if (b.type !== 'hotel') continue;
+    const checkIn = b.startDatetime?.slice(0, 10);
+    const checkOut = b.endDatetime?.slice(0, 10);
+    if (!checkIn || !checkOut || !(checkIn <= date && date < checkOut)) continue;
+    if (!activeHotel) {
+      activeHotel = b;
+      continue;
+    }
+    const activeCheckIn = activeHotel.startDatetime?.slice(0, 10) || '';
+    if (
+      checkIn > activeCheckIn
+      || (checkIn === activeCheckIn && (b.createdAt || '') > (activeHotel.createdAt || ''))
+    ) {
+      activeHotel = b;
+    }
+  }
+  return activeHotel;
+}
+
 /**
  * Derives {city, countryCode, resolutionAnchor} for a single day given the full bookings
  * list and the trip's destination scopes (buildTripScopes — Task 2.1/2.4, Plan 8 Wave 2).
@@ -523,28 +552,7 @@ export function deriveDayGeo(day, bookings, previousResolvedGeo, tripScopes = []
     ? { city: day.cityOverride, countryCode: day.cityOverrideCountry || null }
     : { city: null, countryCode: null };
 
-  // Hotel active tonight: check-in ≤ day.date < check-out. Overlapping hotels (Plan 9
-  // Wave 3 D5) are resolved by scanning every active hotel and keeping the one with the
-  // latest check-in date; a tie on check-in date is broken by the latest createdAt
-  // (missing createdAt sorts as '', so it never wins a tie against a real timestamp).
-  let activeHotel = null;
-  for (const b of bookings) {
-    if (b.type !== 'hotel') continue;
-    const checkIn = b.startDatetime?.slice(0, 10);
-    const checkOut = b.endDatetime?.slice(0, 10);
-    if (!checkIn || !checkOut || !(checkIn <= day.date && day.date < checkOut)) continue;
-    if (!activeHotel) {
-      activeHotel = b;
-      continue;
-    }
-    const activeCheckIn = activeHotel.startDatetime?.slice(0, 10) || '';
-    if (
-      checkIn > activeCheckIn
-      || (checkIn === activeCheckIn && (b.createdAt || '') > (activeHotel.createdAt || ''))
-    ) {
-      activeHotel = b;
-    }
-  }
+  const activeHotel = activeHotelForNight(bookings, day.date);
   const hotelExtract = activeHotel
     ? extractGeoFromBooking(activeHotel, tripScopes)
     : { city: null, countryCode: null, anchor: null };
@@ -1351,10 +1359,27 @@ export function getTripDetail(tripId, userId, { today = toIsoDate(new Date()) } 
   // share.js), which have no use for the aggregate and shouldn't pay for the extra query.
   const expenseSummaries = computeBookingExpenseSummaries(tripId);
 
+  // D-41-2 (Plan 41): each day's time zone, derived beside its geography and never stored; a day that
+  // answers nothing takes the previous day's zone, in date order.
+  let previousZone = null;
+  const dayZones = new Map();
+  for (const day of days) {
+    previousZone = deriveDayZone({
+      date: day.date,
+      countryCode: day.resolvedCountry,
+      activeHotel: activeHotelForNight(bookings, day.date),
+      chains: journeyChainsOf(bookings),
+      stops: stopsByDay.get(day.id) || [],
+      previousZone,
+    });
+    dayZones.set(day.id, previousZone);
+  }
+
   return {
     trip,
     days: days.map((day) => ({
       ...day,
+      timeZone: dayZones.get(day.id),
       stops: stopsByDay.get(day.id) || [],
     })),
     bookings: bookings.map((booking) => ({
