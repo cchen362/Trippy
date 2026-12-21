@@ -4,6 +4,7 @@ import { cityFromAirportString, cityFromIata, canonicalCity } from '../../utils/
 import { BOOKING_DETAILS } from '../../utils/bookingDetails.js';
 import { toMinorUnits } from '../../utils/currency.js';
 import { localIso } from '../../utils/date.js';
+import { noteEditRows } from '../../utils/noteLinks.js';
 import { categoryForBookingType } from '../expenses/bookingCostDefaults.js';
 import CurrencyChip from '../expenses/CurrencyChip.jsx';
 import {
@@ -306,6 +307,13 @@ export default function AddBookingModal({
     onChange: (e) => setForm((c) => ({ ...c, detailsJson: setDetail(c.detailsJson, key, e.target.value) })),
     className: 'modal-input',
   });
+  // A note is free text and often runs to several lines: a full-width box sized to its text,
+  // the same rule the itinerary's note editor uses (noteEditRows: 3 to 12 rows).
+  const noteBox = (props) => ({
+    ...props,
+    rows: noteEditRows(props.value),
+    style: { resize: 'none', lineHeight: 1.5 },
+  });
   const moreDetails = (
     <>
       <div className="sm:col-span-2">
@@ -320,12 +328,17 @@ export default function AddBookingModal({
           More details
         </button>
       </div>
-      {moreOpen && moreDetailKeys(form.type).map((key) => (
+      {moreOpen && moreDetailKeys(form.type).map((key) => (key === 'note' ? (
+        <label key={key} className="block sm:col-span-2">
+          <span className="modal-label">{BOOKING_DETAILS[key].label}</span>
+          <textarea {...noteBox(detailField(key))} />
+        </label>
+      ) : (
         <label key={key} className="block">
           <span className="modal-label">{BOOKING_DETAILS[key].label}</span>
           <input {...detailField(key)} />
         </label>
-      ))}
+      )))}
     </>
   );
 
@@ -664,7 +677,7 @@ export default function AddBookingModal({
 
               <label className="block sm:col-span-2">
                 <span className="modal-label">Notes</span>
-                <input {...field('notes')} placeholder="Any additional details" />
+                <textarea {...noteBox(field('notes'))} placeholder="Any additional details" />
               </label>
 
               {moreDetails}
