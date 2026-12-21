@@ -3,7 +3,7 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { useRef } from 'react';
-import ModalShell from './ModalShell.jsx';
+import ModalShell, { useAnySheetOpen } from './ModalShell.jsx';
 
 afterEach(() => {
   cleanup();
@@ -189,5 +189,38 @@ describe('ModalShell — stacking', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onRequestCloseB).toHaveBeenCalledTimes(1);
     expect(onRequestCloseA).not.toHaveBeenCalled();
+  });
+});
+
+describe('useAnySheetOpen (D-40-37)', () => {
+  function Probe() {
+    return <p data-testid="probe">{useAnySheetOpen() ? 'open' : 'none'}</p>;
+  }
+
+  it('is true exactly while at least one shell is open', () => {
+    const { rerender } = render(<><Probe /><Harness open={false} /></>);
+    expect(screen.getByTestId('probe')).toHaveTextContent('none');
+
+    rerender(<><Probe /><Harness open /></>);
+    expect(screen.getByTestId('probe')).toHaveTextContent('open');
+
+    rerender(<><Probe /><Harness open={false} /></>);
+    expect(screen.getByTestId('probe')).toHaveTextContent('none');
+  });
+
+  it('stays true while two shells are stacked and one closes, false once both close', () => {
+    const both = (a, b) => (
+      <>
+        <Probe />
+        <ModalShell open={a} onRequestClose={() => {}} headline="A"><p>a</p></ModalShell>
+        <ModalShell open={b} onRequestClose={() => {}} headline="B"><p>b</p></ModalShell>
+      </>
+    );
+    const { rerender } = render(both(true, true));
+    expect(screen.getByTestId('probe')).toHaveTextContent('open');
+    rerender(both(true, false));
+    expect(screen.getByTestId('probe')).toHaveTextContent('open');
+    rerender(both(false, false));
+    expect(screen.getByTestId('probe')).toHaveTextContent('none');
   });
 });

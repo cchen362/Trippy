@@ -356,6 +356,31 @@ describe('showInItinerary and outside_trip_dates', () => {
     }
   });
 
+  // D-40-34 (Plan 40): a bus or ferry sent with no showInItinerary is planned into the Plan as a transit stop.
+  it('previews and applies a bus and a ferry as transit stops when showInItinerary is absent', async () => {
+    const trip = await futureTrip(owner.id);
+    const tokenId = tokenFor(owner.id, ['trips:read', 'trips:write']);
+    const { client, server } = await connectClient(authInfoFor(owner.id, ['trips:read', 'trips:write'], tokenId));
+    try {
+      const bus = { type: 'bus', title: 'Kyoto to Nara bus', startDatetime: '2099-11-02T09:00:00', origin: 'Kyoto', destination: 'Nara' };
+      const ferry = { type: 'ferry', title: 'Nara ferry', startDatetime: '2099-11-03T09:00:00', origin: 'Nara', destination: 'Osaka' };
+      const prepared = await client.callTool({
+        name: 'prepare_draft',
+        arguments: { idempotencyKey: 'bus-ferry-1', target: { tripId: trip.id }, bookings: [bus, ferry], source: manualSource() },
+      });
+      expect(prepared.structuredContent.plannedEffects[0]).toMatchObject({ stop: { willCreate: true } });
+      expect(prepared.structuredContent.plannedEffects[1]).toMatchObject({ stop: { willCreate: true } });
+
+      const applied = await client.callTool({ name: 'apply_draft', arguments: { draftId: prepared.structuredContent.draftId } });
+      expect(applied.isError).toBeFalsy();
+      const types = getDb().prepare('SELECT s.type FROM stops s JOIN bookings b ON s.booking_id = b.id WHERE b.trip_id = ?').all(trip.id).map((r) => r.type);
+      expect(types).toEqual(['transit', 'transit']);
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
   it('flags outside_trip_dates as a blocker', async () => {
     const trip = await futureTrip(owner.id);
     const tokenId = tokenFor(owner.id, ['trips:read', 'trips:write']);

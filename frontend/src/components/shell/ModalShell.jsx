@@ -24,6 +24,11 @@ function getStackSnapshot() {
   return openStack;
 }
 
+// True while at least one shell is open, from the same stack the shells themselves read.
+export function useAnySheetOpen() {
+  return useSyncExternalStore(subscribeStack, getStackSnapshot, getStackSnapshot).length > 0;
+}
+
 function pushStack(id) {
   // Replace the array (rather than mutate in place) so useSyncExternalStore's
   // Object.is snapshot comparison sees a change and re-renders every mounted shell.

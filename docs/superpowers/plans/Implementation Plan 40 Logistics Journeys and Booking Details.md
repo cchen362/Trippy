@@ -94,6 +94,10 @@
 - **D-40-31 — A journey row's Navigate goes to where the journey lands (settled in W4).** It opens the stop of the journey's last shown leg, the pin a one-leg row already navigates to (a booking's transit stop is pinned at its destination). Pointing at the first leg's stop would have sent a London journey's Navigate to the connection in Dubai.
 - **D-40-32 — A seat held on only some legs is named with its leg (settled in W4, extends D-40-26).** "Seat 12K on EK 010", joined when several are held, so no single seat reads as the whole journey's and no missing seat takes a dash (D-40-5).
 - **D-40-33 — A day's stop count leaves out the legs folded into a journey row (settled in W4).** The header counted every stored stop, so 29 January read "1 stops" above a day that shows only the arrival line. It now counts what the day shows, and one stop reads "1 stop".
+- **D-40-34 — Bus and ferry bookings show in the Plan by default, and a bus is a transit stop (owner ruling 2026-12-22; closes O-40-3).** "They're part of the journey too" (a three-hour bus from Bangkok to Pattaya, a ferry from Singapore to Batam). The backend default gave bus and ferry 0, so one added by import or over the MCP never reached the Plan while one added by hand did; it now gives 1, as for flights and trains, and an explicit choice still wins. A bus's stop was typed `booked` (a photo card, a place for trip health); it is `transit` like a train's or a ferry's.
+- **D-40-35 — Edward's document rule stays as it is (owner ruling 2026-12-22; closes O-40-4).** Trippy already accepts a document over the MCP; Edward's own rule against sending the owner's files is his, in his repository, and is left for now.
+- **D-40-36 — Today should show a journey as Plan does (owner ruling 2026-12-22; closes O-40-5 as a direction).** The owner's reasoning: a journey is part of the day, and leaving it out of Today would look disconnected. It needs its own design and plan; Plan 40 does not build it.
+- **D-40-37 — The co-pilot button hides while a sheet is open (owner ruling 2026-12-22; closes O-40-6).** It has no use behind a sheet, so it steps aside, a small finish; it returns when the last sheet closes.
 - **D-40-6 — The airline's name comes from whoever read the booking.** The assistant, the import reader or Lookup Flight supplies it. A bundled code table is a fallback for a booking that has only a code. When both miss, the flight number stands alone. Nobody maintains the table as a duty, and a supplied name always overrides it.
 
 ### Design decisions (approved with this plan)
@@ -229,10 +233,10 @@ All of W0 ran on a copy of the nightly backup `~/backups/trippy-2026-12-21-03000
 
 ## 4a. Open items
 
-- **O-40-3 — Bus and ferry "show in itinerary" defaults disagree (F-40-18).** Which side is right is an owner ruling. Not changed until ruled.
-- **O-40-4 — Edward's side.** A standing ruling in his repository that a booking's own source document may be sent to Trippy when the owner asks him to add that booking, and a check of whether a chat attachment reaches his workbench. Not part of this plan. If chat attachments cannot be sent, a "document text" route into Trippy is a candidate for a later plan.
-- **O-40-5 — Today tab.** It keeps reading stop rows and is unchanged. Whether Today should show a journey is a later question.
-- **O-40-6 — The co-pilot button sits above every sheet (found in W3, older than this plan).** `CopilotFab` is at layer 100 and `ModalShell` at 40, so the round button stays bright over a sheet's scrim and, at 375px, sits beside the footer of Add booking, Import and Add place. W3 did not change either layer. Whether it should hide or dim while a sheet is open is an owner ruling. Not changed until ruled.
+- **O-40-3 — Bus and ferry "show in itinerary" defaults disagree (F-40-18). RULED 2026-12-22 (D-40-34):** they show, like flights and trains.
+- **O-40-4 — Edward's side.** A standing ruling in his repository that a booking's own source document may be sent to Trippy when the owner asks him to add that booking, and a check of whether a chat attachment reaches his workbench. Not part of this plan. If chat attachments cannot be sent, a "document text" route into Trippy is a candidate for a later plan. **RULED 2026-12-22 (D-40-35): left as it is.** Trippy's MCP already takes a document (`request_upload_ticket`, `PUT /mcp/uploads/:ticket`); what stops it is Edward's own rule, and the owner leaves that for now.
+- **O-40-5 — Today tab. RULED 2026-12-22 (D-40-36): Today should show a journey as Plan does,** so a travel day does not look disconnected. Not built in this plan: it needs its own design and plan.
+- **O-40-6 — The co-pilot button sits above every sheet (found in W3, older than this plan).** `CopilotFab` is at layer 100 and `ModalShell` at 40, so the round button stays bright over a sheet's scrim and, at 375px, sits beside the footer of Add booking, Import and Add place. W3 did not change either layer. Whether it should hide or dim while a sheet is open is an owner ruling. **RULED 2026-12-22 (D-40-37): it hides.**
 
 ---
 
@@ -416,6 +420,12 @@ It is built in W3 with the sheet's move to `ModalShell`: one frame, one material
 - `main` pushed, pulled on the server from `d852267` to `8b5f277`, `docker compose up -d --build`. Clean start, `/api/health` ok with MCP enabled. The nightly backup cron is active.
 - Read back through `getTripDetail` in the container: London 23–28 January, Singapore 29 January; journeys SIN → LHR (130 min in Dubai) and LGW → SIN (165 min in Dubai); EK 355, EK007, EK010 and EK352 resolve "Emirates". The hotel still stores the city "Greater London" (the `[geo] hotel city demoted` log line) until the owner re-picks its address; 24–27 January read London through layer 3 and the carry-forward meanwhile.
 - **Owner's signed-in production pass: PASSED 2026-12-22** ("everything works"), including the Citadines re-pick. Read back afterwards, read-only: the hotel stores city and locality "London" (no `[geo] hotel city demoted` line); the days resolve London 23–28 January and Singapore 29 January. **Plan 40 is closed.**
+
+**After closing: the owner's rulings on O-40-3 … O-40-6 (2026-12-22, D-40-34 … D-40-37), committed on `main`, not deployed.**
+- D-40-34 built: `defaultShowInItinerary` (`services/bookings.js`) shows bus and ferry; `inferBookingStop` (`services/stops.js`) types a bus's stop `transit`. The MCP preview reads the same default. Production holds no bus or ferry booking, so nothing stored changes.
+- D-40-37 built: `useAnySheetOpen` (`components/shell/ModalShell.jsx`, on the shells' own open stack) hides the co-pilot button in `TripPage` while any sheet is open.
+- D-40-35 (Edward's rule stays) and D-40-36 (Today should show a journey; its own plan) change no code here.
+- Suites: backend 1729 passed, 7 skipped; frontend 716 passed; build clean. In the browser at 375px (dev, an invented trip, test bookings removed afterwards): a bus and a ferry created without a show choice, as an import or the MCP creates them, came back shown and appear in Plan as text rows ("09:00 · Bus · Bangkok to Pattaya · Lands 12:00 · Seat 14", "08:10 · Ferry · Singapore to Batam · Lands 09:50"); the co-pilot button was absent while Add place was open and back when it closed.
 
 ---
 

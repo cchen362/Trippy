@@ -11,6 +11,7 @@ import BottomNav from '../components/nav/BottomNav.jsx';
 import TopBar from '../components/nav/TopBar.jsx';
 import CopilotFab from '../components/copilot/CopilotFab.jsx';
 import CopilotPanel from '../components/copilot/CopilotPanel.jsx';
+import { useAnySheetOpen } from '../components/shell/ModalShell.jsx';
 import TripShareModal from '../components/collaboration/TripShareModal.jsx';
 import EditTripModal from '../components/trips/EditTripModal.jsx';
 import { useBookings } from '../hooks/useBookings.js';
@@ -45,6 +46,7 @@ export default function TripPage() {
   const copilotState = useCopilot(tripId);
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [copilotContext, setCopilotContext] = useState(null);
+  const anySheetOpen = useAnySheetOpen();
   const [shareOpen, setShareOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [editSaving, setEditSaving] = useState(false);
@@ -196,7 +198,8 @@ export default function TripPage() {
           </Suspense>
         </ChunkErrorBoundary>
       </main>
-      {!copilotOpen && (
+      {/* D-40-37 (Plan 40): the co-pilot button hides while any sheet is open; it has no use there. */}
+      {!copilotOpen && !anySheetOpen && (
         <CopilotFab
           onClick={() => {
             openCopilot(contextForRoute(location.pathname, tripState.activeDayId));

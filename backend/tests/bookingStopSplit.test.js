@@ -68,6 +68,32 @@ function hotelInput(overrides = {}) {
   };
 }
 
+// D-40-34 (Plan 40): bus and ferry bookings show in the Plan by default and carry a transit stop.
+describe('bus and ferry bookings default into the Plan (D-40-34)', () => {
+  for (const type of ['bus', 'ferry']) {
+    it(`a ${type} created with no showInItinerary gets a transit stop`, async () => {
+      const booking = writeBookingRow(tripId, {
+        type, title: `${type} to Nara`, origin: 'Kyoto', destination: 'Nara',
+        startDatetime: '2026-05-02T09:00:00', endDatetime: '2026-05-02T10:30:00',
+      });
+      expect(booking.show_in_itinerary).toBe(1);
+
+      const resolved = await resolveBookingStopData(booking);
+      expect(resolved.ok).toBe(true);
+      expect(writeBookingStop(resolved)).toBeTruthy();
+      const row = getDb().prepare('SELECT type FROM stops WHERE booking_id = ?').get(booking.id);
+      expect(row.type).toBe('transit');
+    });
+
+    it(`an explicit showInItinerary false still hides a ${type}`, () => {
+      const booking = writeBookingRow(tripId, {
+        type, title: `${type} to Nara`, startDatetime: '2026-05-02T09:00:00', showInItinerary: false,
+      });
+      expect(booking.show_in_itinerary).toBe(0);
+    });
+  }
+});
+
 describe('resolveBookingStopData / writeBookingStop split', () => {
   it('resolves and writes a stop for a hotel booking inside trip dates', async () => {
     const booking = writeBookingRow(tripId, hotelInput());

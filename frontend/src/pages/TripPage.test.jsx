@@ -7,10 +7,11 @@
 // production JSX (main > ChunkErrorBoundary > Suspense > Outlet), not a re-typed
 // stand-in, per the plan's "attempt the real TripPage version first" instruction.
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, cleanup, waitFor } from '@testing-library/react';
+import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { lazy } from 'react';
+import { lazy, useState } from 'react';
+import ModalShell from '../components/shell/ModalShell.jsx';
 
 afterEach(cleanup);
 
@@ -186,5 +187,40 @@ describe('TripPage — discovery pre-warm respects Discovery-only country trust 
     await screen.findByText('Shanghai Loop');
     await waitFor(() => expect(mockDiscover).toHaveBeenCalledWith('Okinawa', null));
     expect(mockDiscover).not.toHaveBeenCalledWith('Okinawa', 'CN');
+  });
+});
+
+describe('TripPage — the co-pilot button hides while a sheet is open (D-40-37)', () => {
+  it('is absent while a sheet is open and returns after it closes', async () => {
+    function SheetOutlet() {
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>Open sheet</button>
+          <ModalShell open={open} onRequestClose={() => setOpen(false)} headline="Test sheet">
+            <p>Sheet body</p>
+          </ModalShell>
+        </>
+      );
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/trips/trip-1/plan']}>
+        <Routes>
+          <Route path="/trips/:tripId" element={<TripPage />}>
+            <Route path="plan" element={<SheetOutlet />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole('button', { name: 'Open co-pilot' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open sheet' }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open co-pilot' })).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(await screen.findByRole('button', { name: 'Open co-pilot' })).toBeInTheDocument();
   });
 });

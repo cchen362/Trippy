@@ -91,9 +91,10 @@ function validateBookingPayload(input, { partial = false } = {}) {
 
 // Exported for the MCP draft validator (Plan 28 W2.3), whose preview must show the
 // same "will a stop be created" answer the insert will produce — one rule, one home.
+// D-40-34 (Plan 40): bus and ferry bookings show in the Plan by default, like flights and trains.
 export function defaultShowInItinerary(input) {
   if (input.showInItinerary !== undefined) return input.showInItinerary ? 1 : 0;
-  if (input.type === 'hotel' || input.type === 'train' || input.type === 'flight') return 1;
+  if (['hotel', 'train', 'flight', 'bus', 'ferry'].includes(input.type)) return 1;
   if (input.type === 'other') return input.startDatetime && input.destination ? 1 : 0;
   return 0;
 }

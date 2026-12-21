@@ -824,7 +824,8 @@ function inferBookingStop(booking) {
     date,
     time: time.slice(0, 5),
     title: booking.title,
-    type: booking.type === 'train' || booking.type === 'flight' || booking.type === 'ferry' ? 'transit' : 'booked',
+    // D-40-34 (Plan 40): a bus is transport, so its stop is a transit stop like a train's or a ferry's.
+    type: ['train', 'flight', 'ferry', 'bus'].includes(booking.type) ? 'transit' : 'booked',
     note: [booking.origin, booking.destination, booking.confirmation_ref].filter(Boolean).join(' • ') || null,
     bookingRequired: true,
     isFeatured: booking.type === 'flight',
