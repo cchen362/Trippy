@@ -9,7 +9,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, waitFor, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Route, Routes, useOutletContext } from 'react-router-dom';
 import { lazy, useState } from 'react';
 import ModalShell from '../components/shell/ModalShell.jsx';
 
@@ -222,5 +222,32 @@ describe('TripPage — the co-pilot button hides while a sheet is open (D-40-37)
 
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(await screen.findByRole('button', { name: 'Open co-pilot' })).toBeInTheDocument();
+  });
+});
+
+describe('TripPage — the shared banner words a failed save through friendlyError (Plan 41 F-41-45)', () => {
+  it('shows the connection line, not the browser\'s "Failed to fetch", when a save fails offline', async () => {
+    function FailingOutlet() {
+      const { reportError } = useOutletContext();
+      return (
+        <button type="button" onClick={() => reportError(Object.assign(new Error('Failed to fetch'), { code: 'NETWORK_ERROR' }))}>
+          Save offline
+        </button>
+      );
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/trips/trip-1/plan']}>
+        <Routes>
+          <Route path="/trips/:tripId" element={<TripPage />}>
+            <Route path="plan" element={<FailingOutlet />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Save offline' }));
+    expect(await screen.findByText("Can't reach Trippy right now. Check your connection and try again.")).toBeInTheDocument();
+    expect(screen.queryByText('Failed to fetch')).not.toBeInTheDocument();
   });
 });

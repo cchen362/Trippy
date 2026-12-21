@@ -23,6 +23,7 @@ import { bookingsApi } from '../services/bookingsApi.js';
 import { tripsApi } from '../services/tripsApi.js';
 import { tripIsLive } from '../utils/tripStatus.js';
 import { todayNow } from '../utils/todayClock.js';
+import { friendlyError } from '../utils/apiError.js';
 import { contextForRoute } from '../utils/copilotContext.js';
 import { discoveryCountryForDay } from '../utils/dayGeo.js';
 
@@ -37,7 +38,9 @@ export default function TripPage() {
   const isExpensesRoute = location.pathname.endsWith('/expenses');
   const tripState = useTrip(tripId);
   const [pageError, setPageError] = useState(null);
-  const reportError = useCallback((err, fallback) => setPageError(err?.message || fallback), []);
+  // The banner's wording comes from friendlyError, never a raw err.message: offline, fetch's own
+  // "Failed to fetch" would otherwise reach the traveller (Plan 41 F-41-45).
+  const reportError = useCallback((err, fallback) => setPageError(friendlyError(err, null, fallback)), []);
   // Plan 21 D3 CONTRACT: useStops opts into the shared page banner via onError; useBookings does NOT.
   // Five stop call sites depend on this banner surfacing their failures — do not remove onError
   // without re-homing them: PlanTab.handleReorder, PlanTab.handleDeleteStop,
