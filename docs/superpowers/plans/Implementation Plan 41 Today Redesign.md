@@ -1,6 +1,6 @@
 # Implementation Plan 41 — Today Redesign
 
-**Status:** 2026-12-22 — **WRITTEN, awaiting owner approval. Nothing is built.** Eight owner questions are open (Q-41-1 … Q-41-8, §4); no wave starts until they are ruled. W0 (verification) and W1 (mockup) change no product code.
+**Status:** 2026-12-22 — **W0 complete; W1 mockup drawn and awaiting the owner's rulings. No product code has changed.** W0's results are F-41-32 … F-41-36 (§1); they corrected the day-zone order (§3.5) and revised the Q-41-4 recommendation. The mockup is `docs/superpowers/mockups/plan41-today.html` (16 frames; opened at phone width and at 1280px, fonts loaded, no console errors, no sideways overflow). Eight owner questions are open (Q-41-1 … Q-41-8, §4); W1 closes and W2 starts only when they are ruled.
 
 **Origin.** Owner ruling D-40-36 (2026-12-22): Today should show a journey as Plan does. On reflection the owner asked for a wider look, because Today predates most of what Trippy now knows and he has never seen it: the tab exists only while a trip is live.
 

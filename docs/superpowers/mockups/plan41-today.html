@@ -1,0 +1,685 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trippy · Plan 41 W1 · Today, redesigned</title>
+<style>
+/* The same font request as frontend/src/index.css, so weights and synthesised styles match the app. */
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=DM+Mono:wght@400;500&family=Playfair+Display:ital,wght@0,400;1,400;1,500&display=swap');
+
+/* ==========================================================================
+   A. TOKENS: copied verbatim from frontend/src/index.css :root (2026-12-22).
+   ========================================================================== */
+:root {
+  --ink-deep:    #0d0b09;
+  --ink-mid:     #1c1a17;
+  --ink-surface: #232018;
+  --ink-border:  rgba(240,234,216,0.09);
+  --gold:        #c9a84c;
+  --gold-soft:   rgba(201,168,76,0.10);
+  --gold-line:   rgba(201,168,76,0.34);
+  --cream:       #f0ead8;
+  --cream-dim:   rgba(240,234,216,0.66);
+  --cream-mute:  rgba(240,234,216,0.34);
+
+  --obsidian-surface: radial-gradient(circle at 18% 8%, rgba(79,65,45,0.16), transparent 31%),
+                      linear-gradient(163deg, #191510, #100e0c 65%, #181410);
+  --obsidian-surface-top: rgba(24,20,15,0.56);
+  --obsidian-border: rgba(145,115,60,0.34);
+  --obsidian-keyline: rgba(201,168,76,0.09);
+  --obsidian-keyline-active: rgba(201,168,76,0.16);
+  --obsidian-divider: rgba(201,168,76,0.13);
+  --obsidian-shadow: 0 15px 42px rgba(0,0,0,0.35), inset 3px 0 rgba(120,92,43,0.13);
+  --foil: linear-gradient(90deg, #6f592c 0%, #aa8b49 14%, #d0b774 31%, #8c7138 46%,
+                                 #c4a25b 69%, #78602f 86%, #b0904b 100%);
+
+  --ink-border-strong: rgba(240,234,216,0.16);
+  --ink-satin:         linear-gradient(155deg, #252119 0%, #171410 44%, #211d17 100%);
+  --shadow-deep:       0 22px 70px rgba(0,0,0,0.46);
+  --radius-l:          16px;
+}
+
+/* Stand-in for the Tailwind preflight the app loads. */
+* { box-sizing: border-box; }
+html { color-scheme: dark; scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: radial-gradient(circle at top, rgba(201,168,76,0.08), transparent 30%), var(--ink-deep);
+  color: var(--cream-dim);
+  font-family: 'Cormorant Garamond', serif;
+  -webkit-font-smoothing: antialiased;
+}
+p, h1, h2, h3, h4, ul, figure { margin: 0; }
+ul { padding: 0; list-style: none; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: inherit; cursor: pointer; }
+svg { display: block; }
+
+/* ==========================================================================
+   B. PRODUCTION CLASSES: copied from frontend/src/index.css (Plan's text rows).
+   Today's rail rows use exactly this look.
+   ========================================================================== */
+.trip-card-overlay { background: linear-gradient(100deg, rgba(13,11,9,0.92) 0%, rgba(13,11,9,0.36) 65%, rgba(13,11,9,0.08) 100%); }
+
+.tl { position: relative; padding-left: 8px; }
+.tl::before {
+  content: ''; position: absolute; left: 20px; top: 0; bottom: 0; width: 1px;
+  background: linear-gradient(to bottom, rgba(201,168,76,0) 0%, rgba(201,168,76,0.35) 20%, rgba(201,168,76,0.35) 80%, rgba(201,168,76,0) 100%);
+}
+.tl > * + * { margin-top: 16px; }
+.tl-item { position: relative; padding-left: 40px; }
+.tl-dot { position: absolute; left: 8px; top: 32px; width: 9px; height: 9px; border-radius: 50%; background: var(--gold); }
+.tl-dot-hollow { left: 9px; top: 5px; width: 7px; height: 7px; background: var(--ink-deep); border: 1px solid var(--cream-mute); }
+.tl-tick { position: absolute; left: 8px; top: 8px; width: 9px; height: 1px; background: var(--cream-mute); }
+
+.plan-line { padding-top: 2px; padding-bottom: 4px; }
+.plan-line-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: start; }
+.plan-line-eyebrow {
+  display: flex; flex-wrap: wrap; gap: 2px 12px; color: var(--cream-mute);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.18em; line-height: 1.5; text-transform: uppercase;
+}
+.plan-line-eyebrow b { color: var(--cream); font-weight: 500; font-size: 11px; letter-spacing: 0.12em; }
+.plan-line-eyebrow-timed { flex-wrap: nowrap; }
+.plan-line-title { margin-top: 5px; color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-weight: 400; font-size: 18px; line-height: 1.3; }
+.plan-line-body { text-wrap: pretty; margin-top: 2px; color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-size: 16px; line-height: 1.35; }
+.plan-line-meta {
+  display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 7px; color: var(--cream-mute);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.16em; line-height: 1.4; text-transform: uppercase;
+}
+.plan-arrival .plan-line-title { font-size: 17px; }
+
+/* ==========================================================================
+   C. NEW IN PLAN 41: proposed for W3. Tokens only. No new colour, no new font.
+   ========================================================================== */
+.td { display: flex; flex-direction: column; min-height: 760px; }
+.td-body { flex: 1; padding: 18px 16px 26px; }
+
+/* C1. Header */
+.td-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--cream-mute); }
+.td-top span:first-child { color: var(--cream-dim); }
+.td-head { margin-bottom: 20px; }
+.td-eyebrow { color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.28em; line-height: 1.4; text-transform: uppercase; }
+.td-title { margin-top: 8px; color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-weight: 400; font-size: 30px; line-height: 1.1; }
+.td-clock { margin-top: 8px; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; }
+
+/* C2. The Now block: the one framed, weighted thing on the screen. Obsidian material. */
+.td-now {
+  position: relative; overflow: hidden;
+  background: var(--obsidian-surface); border: 1px solid var(--obsidian-border);
+  box-shadow: var(--shadow-deep); border-radius: var(--radius-l);
+}
+.td-now-in { position: relative; z-index: 1; padding: 20px 18px 16px; }
+.td-photo { position: absolute; inset: 0; }
+.td-overlay { background: linear-gradient(100deg, rgba(13,11,9,0.92) 0%, rgba(13,11,9,0.30) 65%, rgba(13,11,9,0.05) 100%); }
+.mk-photo-tag { position: absolute; z-index: 1; right: 12px; top: 10px; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 9px; letter-spacing: 0.2em; text-transform: uppercase; }
+.td-now-eyebrow { display: flex; flex-wrap: wrap; gap: 3px 12px; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.24em; line-height: 1.4; text-transform: uppercase; }
+.td-now-eyebrow span:first-child { color: var(--cream-dim); }
+.td-chevron { position: absolute; z-index: 2; right: 16px; top: 18px; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 14px; line-height: 1; }
+.td-timerow { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; margin-top: 14px; }
+.td-time { color: var(--cream); font-family: 'DM Mono', monospace; font-size: 32px; font-weight: 500; line-height: 1; letter-spacing: 0.01em; }
+.td-count { color: var(--gold); font-family: 'DM Mono', monospace; font-size: 12px; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; }
+.td-gold { color: var(--gold) !important; }
+.td-now-title { margin-top: 12px; color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-weight: 400; font-size: 27px; line-height: 1.12; }
+.td-now-body { text-wrap: pretty; margin-top: 8px; color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-size: 18px; line-height: 1.38; }
+.td-now-meta { display: flex; flex-wrap: wrap; gap: 3px 14px; margin-top: 14px; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.18em; line-height: 1.4; text-transform: uppercase; }
+.td-now-meta .is-quiet { color: var(--cream-mute); }
+.td-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--obsidian-divider); }
+.td-act {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 10px;
+  border: 1px solid var(--ink-border-strong); border-radius: 8px; color: var(--cream-dim);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase;
+}
+
+/* C3. Due today: one quiet line */
+.td-due { display: flex; align-items: baseline; gap: 12px; margin-top: 18px; padding: 12px 0; border-top: 1px solid var(--ink-border); border-bottom: 1px solid var(--ink-border); }
+.td-due-label { flex-shrink: 0; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.22em; text-transform: uppercase; }
+.td-due-text { min-width: 0; flex: 1; color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-size: 16px; line-height: 1.25; }
+.td-due-count { flex-shrink: 0; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; }
+
+/* C4. The rest of the day: Plan's text rows on Plan's rail */
+.td-rail { margin-top: 28px; }
+.td-rail-label { margin: 0 0 14px 8px; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.28em; text-transform: uppercase; }
+.td-group { padding-left: 40px; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.22em; text-transform: uppercase; }
+.tl > .td-group { margin-top: 22px; margin-bottom: -6px; }
+.tl > .td-group:first-child { margin-top: 0; }
+.td-notime .plan-line-title { margin-top: 0; }
+.td-earlier { padding-left: 40px; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; }
+.td-earlier i { font-style: normal; color: var(--cream-dim); }
+.td-calm { margin-top: 28px; padding-left: 8px; color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-style: italic; font-size: 18px; line-height: 1.4; }
+
+/* C5. Tonight and Tomorrow: one quiet line each */
+.td-lines { margin-top: 30px; border-top: 1px solid var(--ink-border); }
+.td-line { display: grid; grid-template-columns: 78px minmax(0, 1fr) auto; column-gap: 12px; align-items: center; min-height: 56px; padding: 12px 0; border-bottom: 1px solid var(--ink-border); }
+.td-line-label { color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.22em; text-transform: uppercase; }
+.td-line-name { color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-size: 17px; line-height: 1.25; }
+.td-line-sub { margin-top: 3px; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; }
+.td-line-text { color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-size: 17px; line-height: 1.3; }
+.td-line-nav { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--ink-border-strong); border-radius: 50%; color: var(--cream-dim); }
+
+/* C6. Bottom nav: as BottomNav.jsx draws it */
+.td-nav { position: relative; border-top: 1px solid var(--ink-border); background: rgba(13,11,9,0.92); padding: 0 12px; }
+.td-nav-in { display: flex; align-items: center; max-width: 1152px; margin: 0 auto; }
+.td-nav-item { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px 0; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.28em; text-transform: uppercase; }
+.td-nav-item.is-active { color: var(--cream); }
+.td-nav-dot { width: 3px; height: 3px; border-radius: 50%; background: var(--gold); opacity: 0; }
+.is-active .td-nav-dot { opacity: 1; }
+
+/* C7. Q-41-1 option B: the Now block as text on the rail, larger than its neighbours. No frame. */
+.td-text-now { padding-bottom: 6px; }
+.td-text-now .td-now-eyebrow { margin-top: -2px; }
+.td-text-now .td-timerow { margin-top: 12px; }
+.td-text-now .td-time { font-size: 40px; }
+.td-text-now .td-now-title { font-size: 32px; }
+.td-text-now .td-now-body { font-size: 19px; }
+.td-text-now .td-actions { border-top: 0; padding-top: 0; margin-top: 14px; }
+.tl > .td-text-now + * { margin-top: 30px; }
+.td-text-now-dot { position: absolute; left: 8px; top: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--ink-deep); border: 1px solid var(--cream-dim); }
+
+/* C8. Desktop: Now on the left, the rest of the day on the right */
+.td.is-wide .td-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 64px; padding: 30px 32px 40px; align-items: start; }
+.td.is-wide .td-rail { margin-top: 0; }
+.td.is-wide .td-lines { margin-top: 30px; }
+.td.is-wide .td-title { font-size: 40px; }
+.td.is-wide .td-now-title { font-size: 32px; }
+.td.is-wide .td-now-body { font-size: 19px; }
+.td.is-wide .td-time { font-size: 38px; }
+.td.is-wide .plan-line-title { font-size: 20px; }
+.td.is-wide .plan-line-body { font-size: 17px; }
+.td.is-wide { min-height: 640px; }
+
+/* ==========================================================================
+   D. MOCKUP SCAFFOLDING: this page only, never shipped.
+   ========================================================================== */
+.mk-page { width: min(1480px, calc(100% - 32px)); margin: 0 auto; padding: 44px 0 110px; }
+.mk-eyebrow { color: var(--gold); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.28em; text-transform: uppercase; }
+.mk-page h1 { max-width: 18ch; margin: 12px 0 14px; color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-weight: 400; font-size: clamp(38px, 5vw, 64px); line-height: 1.02; }
+.mk-lede { max-width: 70ch; color: var(--cream-dim); font-size: 21px; line-height: 1.5; }
+.mk-lede + .mk-lede { margin-top: 10px; }
+.mk-nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 26px 0 0; padding-bottom: 30px; border-bottom: 1px solid var(--ink-border); }
+.mk-nav a {
+  min-height: 44px; display: inline-flex; align-items: center; padding: 0 16px;
+  border: 1px solid var(--ink-border); border-radius: 6px; color: var(--cream-dim); text-decoration: none;
+  font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase;
+}
+.mk-nav a:hover { border-color: var(--ink-border-strong); color: var(--cream); }
+.mk-section { padding-top: 72px; }
+.mk-section-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; max-width: 76ch; margin-bottom: 30px; }
+.mk-index { color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.28em; text-transform: uppercase; }
+.mk-section-head h2 { color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-weight: 400; font-size: clamp(30px, 3.6vw, 44px); line-height: 1.06; }
+.mk-section-head p { color: var(--cream-dim); font-size: 20px; line-height: 1.5; }
+.mk-points { display: grid; gap: 8px; max-width: 76ch; margin: 0 0 34px; }
+.mk-points li { position: relative; padding-left: 22px; color: var(--cream-dim); font-size: 19px; line-height: 1.45; }
+.mk-points li::before { content: ''; position: absolute; left: 0; top: 0.72em; width: 10px; height: 1px; background: var(--gold-line); }
+.mk-points b, .mk-section-head b, .mk-call b { color: var(--cream); font-weight: 500; }
+.mk-sub { margin: 46px 0 18px; color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-weight: 400; font-size: 26px; line-height: 1.15; }
+.mk-sub small { display: block; margin-top: 6px; max-width: 78ch; color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-style: normal; font-size: 19px; line-height: 1.45; }
+.mk-frames { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 34px 30px; }
+.mk-frame { max-width: 100%; }
+.mk-cap { margin-bottom: 10px; max-width: 375px; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.2em; line-height: 1.5; text-transform: uppercase; }
+.mk-frame.is-wide .mk-cap { max-width: none; }
+.mk-cap b { color: var(--cream-dim); font-weight: 500; }
+.mk-scroll { max-width: 100%; overflow-x: auto; }
+.mk-device {
+  container: vp / inline-size; width: min(var(--w), 100%); flex: 0 0 auto; overflow: hidden;
+  border: 1px solid var(--ink-border-strong); border-radius: 22px;
+  background: radial-gradient(circle at top, rgba(201,168,76,0.08), transparent 30%), var(--ink-deep);
+}
+.mk-device.is-desktop { width: var(--w); border-radius: 10px; }
+.mk-note { max-width: 46ch; margin-top: 10px; color: var(--cream-mute); font-size: 16px; line-height: 1.4; }
+.mk-frame.is-wide .mk-note { max-width: 86ch; }
+.mk-call { max-width: 80ch; margin-top: 18px; padding: 26px 26px 28px; border: 1px solid var(--ink-border-strong); border-radius: var(--radius-l); background: var(--ink-satin); }
+.mk-call h3 { margin-bottom: 14px; color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-weight: 400; font-size: 26px; line-height: 1.15; }
+.mk-call h3 span { display: block; margin-bottom: 8px; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-style: normal; font-size: 10px; letter-spacing: 0.24em; text-transform: uppercase; }
+.mk-call dl { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin: 0; }
+.mk-call dt { color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; }
+.mk-call dd { margin: 4px 0 0; color: var(--cream-dim); font-size: 19px; line-height: 1.45; }
+.mk-shots { display: flex; flex-wrap: wrap; gap: 30px; align-items: flex-start; }
+.mk-shot { width: 260px; max-width: 100%; }
+.mk-shot img { display: block; width: 100%; height: auto; border: 1px solid var(--ink-border-strong); border-radius: 18px; }
+.mk-shot .mk-note { max-width: 260px; }
+</style>
+</head>
+<body>
+<main class="mk-page">
+
+  <header>
+    <p class="mk-eyebrow">Trippy · Plan 41 · wave 1</p>
+    <h1>Today, redesigned</h1>
+    <p class="mk-lede">Today tells you where you are in your day: what is happening now, what comes next and what you need for it, without opening another tab. It is read on a phone, in one hand, often while walking.</p>
+    <p class="mk-lede">Nothing on this page is built yet. Every screen is your London trip as Trippy holds it, at a moment you would open Today. Section 7 lists the eight decisions this page is meant to help you make.</p>
+    <nav class="mk-nav" aria-label="Sections">
+      <a href="#now">1 · Today as it is</a>
+      <a href="#journey">2 · A travel day</a>
+      <a href="#ordinary">3 · An ordinary day</a>
+      <a href="#panel">4 · Panel or text?</a>
+      <a href="#photo">5 · Photo or not?</a>
+      <a href="#desktop">6 · On desktop</a>
+      <a href="#decisions">7 · Eight decisions</a>
+    </nav>
+  </header>
+
+  <!-- ================================================================== -->
+  <section class="mk-section" id="now">
+    <div class="mk-section-head">
+      <p class="mk-index">1 · What there is now</p>
+      <h2>Today, as it is now</h2>
+      <p>Four of the nine screenshots Plan 41 took of the London trip. They are the same data you see in Plan and Logistics, and Today shows less of it than either.</p>
+    </div>
+    <div class="mk-shots">
+      <figure class="mk-shot"><img src="./plan41-today-as-built/375-2-departure-day-1930.jpg" alt="Today at 19:30 on 23 January, as built" width="375" height="812"><p class="mk-note"><b style="color:var(--cream-dim);font-weight:500">Sat 19:30.</b> The flight card says EK 355 and 21:00, and nothing else: no London, no terminal, no seat. Five gold elements on one card, and Navigate opens Dubai airport.</p></figure>
+      <figure class="mk-shot"><img src="./plan41-today-as-built/375-3-in-the-air-2230.jpg" alt="Today at 22:30 on 23 January, in the air, as built" width="375" height="812"><p class="mk-note"><b style="color:var(--cream-dim);font-weight:500">Sat 22:30.</b> An hour and a half into the flight, Today says "Free day, nothing on the clock."</p></figure>
+      <figure class="mk-shot"><img src="./plan41-today-as-built/375-4-arrival-day-mid-flight.jpg" alt="Today on 24 January, mid-flight, as built" width="375" height="812"><p class="mk-note"><b style="color:var(--cream-dim);font-weight:500">Sun, on EK 007.</b> The day you land never mentions that you are arriving, and the hotel appears twice.</p></figure>
+      <figure class="mk-shot"><img src="./plan41-today-as-built/375-6-ordinary-day-1400.jpg" alt="Today at 14:00 on 26 January, as built" width="375" height="812"><p class="mk-note"><b style="color:var(--cream-dim);font-weight:500">Tue 14:00.</b> The card jumps to dinner at 19:00, above the two places you would visit first. This is the part that works, and it is kept.</p></figure>
+    </div>
+  </section>
+
+  <!-- ================================================================== -->
+  <section class="mk-section" id="journey">
+    <div class="mk-section-head">
+      <p class="mk-index">2 · Travel day</p>
+      <h2>A travel day is one journey</h2>
+      <p>Singapore to London is one trip with a stop in Dubai, and Today now reads it that way. The block you act on changes as the journey moves: before you leave, on the way, between flights, landed.</p>
+    </div>
+    <ul class="mk-points">
+      <li><b>One framed block, and only one.</b> It is the heaviest thing on every screen. The one gold element in it is the countdown.</li>
+      <li><b>Everything else is text on Plan's rail,</b> in Plan's own words, so the two tabs cannot disagree about the same flight.</li>
+      <li><b>A detail Trippy does not hold takes no space.</b> No row, no label, no dash.</li>
+    </ul>
+    <div class="mk-frames" id="journey-frames"></div>
+  </section>
+
+  <!-- ================================================================== -->
+  <section class="mk-section" id="ordinary">
+    <div class="mk-section-head">
+      <p class="mk-index">3 · Ordinary day</p>
+      <h2>An ordinary day</h2>
+      <p>Tuesday 26 January in London, at 08:00, 14:00 and 21:30, then the morning you leave. The shape that works today stays: one clear next thing, the rest listed, the hotel at the end.</p>
+    </div>
+    <div class="mk-frames" id="ordinary-frames"></div>
+
+    <h3 class="mk-sub">Tuesday 14:00 · Q-41-3<small>The workshop is over, two places have no time, dinner is at 19:00. Which one leads? Both are drawn.</small></h3>
+    <div class="mk-frames" id="q3-frames"></div>
+
+    <h3 class="mk-sub">Thursday morning, the day you fly home<small>Check-out is now an anchor, and the journey home is one row on the rail.</small></h3>
+    <div class="mk-frames" id="thu-frames"></div>
+  </section>
+
+  <!-- ================================================================== -->
+  <section class="mk-section" id="panel">
+    <div class="mk-section-head">
+      <p class="mk-index">4 · Q-41-1</p>
+      <h2>Panel or text?</h2>
+      <p>The same moment, Saturday 19:30, drawn two ways. Option A is used everywhere else on this page.</p>
+    </div>
+    <div class="mk-frames" id="panel-frames"></div>
+  </section>
+
+  <!-- ================================================================== -->
+  <section class="mk-section" id="photo">
+    <div class="mk-section-head">
+      <p class="mk-index">5 · Q-41-5</p>
+      <h2>With or without the photo?</h2>
+      <p>Tuesday 08:00, the Now block for the workshop. The photo is the place's stored photo, reused, never fetched. Transport never has one. The stand-in tint below is not a photo.</p>
+    </div>
+    <div class="mk-frames" id="photo-frames"></div>
+  </section>
+
+  <!-- ================================================================== -->
+  <section class="mk-section" id="desktop">
+    <div class="mk-section-head">
+      <p class="mk-index">6 · Desktop</p>
+      <h2>On desktop</h2>
+      <p>The same screen, wider. From 1024px the Now block holds the left and the rest of the day sits beside it. Saturday 19:30.</p>
+    </div>
+    <div class="mk-frames" id="desktop-frames"></div>
+  </section>
+
+  <!-- ================================================================== -->
+  <section class="mk-section" id="decisions">
+    <div class="mk-section-head">
+      <p class="mk-index">7 · For you to rule</p>
+      <h2>Eight decisions, all yours</h2>
+      <p>Condensed from section 4 of the plan, same order, same recommendations. Nothing here is decided until you rule it.</p>
+    </div>
+    <div id="decision-list"></div>
+  </section>
+</main>
+
+<script>
+/* Mockup data and templates. Throwaway: the build waves write React components against the classes above. */
+
+const svg = (inner, size = 14) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+const ICON = {
+  nav: (s) => svg('<polygon points="3 11 22 2 13 21 11 13 3 11"/>', s),
+  file: (s) => svg('<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>', s),
+  refresh: (s) => svg('<path d="M21 12a9 9 0 0 0-15.5-6.2L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 15.5 6.2L21 16"/><path d="M21 21v-5h-5"/>', s),
+};
+const spans = (list) => list.map((t) => `<span>${t}</span>`).join('');
+const ACT = {
+  navigate: `<span class="td-act">${ICON.nav()}Navigate</span>`,
+  ticket: `<span class="td-act">${ICON.file()}Ticket</span>`,
+  status: `<span class="td-act">${ICON.refresh()}Status</span>`,
+};
+
+/* ---------------------------------------------------------------- templates */
+
+/* The Now block. n = { eyebrow:[], time, count, goldWord, title, body, meta:[{t,quiet}], actions:[], photo, booking } */
+function nowInner(n) {
+  const eyebrow = n.eyebrow.map((t, i) => `<span${i === 0 && n.goldWord ? ' class="td-gold"' : ''}>${t}</span>`).join('');
+  return `<p class="td-now-eyebrow">${eyebrow}</p>
+    ${n.time || n.count ? `<div class="td-timerow">${n.time ? `<span class="td-time">${n.time}</span>` : ''}${n.count ? `<span class="td-count">${n.count}</span>` : ''}</div>` : ''}
+    <h2 class="td-now-title">${n.title}</h2>
+    ${n.body ? `<p class="td-now-body">${n.body}</p>` : ''}
+    ${n.meta && n.meta.length ? `<p class="td-now-meta">${n.meta.map((m) => `<span${m.quiet ? ' class="is-quiet"' : ''}>${m.t}</span>`).join('')}</p>` : ''}
+    ${n.actions && n.actions.length ? `<div class="td-actions">${n.actions.map((a) => ACT[a]).join('')}</div>` : ''}`;
+}
+function nowPanel(n) {
+  const photo = n.photo
+    ? `<div class="td-photo" style="background:linear-gradient(135deg, ${n.photo}, var(--ink-deep))"></div><div class="td-photo td-overlay"></div><span class="mk-photo-tag">photo stand-in</span>`
+    : '';
+  return `<div class="td-now">${photo}${n.booking ? '<span class="td-chevron" aria-hidden="true">&rsaquo;</span>' : ''}<div class="td-now-in">${nowInner(n)}</div></div>`;
+}
+function nowText(n) {
+  return `<div class="tl-item td-text-now"><span class="td-text-now-dot"></span>${nowInner(n)}</div>`;
+}
+
+/* Rail rows: Plan's text look. kind: 'row' | 'arrival' | 'notime' */
+function row(d) {
+  const tick = d.kind === 'arrival' ? '<span class="tl-tick"></span>' : '<span class="tl-dot tl-dot-hollow"></span>';
+  const head = d.kind === 'notime' ? '' : `<div class="plan-line-head"><p class="plan-line-eyebrow plan-line-eyebrow-timed"><b>${d.time}</b><span class="plan-line-eyebrow">${spans(d.eyebrow || [])}</span></p></div>`;
+  return `<div class="tl-item plan-line${d.kind === 'arrival' ? ' plan-arrival' : ''}${d.kind === 'notime' ? ' td-notime' : ''}">${tick}${head}
+    <h3 class="plan-line-title">${d.title}</h3>
+    ${d.body ? `<p class="plan-line-body">${d.body}</p>` : ''}
+    ${d.meta ? `<p class="plan-line-meta">${spans(d.meta)}</p>` : ''}
+  </div>`;
+}
+const group = (t) => `<p class="td-group">${t}</p>`;
+const earlier = (n, what) => `<p class="td-earlier"><i>${n} earlier</i> · ${what}</p>`;
+const rail = (items, label = 'The rest of today') => `<div class="td-rail"><p class="td-rail-label">${label}</p><div class="tl">${items.join('')}</div></div>`;
+const railNoLabel = (items) => `<div class="td-rail"><div class="tl">${items.join('')}</div></div>`;
+const due = (text, count) => `<div class="td-due"><span class="td-due-label">Due</span><span class="td-due-text">${text}</span><span class="td-due-count">${count}</span></div>`;
+const tonight = (sub) => `<div class="td-line"><span class="td-line-label">Tonight</span><div><p class="td-line-name">Citadines Apart&rsquo;hotel Barbican London</p>${sub ? `<p class="td-line-sub">${sub}</p>` : ''}</div><span class="td-line-nav" aria-hidden="true">${ICON.nav()}</span></div>`;
+const tomorrow = (text) => `<div class="td-line"><span class="td-line-label">Tomorrow</span><p class="td-line-text">${text}</p><span></span></div>`;
+const lines = (...l) => `<div class="td-lines">${l.join('')}</div>`;
+const calm = (t) => `<p class="td-calm">${t}</p>`;
+const nav = `<nav class="td-nav"><div class="td-nav-in">${['Today', 'Plan', 'Logistics', 'Map'].map((l) => `<span class="td-nav-item${l === 'Today' ? ' is-active' : ''}">${l}<span class="td-nav-dot"></span></span>`).join('')}</div></nav>`;
+
+const head = (eyebrow, title, clock) => `<div class="td-top"><span>&larr; Trips</span><span>London Business Trip</span></div>
+  <div class="td-head"><p class="td-eyebrow">${eyebrow}</p><h1 class="td-title">${title}</h1><p class="td-clock">${clock}</p></div>`;
+
+function screen({ h, now, rest, mode = 'panel' }) {
+  return `<div class="td"><div class="td-body">${h}${mode === 'panel' ? now + rest : rest}</div>${nav}</div>`;
+}
+/* Option B puts the Now block inside the rail as large text. */
+function screenText({ h, nowHtml, due: dueHtml, items, foot }) {
+  return `<div class="td"><div class="td-body">${h}<div class="td-rail" style="margin-top:0"><div class="tl">${nowHtml}${items.join('')}</div></div>${dueHtml || ''}${foot || ''}</div>${nav}</div>`;
+}
+
+function frame(caption, inner, { w = 375, note = '' } = {}) {
+  const desktop = w > 500;
+  return `<figure class="mk-frame${desktop ? ' is-wide' : ''}">
+    <figcaption class="mk-cap">${caption}</figcaption>
+    <div class="mk-scroll"><div class="mk-device${desktop ? ' is-desktop' : ''}" style="--w:${w}px">${inner}</div></div>
+    ${note ? `<p class="mk-note">${note}</p>` : ''}
+  </figure>`;
+}
+const cap = (when, what) => `<b>${when}</b> · ${what}`;
+const put = (id, html) => { document.getElementById(id).innerHTML = html; };
+
+/* ---------------------------------------------------------------- data */
+
+const OUT_ROW = row({
+  time: '21:00', eyebrow: ['Emirates', 'EK 355 + EK 007'],
+  title: 'Singapore to London',
+  body: 'Lands 07:10 on Sunday. One stop in Dubai, 2h 10m.',
+  meta: ['T1', 'Business', 'Seat 23K'],
+});
+const HOTEL = { title: 'Citadines Apart&rsquo;hotel Barbican London', ref: '00000SH000000' };
+const DUE_CANCEL = (count) => due('Free cancellation &middot; Citadines', count);
+
+const BOROUGH = row({ time: '13:00', eyebrow: [], title: 'Borough Market', body: 'Lunch, then walk the river.' });
+const TATE = row({ kind: 'notime', title: 'Tate Modern' });
+const STJOHN = row({ time: '19:30', eyebrow: [], title: 'St. JOHN Smithfield' });
+
+const WORKSHOP = {
+  eyebrow: ['Canary Wharf'], time: '09:30', count: 'in 1h 30m',
+  title: 'Client workshop', body: 'Level 31, ask for reception pass.',
+  actions: ['navigate'], photo: 'var(--ink-surface)', booking: false,
+};
+const BRITISH = row({ kind: 'notime', title: 'British Museum' });
+const DAUNT = row({ kind: 'notime', title: 'Daunt Books Marylebone' });
+const DISHOOM_ROW = row({ time: '19:00', eyebrow: [], title: 'Dishoom King&rsquo;s Cross' });
+
+/* ---------------------------------------------------------------- section 2: journey frames */
+
+const FA = screen({
+  h: head('Sat 23 Jan &middot; Day 1 of 7', 'Singapore', '16:00 in Singapore'),
+  now: nowPanel({
+    eyebrow: ['Transfer'], time: '18:15', count: 'in 2h 15m',
+    title: 'Car to Changi', body: 'Driver confirmed, pickup at the lobby.',
+    actions: [], booking: false,
+  }),
+  rest: DUE_CANCEL('in 16h') + rail([OUT_ROW]) + lines(tomorrow('Lands 07:10 in London.')),
+});
+
+const FB = screen({
+  h: head('Sat 23 Jan &middot; Day 1 of 7', 'Singapore', '19:30 in Singapore'),
+  now: nowPanel({
+    eyebrow: ['Emirates', 'EK 355 + EK 007'], time: '21:00', count: 'in 1h 30m',
+    title: 'Singapore to London', body: 'Lands 07:10 on Sunday. One stop in Dubai, 2h 10m.',
+    meta: [{ t: 'T1' }, { t: 'Business' }, { t: 'Seat 23K' }, { t: 'Ref DEMO01', quiet: true }],
+    actions: ['navigate', 'ticket', 'status'], booking: true,
+  }),
+  rest: DUE_CANCEL('in 12h 30m') + rail([earlier(1, 'Car to Changi, 18:15')]) + lines(tomorrow('Lands 07:10 in London.')),
+});
+
+const FC = screen({
+  h: head('Sat 23 Jan &middot; Day 1 of 7', 'Singapore to London', '22:30 in Singapore'),
+  now: nowPanel({
+    eyebrow: ['In the air', 'EK 355'], count: '6h 30m to go',
+    title: 'On the way to Dubai', body: 'Lands 01:00 Dubai time. Then 2h 10m in Dubai before EK 007.',
+    meta: [{ t: 'Seat 23K' }, { t: 'Ref DEMO01', quiet: true }],
+    actions: ['ticket'], booking: true,
+  }),
+  rest: DUE_CANCEL('in 9h 30m') + calm('Nothing else on the clock today.') + lines(tomorrow('Lands 07:10 in London.')),
+});
+
+const FD = screen({
+  h: head('Sun 24 Jan &middot; Day 2 of 7', 'Singapore to London', '01:25 in Dubai'),
+  now: nowPanel({
+    eyebrow: ['In Dubai', '2h 10m'], time: '03:10', count: 'in 1h 45m',
+    title: 'EK 007 to London', body: 'Lands 07:10 London time.',
+    meta: [{ t: 'T3' }, { t: 'Business' }, { t: 'Seat 23K' }, { t: 'Ref DEMO01', quiet: true }],
+    actions: ['ticket', 'status'], booking: true,
+  }),
+  rest: DUE_CANCEL('in 2h 35m') + rail([BOROUGH, TATE, STJOHN], 'The rest of Sunday &middot; London time') + lines(tonight('Check-in from 09:30')),
+});
+
+const FE = screen({
+  h: head('Sun 24 Jan &middot; Day 2 of 7', 'London', '07:40 in London'),
+  now: nowPanel({
+    eyebrow: ['Hotel'], time: '09:30', count: 'in 1h 50m',
+    title: HOTEL.title, body: 'Check-in from 09:30.',
+    meta: [{ t: 'Ref ' + HOTEL.ref, quiet: true }],
+    actions: ['navigate', 'ticket'], photo: 'var(--ink-satin)', booking: true,
+  }),
+  rest: rail([
+    row({ kind: 'arrival', time: 'Arrived 07:10', eyebrow: ['EK 007'], title: 'London', body: 'From Singapore, by way of Dubai.', meta: ['T3'] }),
+    BOROUGH, TATE, STJOHN,
+  ]),
+});
+
+put('journey-frames', [
+  frame(cap('a · Sat 16:00', 'before the car'), FA, { note: 'Today had the car as a card and "Tomorrow starts at 03:10 &mdash; EK007". Now the journey is the next row, in Plan&rsquo;s words, and tomorrow says where you land. The deadline shows because it falls within 24 hours.' }),
+  frame(cap('b · Sat 19:30', 'before you leave'), FB, { note: 'Today said "EK 355" and nothing else. Now it names the trip, the terminal, the cabin and the seat, and counts down in gold. Navigate, Ticket and Status are quiet. The reference is quiet.' }),
+  frame(cap('c · Sat 22:30', 'on the way'), FC, { note: 'Today said "Free day, nothing on the clock." Now it knows you are in the air, and says where you are going and what follows. The block follows the flight in front of you, so only EK 355&rsquo;s seat.' }),
+  frame(cap('d · Sun 01:25', 'between flights, in Dubai'), FD, { note: 'Today called EK 007 tomorrow&rsquo;s first appointment. Now the connection is the block, with its terminal and seat. The day&rsquo;s rows are in London time and say so once; the hotel is tonight&rsquo;s line, once.' }),
+  frame(cap('e · Sun 07:40', 'landed in London'), FE, { note: 'Today opened on the hotel and never mentioned arriving. Now the landing is a line of text, as in Plan, and the hotel is the block with its check-in time. The hotel is not repeated as Tonight.' }),
+].join(''));
+
+/* ---------------------------------------------------------------- section 3: ordinary day */
+
+const TONIGHT_ROW = lines(tonight(''));
+const F0800 = screen({
+  h: head('Tue 26 Jan &middot; Day 4 of 7', 'London', '08:00 in London'),
+  now: nowPanel(WORKSHOP),
+  rest: rail([group('Before 19:00'), BRITISH, DAUNT, DISHOOM_ROW]) + TONIGHT_ROW,
+});
+
+const Q3A = screen({
+  h: head('Tue 26 Jan &middot; Day 4 of 7', 'London', '14:00 in London'),
+  now: nowPanel({
+    eyebrow: ['Dinner'], time: '19:00', count: 'in 5h',
+    title: 'Dishoom King&rsquo;s Cross', body: '',
+    actions: ['navigate'], photo: 'var(--ink-surface)', booking: false,
+  }),
+  rest: rail([earlier(1, 'Client workshop, 09:30'), group('Before 19:00'), BRITISH, DAUNT]) + TONIGHT_ROW,
+});
+
+const Q3B = screen({
+  h: head('Tue 26 Jan &middot; Day 4 of 7', 'London', '14:00 in London'),
+  now: nowPanel({
+    eyebrow: ['Up next'], goldWord: true,
+    title: 'British Museum', body: '',
+    actions: ['navigate'], photo: 'var(--ink-surface)', booking: false,
+  }),
+  rest: rail([earlier(1, 'Client workshop, 09:30'), DAUNT, DISHOOM_ROW]) + TONIGHT_ROW,
+});
+
+const F2130 = screen({
+  h: head('Tue 26 Jan &middot; Day 4 of 7', 'London', '21:30 in London'),
+  now: nowPanel({
+    eyebrow: ['Tonight'], goldWord: true,
+    title: HOTEL.title, body: 'Check out by 11:00 on Thursday.',
+    meta: [{ t: 'Ref ' + HOTEL.ref, quiet: true }],
+    actions: ['navigate'], photo: 'var(--ink-satin)', booking: true,
+  }),
+  rest: rail([earlier(4, 'Workshop, British Museum, Daunt Books, Dishoom')]),
+});
+
+const FMON = screen({
+  h: head('Mon 25 Jan &middot; Day 3 of 7', 'London', '10:00 in London'),
+  now: '<p class="td-calm" style="margin-top:0;padding-left:0">Nothing fixed today.</p>',
+  rest: rail([row({ kind: 'notime', title: 'Sir John Soane&rsquo;s Museum' }), row({ kind: 'notime', title: 'Hampstead Heath' })], 'In Plan order') + lines(tonight('')),
+});
+
+const FTHU = screen({
+  h: head('Thu 28 Jan &middot; Day 6 of 7', 'London', '08:30 in London'),
+  now: nowPanel({
+    eyebrow: ['Hotel', 'Check out by'], time: '11:00', count: 'in 2h 30m',
+    title: HOTEL.title, body: '',
+    meta: [{ t: 'Ref ' + HOTEL.ref, quiet: true }],
+    actions: ['ticket'], photo: 'var(--ink-satin)', booking: true,
+  }),
+  rest: rail([
+    row({ kind: 'notime', title: 'Columbia Road' }),
+    row({ time: '20:25', eyebrow: ['Emirates', 'EK 010 + EK 352'], title: 'London to Singapore', body: 'Lands 21:45 on Friday. One stop in Dubai, 2h 45m.', meta: ['Gatwick North', 'Business', 'Seats 12K, 10F'] }),
+  ]) + lines(tomorrow('Lands 21:45 in Singapore.')),
+});
+
+put('ordinary-frames', [
+  frame(cap('Tue 08:00', 'the next thing with a time'), F0800, { note: 'Today listed the workshop as "BOOKED 09:30" and dropped its note. Now the note is on the block, the place&rsquo;s photo sits behind it and the two untimed places are labelled by the time they must be done by.' }),
+  frame(cap('Tue 21:30', 'tonight'), F2130, { note: 'Today said "4 earlier stops" above the hotel card. Now the hotel is tonight, with the day&rsquo;s earlier stops folded into one quiet line. There is no second hotel line.' }),
+  frame(cap('Mon 25 Jan 10:00', 'nothing timed'), FMON, { note: 'Today said "Free day" above a list of things to do. Now it says nothing is fixed and lists the places. The two places are illustrative, not from your stored trip.' }),
+].join(''));
+
+put('q3-frames', [
+  frame(cap('Option A', 'the clock leads <span style="color:var(--gold)">(recommended)</span>'), Q3A, { note: 'Dinner is the thing you can miss, so it stays on top. The two places are "Before 19:00". This is what Today does now, minus the confusion about where the two places sit. No new input from you.' }),
+  frame(cap('Option B', 'Plan order leads'), Q3B, { note: 'Reads more naturally, but nothing tells Trippy when you have left the British Museum, so it stays "Up next" until dinner passes unless you tick it off (Q-41-7).' }),
+].join(''));
+
+put('thu-frames', [
+  frame(cap('Thu 08:30', 'check out, then the way home'), FTHU, { note: 'Today never showed check-out at all, and called EK352 "tomorrow starts at 10:05". Now check-out is a block with its deadline, and the whole journey home is one row.' }),
+].join(''));
+
+/* ---------------------------------------------------------------- section 4: panel or text */
+
+const B_NOW = {
+  eyebrow: ['Emirates', 'EK 355 + EK 007'], time: '21:00', count: 'in 1h 30m',
+  title: 'Singapore to London', body: 'Lands 07:10 on Sunday. One stop in Dubai, 2h 10m.',
+  meta: [{ t: 'T1' }, { t: 'Business' }, { t: 'Seat 23K' }, { t: 'Ref DEMO01', quiet: true }],
+  actions: ['navigate', 'ticket', 'status'], booking: true,
+};
+const PB = screenText({
+  h: head('Sat 23 Jan &middot; Day 1 of 7', 'Singapore', '19:30 in Singapore'),
+  nowHtml: nowText(B_NOW),
+  due: DUE_CANCEL('in 12h 30m'),
+  items: [earlier(1, 'Car to Changi, 18:15')],
+  foot: lines(tomorrow('Lands 07:10 in London.')),
+});
+put('panel-frames', [
+  frame(cap('Option A', 'one framed panel <span style="color:var(--gold)">(recommended)</span>'), FB, { note: 'One anchored block the eye lands on in a second. It is the only box on the screen and the only exception to "transport is text", because it is the thing you act on, not a row in a list.' }),
+  frame(cap('Option B', 'text only, like Plan'), PB, { note: 'No frame at all: the same words in larger type at the head of the rail. It keeps Today and Plan in one language, and gives the eye less to land on when you are walking.' }),
+].join(''));
+
+/* ---------------------------------------------------------------- section 5: photo */
+
+const PH = nowPanel(WORKSHOP);
+const NOPH = nowPanel({ ...WORKSHOP, photo: null });
+put('photo-frames', [
+  frame(cap('Option A', 'with the photo <span style="color:var(--gold)">(recommended)</span>'), `<div class="td" style="min-height:0"><div class="td-body" style="padding:22px 16px">${PH}</div></div>`, { note: 'Warmer and a little taller. It costs no request, because the stored photo is reused. Only a place has one, never a flight or a car, and the rows underneath stay text.' }),
+  frame(cap('Option B', 'without'), `<div class="td" style="min-height:0"><div class="td-body" style="padding:22px 16px">${NOPH}</div></div>`, { note: 'Quieter and shorter, the same panel without the picture. Every Now block then looks like the flight one.' }),
+].join(''));
+
+/* ---------------------------------------------------------------- section 6: desktop */
+
+const DESK = `<div class="td is-wide"><div class="td-body">
+  <div>
+    ${head('Sat 23 Jan &middot; Day 1 of 7', 'Singapore', '19:30 in Singapore')}
+    ${nowPanel(B_NOW)}
+    ${DUE_CANCEL('in 12h 30m')}
+  </div>
+  <div style="padding-top:62px">
+    ${rail([earlier(1, 'Car to Changi, 18:15')])}
+    ${lines(tomorrow('Lands 07:10 in London.'))}
+  </div>
+</div>${nav}</div>`;
+put('desktop-frames', frame(cap('1100px', 'Sat 19:30 · before you leave'), DESK, { w: 1100, note: 'The rail on the right is short on a travel day because the journey is the Now block. On an ordinary day it carries the rest of the day, as on the phone. Same column, same words, no separate design.' }));
+
+/* ---------------------------------------------------------------- section 7: decisions */
+
+const Q = [
+  ['Q-41-1', 'Is the "now" block a framed panel, or text like Plan?',
+    'The thing in front of you needs to stand out. It can be the one framed block on the screen, or text set larger than the rest with no box. Section 4 draws both.',
+    'At 19:30 on 23 January: "Singapore to London, 21:00, in 1h 30m, T1, Business, Seat 23K" either inside one dark panel or as large type at the top of the rail.',
+    'One framed panel, for whatever is "now", transport or not.'],
+  ['Q-41-2', 'Should Today keep the trip&rsquo;s time, or your phone&rsquo;s?',
+    'Today has to know what time it is. It can trust your phone, or work out the time of the place your trip says you are in.',
+    'You are on EK 007 with the phone still on Singapore time, reading 10:00. It is 02:00 in London. On phone time Today believes Sunday is ten hours old and counts your 13:00 lunch as three hours away.',
+    'The trip&rsquo;s time. Travel days are the days Today matters most.'],
+  ['Q-41-3', 'When free time comes before the next fixed time, which leads?',
+    'Some places in your day have no time. Today can lead with the next thing that has a clock time, or with whatever is next in Plan order. Section 3 draws both.',
+    'Tuesday 14:00: the workshop is over, the British Museum and Daunt Books are untimed, dinner is 19:00. Now is either "Dishoom 19:00" with the two places "Before 19:00", or "British Museum".',
+    'Lead with the clock, and label the untimed places "Before 19:00". No new input from you.'],
+  ['Q-41-4', 'Before you leave, where does Navigate take you?',
+    'Today&rsquo;s Navigate on a flight opens the airport you land at. Before departure you want the one you leave from. Trippy holds the departure point for 2 of your 9 flights and trains, and for none of the four London flights, so holding it alone would leave this trip without Navigate.',
+    '18:00 on 23 January: Navigate should open Changi, not Dubai.',
+    'Add coordinates to the airport list Trippy already bundles, generated once from a public-domain source, and Navigate to the departure airport from it. Trains get Navigate only when the booking holds a station pin.'],
+  ['Q-41-5', 'Should Today show photos?',
+    'Your places have photos in Plan. Today shows none. Section 5 draws it both ways.',
+    'Tuesday 08:00: the workshop block could carry its photo behind the text, as a Plan card does.',
+    'Yes, on the Now block only, and only for a place. Rows stay text.'],
+  ['Q-41-6', 'How much of your documents&rsquo; conditions belong on Today?',
+    'Trippy reads conditions and deadlines out of your documents. Today can show the ones that matter today.',
+    'At 16:00 on 23 January the Citadines free-cancellation deadline appears as "Due · Free cancellation · in 16h". On a hotel block: "Check-in from 09:30". Measured today: only one of your 21 bookings, a hotel, has conditions read from a document, and your flights have none, so this part of Today is empty on most days for now.',
+    'One Due line for deadlines within 24 hours, and at most two condition lines on the Now block. Everything else stays in the sheet.'],
+  ['Q-41-7', 'Do you want to tick a place off?',
+    'Today works out what has passed from the clock. It cannot know you have finished an untimed place.',
+    'You leave the British Museum at 15:00. It stays listed until dinner passes at 19:00.',
+    'No tick in this plan. Revisit after you have used Today on a real trip.'],
+  ['Q-41-8', 'How do you see Today before a trip is live?',
+    'Today exists only during a trip, so you cannot check it in production until 23 January.',
+    'After the deploy, your production pass has nothing to open.',
+    'A throwaway trip dated today for the pass, deleted after. A lasting "preview this day" entry is not needed once you trust the screen.'],
+];
+document.getElementById('decision-list').innerHTML = Q.map(([id, title, plain, example, rec]) => `<div class="mk-call">
+  <h3><span>${id}</span>${title}</h3>
+  <dl>
+    <div><dt>In plain words</dt><dd>${plain}</dd></div>
+    <div><dt>An example</dt><dd>${example}</dd></div>
+    <div><dt>Recommended</dt><dd><b>${rec}</b></dd></div>
+  </dl>
+</div>`).join('');
+</script>
+</body>
+</html>
