@@ -1,6 +1,6 @@
 # Implementation Plan 41 — Today Redesign
 
-**Status:** 2026-12-22 — **W0, W1, W2 and W3 complete. W3 (the screen) is committed on branch `claude/plan41-w3`, built on W2 (`claude/gifted-roentgen-8516a0`); neither is merged or deployed. Next: W4 (merge, deploy with migration 042, owner pass on a throwaway trip).** The owner ruled all eight questions on 2026-12-22 (D-41-1 … D-41-8, §4), and D-41-7 was clarified the same day (anything with a time passes by the clock); the mockup `docs/superpowers/mockups/plan41-today.html` is what W3 builds against. Two rulings are the owner's own change to the first recommendation: Plan order leads (D-41-3) and a place can be ticked off (D-41-7), which adds migration 042.
+**Status:** 2026-12-22 — **W0, W1, W2 and W3 complete. W2 and W3 merged to main and DEPLOYED 2026-12-22 at `a3a2486` with migration 042 (W4). Next: the owner's pass on a throwaway trip, still open.** The owner ruled all eight questions on 2026-12-22 (D-41-1 … D-41-8, §4), and D-41-7 was clarified the same day (anything with a time passes by the clock); the mockup `docs/superpowers/mockups/plan41-today.html` is what W3 builds against. Two rulings are the owner's own change to the first recommendation: Plan order leads (D-41-3) and a place can be ticked off (D-41-7), which adds migration 042.
 
 **Origin.** Owner ruling D-40-36 (2026-12-22): Today should show a journey as Plan does. On reflection the owner asked for a wider look, because Today predates most of what Trippy now knows and he has never seen it: the tab exists only while a trip is live.
 
@@ -398,6 +398,8 @@ Every "now", "passed" and "today" is decided on the trip's clock, not the phone'
 **Done when:** deployed through the `deploy` skill with migration 042 applied and read back from `_migrations`, and the owner's production pass on a throwaway trip dated that day (D-41-8) has passed.
 
 **Merge facts (checked 2026-12-22 against main at `ed7af8d`).** `refs/heads/claude/plan41-w3` (tip `a0ff661`) contains W2, so merging it brings W2 and W3 together. A dry-run merge conflicts only at the end of `frontend/src/index.css`, where main's Plan 42 `share-*` block and W3's `td-*` block were each appended; keep both blocks (no shared selector; Plan 42's plan says the same). `docs/ENGINEERING.md` and `backend/src/services/trips.js` auto-merge; after the merge, check `ENGINEERING.md` names **043** as the next migration. Main also holds Plan 42 W2 and W3, merged and not deployed, so the first deploy after this merge ships both plans.
+
+**Status: DEPLOYED 2026-12-22 at `a3a2486`; owner pass open.** `042_stop_done_at.sql` applied at startup and read back from `_migrations`; `stops.done_at` exists. Health `ok`. Test results and the backup are in Plan 42's W4 status. The Today screen has not yet been exercised on production.
 
 ---
 
