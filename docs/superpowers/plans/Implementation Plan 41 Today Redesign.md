@@ -86,6 +86,13 @@ Read from the code at `5b34a29` on 2026-12-22.
 **How the screenshots were made**
 - **F-41-31.** A throwaway copy of the London trip (the Plan 40 fixture data plus a few London stops) was inserted into the dev database by script, with no provider call, and the browser's clock was replaced in the page so the trip read as live. The trip, its session and the login page were deleted afterwards; the dev database holds the same seven trips as before. Production was not touched. The browser's zone stayed Singapore throughout, which is what a phone in flight mode does.
 
+**W0 results (2026-12-22)**
+- **F-41-32. Offline, Navigate disappears for any stop with no country of its own.** `/map-data` and `/facts` match none of the service worker's cached routes; `/detail` and `/map-config` do. With the day's map config missing, `resolveDeepLinkTarget` returned `null` for a pinned stop with no `countryCode` and a Google target for one with `GB` (run against the real function). In the dev Chengdu trip every stop has a null country, so offline there Today would show no Navigate at all. This confirms F-41-5 by executing the code; it was not run in a browser with the network off, because the dev server registers no service worker.
+- **F-41-33. Plan's journey wording can be used by Today as it is.** `planJourneys.js` imports no React and ran under plain Node against `londonFixtures.js`: `journeyRowText` gave "Singapore to London / Lands 07:10 on Sunday. One stop in Dubai, 2h 10m. / T1 · Business · Seat 23K", `transitLineText` "On the way to London / Lands 07:10 tomorrow.", `arrivalLineText` "London / From Singapore, by way of Dubai." Nothing needs to move; Today's new phase wording ("In the air", "In Dubai") is added beside these functions.
+- **F-41-34. Production holds departure coordinates for 2 of 9 transport bookings** (read-only, 2026-12-22: 6 trips, 41 days, 21 bookings). The two are flights that came from Lookup Flight. The five flights with no lookup, which include all four London flights, and both trains hold none. All nine hold an origin time zone. Trippy already bundles an airport list keyed by IATA code for zone and city (`frontend/src/utils/airports.js`); it carries no coordinates.
+- **F-41-35. Production holds document facts for 1 of 21 bookings**: one hotel, 24 facts, of which 2 are deadlines and 4 are windows. No flight or train has a fact, because their documents were never sent to Trippy (D-40-35). On today's data §3.6 would show something on one hotel only.
+- **F-41-36. The day-zone rule as first written was wrong on travel days, and is corrected in §3.5.** "The day's first pinned stop" gave 23 January the zone of Dubai, because a flight's stop is pinned where it lands. With the corrected order (hotel that night, a journey landing that day, a journey leaving that day, the first pinned stop that is not a booking's, a single-zone country, the previous day's zone), all 41 production days get a zone: 33 from the hotel, 3 from a landing, 2 from a departure, 1 from a stop, 2 from the previous day. The London trip reads Singapore on the 23rd, London on the 24th to 28th and Singapore on the 29th. The two days that needed the previous day are in China, which has more than one zone and so cannot be answered from the country alone.
+
 ---
 
 ## 2. What Today looks like now (375px)
@@ -94,16 +101,16 @@ All nine are the London trip: EK 355 + EK 007, Singapore to London by way of Dub
 
 | # | When | Screenshot | What it shows |
 |---|---|---|---|
-| 0 | Sat 23 Jan, Plan tab, for comparison | [plan](../../assets/plan41-today-as-built/375-0-plan-same-day-for-comparison.jpg) | "Singapore to London. Lands 07:10 on Sunday. One stop in Dubai, 2h 10m. T1 · Business · Seat 23K" |
-| 1 | Sat 23 Jan 16:00, before the car | [1](../../assets/plan41-today-as-built/375-1-departure-day-1600.jpg) | Card: `TRANSIT 18:15 Car to Changi`. Row: `21:00 EK 355`. "Tomorrow starts at 03:10 — EK007" |
-| 2 | Sat 23 Jan 19:30, at the airport | [2](../../assets/plan41-today-as-built/375-2-departure-day-1930.jpg) | Card: `FLIGHT 21:00 EK 355 DEMO01`, Navigate, "No status yet · checked 19:30" |
-| 3 | Sat 23 Jan 22:30, in the air | [3](../../assets/plan41-today-as-built/375-3-in-the-air-2230.jpg) | "2 earlier stops. Free day — nothing on the clock." |
-| 4 | Sun 24 Jan, on EK 007, phone still on Singapore time | [4](../../assets/plan41-today-as-built/375-4-arrival-day-mid-flight.jpg) | Header "London". Card: `HOTEL 09:30 Citadines`. Then lunch, Tate, dinner, and the hotel again as Tonight |
-| 5 | Tue 26 Jan 08:00, an ordinary day | [5](../../assets/plan41-today-as-built/375-5-ordinary-day-0800.jpg) | Card: `BOOKED 09:30 Client workshop`. Two untimed places, dinner at 19:00, Tonight |
-| 6 | Tue 26 Jan 14:00 | [6](../../assets/plan41-today-as-built/375-6-ordinary-day-1400.jpg) | Card jumps to `FOOD 19:00 Dishoom`. The two places for the afternoon sit below it |
-| 7 | Tue 26 Jan 21:30 | [7](../../assets/plan41-today-as-built/375-7-ordinary-day-2130.jpg) | "4 earlier stops". Card: Tonight, the hotel |
-| 8 | Thu 28 Jan 15:00, the day you fly home | [8](../../assets/plan41-today-as-built/375-8-return-day-1500.jpg) | Card: `FLIGHT 20:25 EK010`. One place. "Tomorrow starts at 10:05 — EK352". Check-out at 11:00 was never shown |
-| 9 | Fri 29 Jan, between flights in Dubai | [9](../../assets/plan41-today-as-built/375-9-return-connection-day.jpg) | Header "Singapore". Card: `FLIGHT 10:05 EK352`, a Dubai time with no zone |
+| 0 | Sat 23 Jan, Plan tab, for comparison | [plan](../mockups/plan41-today-as-built/375-0-plan-same-day-for-comparison.jpg) | "Singapore to London. Lands 07:10 on Sunday. One stop in Dubai, 2h 10m. T1 · Business · Seat 23K" |
+| 1 | Sat 23 Jan 16:00, before the car | [1](../mockups/plan41-today-as-built/375-1-departure-day-1600.jpg) | Card: `TRANSIT 18:15 Car to Changi`. Row: `21:00 EK 355`. "Tomorrow starts at 03:10 — EK007" |
+| 2 | Sat 23 Jan 19:30, at the airport | [2](../mockups/plan41-today-as-built/375-2-departure-day-1930.jpg) | Card: `FLIGHT 21:00 EK 355 DEMO01`, Navigate, "No status yet · checked 19:30" |
+| 3 | Sat 23 Jan 22:30, in the air | [3](../mockups/plan41-today-as-built/375-3-in-the-air-2230.jpg) | "2 earlier stops. Free day — nothing on the clock." |
+| 4 | Sun 24 Jan, on EK 007, phone still on Singapore time | [4](../mockups/plan41-today-as-built/375-4-arrival-day-mid-flight.jpg) | Header "London". Card: `HOTEL 09:30 Citadines`. Then lunch, Tate, dinner, and the hotel again as Tonight |
+| 5 | Tue 26 Jan 08:00, an ordinary day | [5](../mockups/plan41-today-as-built/375-5-ordinary-day-0800.jpg) | Card: `BOOKED 09:30 Client workshop`. Two untimed places, dinner at 19:00, Tonight |
+| 6 | Tue 26 Jan 14:00 | [6](../mockups/plan41-today-as-built/375-6-ordinary-day-1400.jpg) | Card jumps to `FOOD 19:00 Dishoom`. The two places for the afternoon sit below it |
+| 7 | Tue 26 Jan 21:30 | [7](../mockups/plan41-today-as-built/375-7-ordinary-day-2130.jpg) | "4 earlier stops". Card: Tonight, the hotel |
+| 8 | Thu 28 Jan 15:00, the day you fly home | [8](../mockups/plan41-today-as-built/375-8-return-day-1500.jpg) | Card: `FLIGHT 20:25 EK010`. One place. "Tomorrow starts at 10:05 — EK352". Check-out at 11:00 was never shown |
+| 9 | Fri 29 Jan, between flights in Dubai | [9](../mockups/plan41-today-as-built/375-9-return-connection-day.jpg) | Header "Singapore". Card: `FLIGHT 10:05 EK352`, a Dubai time with no zone |
 
 ### Findings
 
@@ -179,7 +186,7 @@ The phase is worked out from the journey's legs and the trip's clock (§3.5). Th
 
 Every "now", "passed" and "today" is decided on the trip's clock, not the phone's (Q-41-2):
 - A booking's times are instants in the booking's own zones (already true, F-41-9).
-- A stop with no booking is timed in its day's zone. The day's zone is new, derived and never stored: tonight's hotel's zone, else the zone where that day's journey lands, else the zone of the day's first pinned stop (`geo-tz`), else the day's country when it has a single zone (`countryZone`), else none, in which case the phone's clock is used as now.
+- A stop with no booking is timed in its day's zone. The day's zone is new, derived and never stored. In order (corrected by W0, F-41-36): tonight's hotel's zone; the zone where a journey lands that day; the zone a journey leaves from that day; the zone of the day's first pinned stop that is not a booking's own (`geo-tz`); the day's country when it has a single zone (`countryZone`); the previous day's zone. Only a trip whose first day answers none of these falls back to the phone's clock.
 - "Today" is the trip day whose date is the current date *in that day's zone*.
 - A time is shown in the place's own time, as everywhere else in Trippy. It carries a zone label ("Dubai time") only when that zone differs from the zone of the place you are in.
 - This adds one additive field, `timeZone`, to each day on `/detail`, computed beside `deriveDayGeo`. No migration.
@@ -246,7 +253,8 @@ None of these is decided. Each has a recommendation; the mockup (W1) draws the o
 - **Plain language.** Today's Navigate on a flight opens the airport you land at. Before departure you want the one you leave from.
 - **Example.** 18:00 on 23 January: Navigate should open Changi, not Dubai.
 - **Implication.** Trippy holds coordinates for the departure airport only when the flight came from Lookup Flight. Your London flights came from Edward and hold none. The choices: show Navigate only when the departure point is known; or add a small bundled table of airport coordinates; or leave Navigate off journeys.
-- **Recommendation: Navigate to the departure point when Trippy holds it, and nothing otherwise** (D-40-5: no control for what Trippy does not hold). D-40-30 already declined an airport table for names; W0 counts how many of your flights this leaves without Navigate, and if it is most of them the table comes back to you as its own question.
+- **W0 result (F-41-34).** Trippy holds the departure point for 2 of your 9 flights and trains. None of the four London flights has it. So "only when Trippy holds it" would leave Navigate off the journey on exactly this trip.
+- **Recommendation, revised after W0: add coordinates to the airport list Trippy already bundles, and Navigate to the departure airport from it.** That list exists today for time zones and city names; coordinates would be generated once from a public-domain source, as the airline names were (D-40-6), not kept up by hand. It is not the name table D-40-30 declined: nothing is shown from it. Trains get Navigate only when the booking holds a station pin, and nothing otherwise (D-40-5). The cost is one generated data file of a few hundred airports and a test that the script reproduces it.
 
 ### Q-41-5 — Should Today show photos?
 
@@ -260,7 +268,8 @@ None of these is decided. Each has a recommendation; the mockup (W1) draws the o
 - **Plain language.** Trippy reads conditions and deadlines out of your documents. Today can show the ones that matter today.
 - **Example.** At 16:00 on 23 January in Singapore, the Citadines free-cancellation deadline (24 Jan 00:00 London) would appear as "Due · Free cancellation · in 16h". On the hotel's Now block: "Check-in · from 15:00".
 - **Implication.** Useful when it is right; a wrong fact is more visible here than in Logistics. Unverified image reads are shown as they are in Logistics.
-- **Recommendation: one Due line for deadlines within 24 hours, and at most two condition lines on the Now block.** Everything else stays in the sheet.
+- **W0 result (F-41-35).** Today only one of your 21 bookings, a hotel, has any conditions read from a document. Your flights have none, because Edward does not send their documents (D-40-35). This part of Today would be empty on most days until more documents reach Trippy.
+- **Recommendation: one Due line for deadlines within 24 hours, and at most two condition lines on the Now block.** Everything else stays in the sheet. It is cheap to build on what Logistics already has, and it takes no space when there is nothing to say.
 
 ### Q-41-7 — Do you want to tick a place off?
 
