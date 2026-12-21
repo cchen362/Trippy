@@ -1,6 +1,6 @@
 # Implementation Plan 42 — Share Page Redesign
 
-**Status:** 2026-12-22 — **W0 COMPLETE (F-42-27 … F-42-34), W1 mockup WRITTEN and browser-checked at 375px and desktop, awaiting owner approval.** The owner ruled Q-42-1 … Q-42-8 as recommended (D-42-1 … D-42-8, §4 and `docs/DECISIONS.md`). No W0 result changed a ruling's footing. No product code is built. Next: owner approval of `docs/superpowers/mockups/plan42-share-page.html`, then W2.
+**Status:** 2026-12-22 — **W0 COMPLETE (F-42-27 … F-42-34); W1 COMPLETE: the owner approved the mockup as drawn, with no changes.** The owner ruled Q-42-1 … Q-42-8 as recommended (D-42-1 … D-42-8, §4 and `docs/DECISIONS.md`). No W0 result changed a ruling's footing. No product code is built. Next: W2 (the public response), building to `docs/superpowers/mockups/plan42-share-page.html`.
 
 **Origin.** Owner, 2026-12-22, on the public share page: it "is already almost an endless scroll with just stops added in one day, practically unusable in a proper trip with stops added everyday", and "the transit/logistic cards may need to be relooked at given all the enhancements we have done". His example is the London Business Trip link.
 
@@ -349,7 +349,7 @@ Existing fields keep their names and meaning (F-42-8). Ids stay as they are: the
 
 **Done when:** the owner has approved the mockup, and anything he changes on seeing it is recorded as a further D-42-n here and in `docs/DECISIONS.md`.
 
-**Status: WRITTEN 2026-12-22, awaiting owner approval.** `docs/superpowers/mockups/plan42-share-page.html`, linked first in `mockups/index.html`. Ten frames (the six asked for, the return journey open, the two desktop frames and the share window's notes line), each beside its as-built screenshot. Checked by the orchestrator in a real browser: no horizontal overflow at 375px, the three fonts loaded, no text clipped in any frame, no image in a closed outline, and no seat, cabin, reference, baggage, terminal or check-in time inside any frame. Choices the mockup makes that §3 left open, for the owner to see:
+**Status: COMPLETE 2026-12-22. The owner approved the mockup as drawn, with no changes, so no further D-42-n was made; the choices listed below are part of what he approved and W3 builds them.** `docs/superpowers/mockups/plan42-share-page.html`, linked first in `mockups/index.html`. Ten frames (the six asked for, the return journey open, the two desktop frames and the share window's notes line), each beside its as-built screenshot. Checked by the orchestrator in a real browser: no horizontal overflow at 375px, the three fonts loaded, no text clipped in any frame, no image in a closed outline, and no seat, cabin, reference, baggage, terminal or check-in time inside any frame. Choices the mockup makes that §3 left open, for the owner to see:
 - An empty day reads **"Free day"**, not "Open day", so it cannot be mistaken for the act of opening a day.
 - **Gold:** the `SHARED ITINERARY` eyebrow on London; the gold route line on Chengdu – Chongqing (its eyebrow is cream-mute); "Today" on the live trip. Inside an open day each place card keeps Plan's one gold rail dot, and its type label is cream-mute (in Plan it is gold too), so a card carries one gold, not two.
 - On the landing day the arrival line comes before the hotel card (F-42-33).
