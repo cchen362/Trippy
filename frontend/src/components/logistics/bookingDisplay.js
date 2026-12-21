@@ -1,5 +1,5 @@
-import { cityFromAirportString } from '../../utils/airports.js';
-import { iataFromOriginString } from './bookingCardUtils.js';
+import { cityFromAirportString, tzFromIata } from '../../utils/airports.js';
+import { formatTime, iataFromOriginString } from './bookingCardUtils.js';
 
 // Display helpers shared by the transport cards, the journey card and the booking sheet
 // (Plan 40, D-40-12). Pure functions of stored strings: nothing here reads a booking.
@@ -95,6 +95,7 @@ export function airportPlaceName(stored) {
 
 // The city for a stored airport or station string, for a headline or a layover ("DXB - Dubai" and
 // "DXB" are both "Dubai"). A string with no city to read stands as itself.
+// D-40-30 (Plan 40): a bare airport code reads as its city ("LHR" is "London"); no airport-name table is kept.
 export function placeCity(stored) {
   const text = typeof stored === 'string' ? stored.trim() : '';
   if (!text) return '';
@@ -161,4 +162,34 @@ export function heldAirportCode(booking, side) {
   const stored = side === 'origin' ? booking?.origin : booking?.destination;
   const match = typeof stored === 'string' ? stored.trim().match(/^([A-Z]{3})(?![A-Za-z])/) : null;
   return match ? match[1] : '';
+}
+
+// A train, bus or ferry leg's station on one side, as the cards print it (upper case).
+export function stationName(leg, side) {
+  const dj = leg.detailsJson || {};
+  const name = side === 'origin' ? (dj.originStation || leg.origin) : (dj.destinationStation || leg.destination);
+  return (name || '').trim().toUpperCase();
+}
+
+// The zone a leg side is read in: the stored one, else the airport's for a flight.
+export function legZone(leg, side) {
+  if (leg.type !== 'flight') return (side === 'origin' ? leg.originTz : leg.destinationTz) || null;
+  const stored = side === 'origin' ? leg.originTz : leg.destinationTz;
+  return stored || tzFromIata(legIata(leg, side)) || null;
+}
+
+
+// One leg's route line parts: "SIN 21:00 \u2192 DXB 01:00", its day offset and its two place codes.
+export function legRoute(leg) {
+  const flight = leg.type === 'flight';
+  const from = flight ? legIata(leg, 'origin') : stationName(leg, 'origin');
+  const to = flight ? legIata(leg, 'destination') : stationName(leg, 'destination');
+  const dep = formatTime(leg.startDatetime, legZone(leg, 'origin'));
+  const arr = formatTime(leg.endDatetime, legZone(leg, 'destination'));
+  return {
+    text: `${[from, dep].filter(Boolean).join(' ')} \u2192 ${[to, arr].filter(Boolean).join(' ')}`,
+    offset: dayOffset(leg.startDatetime, leg.endDatetime),
+    from,
+    to,
+  };
 }

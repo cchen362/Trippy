@@ -188,3 +188,12 @@ describe('TransitStop — a booking\'s own stop (D-39-20)', () => {
     expect(screen.queryByText(/booking stays in Logistics/i)).not.toBeInTheDocument();
   });
 });
+
+describe('TransitStop — text, not a box (D-40-19)', () => {
+  it('draws no tile and no gold label', () => {
+    const { container } = renderTransitStop({ expanded: false, stop: { ...STOP, time: '08:20' } });
+    expect(container.querySelector('.timeline-card')).toBeNull();
+    expect(container.innerHTML).not.toMatch(/gold|rgba\(201/);
+    expect(screen.getByText('Transit')).toBeInTheDocument();
+  });
+});

@@ -3,7 +3,8 @@ import { Check, Pencil, X } from 'lucide-react';
 import GoldRule from '../common/GoldRule.jsx';
 import { dayDisplayLabel } from '../../utils/dayGeo.js';
 
-export default function DayHeader({ day, dayNumber, onCityOverride }) {
+// D-40-33 (Plan 40 W4): stopCount is the stops the day's timeline shows; a journey's folded legs are not counted.
+export default function DayHeader({ day, dayNumber, onCityOverride, stopCount }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
@@ -16,6 +17,7 @@ export default function DayHeader({ day, dayNumber, onCityOverride }) {
   if (!day) return null;
 
   const city = dayDisplayLabel(day);
+  const shownStops = stopCount ?? day.stops.length;
 
   const startEdit = () => {
     setDraft(day.cityOverride ?? city ?? '');
@@ -100,7 +102,7 @@ export default function DayHeader({ day, dayNumber, onCityOverride }) {
           new Date(`${day.date}T00:00:00`),
         )}
         {' · '}
-        {day.stops.length} stops
+        {shownStops} {shownStops === 1 ? 'stop' : 'stops'}
       </p>
     </div>
   );

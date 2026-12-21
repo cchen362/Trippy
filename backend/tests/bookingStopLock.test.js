@@ -214,3 +214,74 @@ describe('the internal flows that own a booking stop are not blocked (D-39-20)',
     expect(row(native.id).sort_order).toBe(1);
   });
 });
+
+describe('Remove on a journey stop hides every leg (D-40-14)', () => {
+  const shown = (id) => getDb().prepare('SELECT show_in_itinerary FROM bookings WHERE id = ?').get(id).show_in_itinerary;
+  const exists = (id) => Boolean(getDb().prepare('SELECT 1 FROM bookings WHERE id = ?').get(id));
+
+  async function seedFlight(title, ref, origin, destination, startDatetime, endDatetime) {
+    const booking = await createBooking(owner.id, trip.id, {
+      type: 'flight', title, confirmationRef: ref, origin, destination, startDatetime, endDatetime,
+      originTz: null, destinationTz: null,
+    });
+    return { booking, stop: stopOf(booking.id) };
+  }
+
+  const seedConnection = async (ref = 'DEMO01') => {
+    const leg1 = await seedFlight('EK355', ref, 'SIN - Singapore Changi', 'DXB - Dubai', '2099-11-01T21:00', '2099-11-02T01:00');
+    const leg2 = await seedFlight('EK007', ref, 'DXB', 'LHR', '2099-11-02T03:10', '2099-11-02T07:10');
+    return [leg1, leg2];
+  };
+
+  it.each([0, 1])('removing leg %i hides both legs, keeps both bookings, and lists them in leg order', async (which) => {
+    const legs = await seedConnection();
+    expect(legs[0].stop).toBeTruthy();
+    expect(legs[1].stop).toBeTruthy();
+    const res = await call('DELETE', `/stops/${legs[which].stop.id}`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ ok: true, hiddenBookingIds: [legs[0].booking.id, legs[1].booking.id] });
+    for (const { booking, stop } of legs) {
+      expect(shown(booking.id)).toBe(0);
+      expect(row(stop.id)).toBeUndefined();
+      expect(exists(booking.id)).toBe(true);
+    }
+  });
+
+  it('ticking one leg again brings back that leg\'s stop only', async () => {
+    const legs = await seedConnection();
+    await call('DELETE', `/stops/${legs[0].stop.id}`);
+    await updateBooking(owner.id, legs[1].booking.id, { showInItinerary: true });
+    expect(stopOf(legs[1].booking.id)).toBeTruthy();
+    expect(stopOf(legs[0].booking.id)).toBeUndefined();
+  });
+
+  it('a one-leg flight and a hotel hide only their own booking', async () => {
+    const flight = await seedFlight('EK355', 'AAA111', 'SIN - Singapore Changi', 'DXB - Dubai', '2099-11-01T21:00', '2099-11-02T01:00');
+    const hotel = await seedHotel();
+    let res = await call('DELETE', `/stops/${flight.stop.id}`);
+    expect((await res.json()).hiddenBookingIds).toEqual([flight.booking.id]);
+    expect(shown(hotel.booking.id)).toBe(1);
+    expect(row(hotel.stop.id)).toBeTruthy();
+    res = await call('DELETE', `/stops/${hotel.stop.id}`);
+    expect((await res.json()).hiddenBookingIds).toEqual([hotel.booking.id]);
+  });
+
+  it('flights with different confirmation references do not join', async () => {
+    const a = await seedFlight('EK355', 'AAA111', 'SIN - Singapore Changi', 'DXB - Dubai', '2099-11-01T21:00', '2099-11-02T01:00');
+    const b = await seedFlight('EK007', 'BBB222', 'DXB', 'LHR', '2099-11-02T03:10', '2099-11-02T07:10');
+    const res = await call('DELETE', `/stops/${a.stop.id}`);
+    expect((await res.json()).hiddenBookingIds).toEqual([a.booking.id]);
+    expect(shown(b.booking.id)).toBe(1);
+    expect(row(b.stop.id)).toBeTruthy();
+  });
+
+  it('a native stop is deleted and nothing else is touched', async () => {
+    const [leg] = await seedConnection();
+    const native = await createStop(owner.id, day1, { title: 'Nishiki Market', type: 'food' });
+    const res = await call('DELETE', `/stops/${native.id}`);
+    expect(await res.json()).toEqual({ ok: true });
+    expect(row(native.id)).toBeUndefined();
+    expect(shown(leg.booking.id)).toBe(1);
+    expect(row(leg.stop.id)).toBeTruthy();
+  });
+});

@@ -1,28 +1,15 @@
 import { Paperclip } from 'lucide-react';
-import { tzFromIata } from '../../utils/airports.js';
 import { namedDetailsOf } from '../../utils/bookingDetails.js';
 import { formatTime, formatShortDate, costLineText } from './bookingCardUtils.js';
 import {
-  airportPlaceName, dayOffset, formatDuration, legDesignator, legIata, mergeExpenseSummaries,
-  placeCity, resolvedAirlineName, terminalShort,
+  airportPlaceName, dayOffset, formatDuration, legDesignator, legIata, legRoute, legZone, mergeExpenseSummaries,
+  placeCity, resolvedAirlineName, stationName, terminalShort,
 } from './bookingDisplay.js';
 import CardConditions from './CardConditions.jsx';
 import { cardConditionLines, conditionsAriaSuffix, readingAriaSuffix } from './cardConditions.js';
 
 // A journey of two or more legs (D-40-1, D-40-21, D-40-22): one card, not one button. The header
 // opens nothing, because no single booking stands behind it; each leg row opens that leg's sheet.
-
-function stationName(leg, side) {
-  const dj = leg.detailsJson || {};
-  const name = side === 'origin' ? (dj.originStation || leg.origin) : (dj.destinationStation || leg.destination);
-  return (name || '').trim().toUpperCase();
-}
-
-function legZone(leg, side) {
-  if (leg.type !== 'flight') return (side === 'origin' ? leg.originTz : leg.destinationTz) || null;
-  const stored = side === 'origin' ? leg.originTz : leg.destinationTz;
-  return stored || tzFromIata(legIata(leg, side)) || null;
-}
 
 function legMeta(leg, minutes) {
   const named = namedDetailsOf(leg.type, leg.detailsJson);
@@ -39,20 +26,6 @@ function legMeta(leg, minutes) {
   }
   parts.push(named.seat);
   return parts.filter(Boolean);
-}
-
-function legRoute(leg) {
-  const flight = leg.type === 'flight';
-  const from = flight ? legIata(leg, 'origin') : stationName(leg, 'origin');
-  const to = flight ? legIata(leg, 'destination') : stationName(leg, 'destination');
-  const dep = formatTime(leg.startDatetime, legZone(leg, 'origin'));
-  const arr = formatTime(leg.endDatetime, legZone(leg, 'destination'));
-  return {
-    text: `${[from, dep].filter(Boolean).join(' ')} \u2192 ${[to, arr].filter(Boolean).join(' ')}`,
-    offset: dayOffset(leg.startDatetime, leg.endDatetime),
-    from,
-    to,
-  };
 }
 
 function combinedReading(legIds, readingStatus) {

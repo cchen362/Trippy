@@ -1,6 +1,7 @@
 import { getDb } from '../db/database.js';
 import { selectPhoto, trackDownload } from './unsplash.js';
-import { assertDayAccess, assertStopAccess, getDayGeo } from './trips.js';
+import { assertDayAccess, assertStopAccess, getDayGeo, listBookingsForTrip } from './trips.js';
+import { chainJourneyLegs } from './journeys.js';
 import { resolvePlace } from './placeResolver.js';
 import { lookupHotelDetails } from './lookups.js';
 import { countryNameFromCode } from '../utils/countries.js';
@@ -749,14 +750,26 @@ export function deleteStop(userId, stopId) {
 // The user-facing Remove. A native stop is deleted. A booking's stop is never deleted on its own: its
 // booking's "show in itinerary" is turned off through updateBooking, the path the Logistics checkbox
 // uses, and booking sync then removes the stop. The booking itself stays.
+// D-40-14 (Plan 40): Remove on a journey's stop hides every leg of the journey (show in itinerary off on each); the bookings stay in Logistics.
+// The legs come from chainJourneyLegs over the trip's bookings; a booking journeys ignore is its own chain.
+// hiddenBookingIds lists the bookings whose flag this call turned off, in leg order.
 export async function removeStopFromPlan(userId, stopId) {
   const existing = assertStopAccess(userId, stopId);
   if (!existing.booking_id) return deleteStop(userId, stopId);
-  await updateBooking(userId, existing.booking_id, { showInItinerary: false });
+  const owner = getDb().prepare('SELECT trip_id FROM bookings WHERE id = ?').get(existing.booking_id);
+  const tripBookings = owner ? listBookingsForTrip(owner.trip_id) : [];
+  const chain = chainJourneyLegs(tripBookings).find((legs) => legs.some((leg) => leg.id === existing.booking_id));
+  const legs = chain || tripBookings.filter((b) => b.id === existing.booking_id);
+  const hiddenBookingIds = [];
+  for (const leg of legs) {
+    if (!leg.showInItinerary && leg.id !== existing.booking_id) continue;
+    await updateBooking(userId, leg.id, { showInItinerary: false });
+    hiddenBookingIds.push(leg.id);
+  }
   // Sync handles the one stop it finds for the booking. If this stop is still here (an adopted native
   // stop, which sync only unlinks, or a second stop on the same booking), the traveller asked for it gone.
   getDb().prepare('DELETE FROM stops WHERE id = ?').run(stopId);
-  return { ok: true };
+  return { ok: true, hiddenBookingIds };
 }
 
 export function reorderStops(userId, dayId, orderedStopIds) {

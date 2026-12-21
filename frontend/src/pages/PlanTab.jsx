@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Plus } from 'lucide-react';
 import AddPlaceModal from '../components/timeline/AddPlaceModal.jsx';
 import DayHeader from '../components/timeline/DayHeader.jsx';
 import DayTabs from '../components/timeline/DayTabs.jsx';
 import Timeline from '../components/timeline/Timeline.jsx';
+import { planTimeline } from '../components/timeline/planJourneys.js';
 import DiscoveryPanel from '../components/discovery/DiscoveryPanel.jsx';
 import { tripsApi } from '../services/tripsApi.js';
 import { bookingsApi } from '../services/bookingsApi.js';
@@ -23,7 +24,10 @@ export default function PlanTab() {
     refresh,
     reportError,
     openCopilot,
+    bookings,
+    journeys,
   } = useTripContext();
+  const plan = useMemo(() => planTimeline({ days, bookings: bookings || [], journeys: journeys || [] }), [days, bookings, journeys]);
   const { mapConfig, mapConfigByDay } = useMapData(trip?.id);
   const dayMapConfig = mapConfigByDay[activeDay?.id] ?? mapConfig;
   const { reorderStops, createStop, saving, deleteStop, updateStop } = stopActions;
@@ -144,8 +148,9 @@ export default function PlanTab() {
           day={activeDay}
           dayNumber={days.findIndex((day) => day.id === activeDayId) + 1}
           onCityOverride={handleCityOverride}
+          stopCount={(activeDay?.stops || []).length - (plan.get(activeDay?.id)?.folded.size ?? 0)}
         />
-        <Timeline day={activeDay} onReorder={handleReorder} saving={saving} onDelete={handleDeleteStop} onUpdate={updateStop} days={days} onMove={handleMove} onOpenCopilot={openCopilot} mapConfig={dayMapConfig} />
+        <Timeline day={activeDay} onReorder={handleReorder} saving={saving} onDelete={handleDeleteStop} onUpdate={updateStop} days={days} onMove={handleMove} onOpenCopilot={openCopilot} mapConfig={dayMapConfig} journeyPlan={plan.get(activeDay?.id)} />
       </motion.div>
 
       <AnimatePresence>

@@ -1687,3 +1687,40 @@ button.logistics-card:active {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+/* Plan 40 W4 — transport in Plan is text (D-40-19): no border, no background, no gold, a few lines
+   hanging off the timeline rail. The rail itself (Timeline.jsx) is unchanged. */
+.plan-line { position: relative; padding: 2px 0 4px 40px; }
+.plan-dot { position: absolute; left: 9px; top: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--ink-deep); border: 1px solid var(--cream-mute); }
+.plan-tick { position: absolute; left: 8px; top: 8px; width: 9px; height: 1px; background: var(--cream-mute); }
+.plan-line-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 8px; align-items: start; }
+.plan-line-eyebrow {
+  display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; color: var(--cream-mute);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.18em; line-height: 1.5; text-transform: uppercase;
+}
+.plan-line-eyebrow b { color: var(--cream); font-weight: 500; font-size: 11px; letter-spacing: 0.12em; }
+/* The time holds its own column, so a wrapped eyebrow lines up under the carrier, not under the time. */
+.plan-line-eyebrow-timed { flex-wrap: nowrap; gap: 12px; }
+.plan-line-tools { display: flex; align-items: center; gap: 2px; margin: -14px -12px -14px 0; color: var(--cream-mute); }
+.plan-line-title { margin: 5px 0 0; color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-weight: 400; font-size: 18px; line-height: 1.3; }
+.plan-line-body { text-wrap: pretty; margin: 2px 0 0; color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-size: 16px; line-height: 1.35; }
+.plan-line-meta {
+  display: flex; flex-wrap: wrap; gap: 2px 14px; margin: 7px 0 0; color: var(--cream-mute);
+  font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.16em; line-height: 1.4; text-transform: uppercase;
+}
+.plan-arrival .plan-line-title { font-size: 17px; }
+.plan-line-open { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ink-border); }
+.plan-line-leg { margin: 0; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 12px; letter-spacing: 0.02em; line-height: 1.6; }
+.plan-line-leg sup { margin-left: 2px; color: var(--cream-mute); font-size: 9px; }
+.plan-line-leg b { color: var(--cream); font-weight: 500; }
+.plan-line-lay { margin: 3px 0; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.16em; text-transform: uppercase; }
+.plan-line-confirm { margin: 14px 0 8px; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.2em; line-height: 1.6; text-transform: uppercase; }
+.plan-line-actions { display: flex; gap: 20px; align-items: center; }
+.plan-line-actions button, .plan-line-button { min-height: 44px; padding: 0; background: none; border: none; cursor: pointer; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; }
+.plan-line-actions button:not(.modal-danger-text), .plan-line-button:not(.modal-danger-text) { color: var(--cream-mute); }
+.plan-line-text { display: block; width: 100%; padding: 0; background: none; border: none; cursor: pointer; text-align: left; color: inherit; font: inherit; }
+.plan-line-move { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+@media (min-width: 640px) {
+  .plan-line-title { font-size: 20px; }
+  .plan-line-body { font-size: 17px; }
+}
