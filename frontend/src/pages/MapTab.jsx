@@ -8,8 +8,8 @@ import { bookingsApi } from '../services/bookingsApi.js';
 import { dayDisplayLabel } from '../utils/dayGeo.js';
 
 // TopBar ~56px + DayTabs ~52px + main vertical padding ~48px = ~156px, plus the bottom nav
-// and the home-indicator strip under it.
-const MAP_HEIGHT = 'calc(100vh - 156px - var(--nav-height) - var(--safe-bottom))';
+// and its inset above the home indicator.
+const MAP_HEIGHT = 'calc(100vh - 156px - var(--nav-height) - var(--nav-bottom-inset))';
 
 const chipBaseStyle = {
   borderRadius: 999,

@@ -18,15 +18,15 @@ function NavItem({ to, label, end = false }) {
   );
 }
 
-// The bar is --nav-height tall above the iPhone's home indicator: --safe-bottom pads the
-// strip under it, so the labels never sit where the indicator is drawn.
+// The bar is --nav-height tall, padded by --nav-bottom-inset so its labels sit clear of
+// the iPhone's home indicator (index.css explains the inset).
 export default function BottomNav({ tripId = null, live = false }) {
   const inTrip = Boolean(tripId);
 
   return (
     <nav
       className="sticky bottom-0 z-30 border-t backdrop-blur-md"
-      style={{ background: 'rgba(13,11,9,0.92)', borderColor: 'var(--ink-border)', paddingBottom: 'var(--safe-bottom)' }}
+      style={{ background: 'rgba(13,11,9,0.92)', borderColor: 'var(--ink-border)', paddingBottom: 'var(--nav-bottom-inset)' }}
     >
       <div className="max-w-6xl mx-auto px-3">
         <div className="flex items-stretch" style={{ height: 'var(--nav-height)' }}>
