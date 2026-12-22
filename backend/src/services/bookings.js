@@ -141,7 +141,7 @@ export function writeBookingRow(tripId, input) {
   );
 }
 
-export async function createBooking(userId, tripId, input) {
+export async function createBooking(userId, tripId, input, { pendingBookings } = {}) {
   validateBookingPayload(input);
   assertTripAccess(userId, tripId);
   const db = getDb();
@@ -175,7 +175,7 @@ export async function createBooking(userId, tripId, input) {
     finalizeExpenseCreate(preparedCost, expenseId);
   }
 
-  await syncStopWithBooking(row);
+  await syncStopWithBooking(row, { pendingBookings });
   return formatBooking(row, expenseSummary);
 }
 
