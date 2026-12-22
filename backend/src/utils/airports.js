@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+
 // IATA airport code → city name for major hubs.
 // Used to derive a day's city from a flight booking without heuristic string parsing.
 // Extend freely — entries here take priority over the formatted airport string.
@@ -153,6 +155,22 @@ export function cityFromIata(iataCode) {
   return IATA_CITY[iataCode.trim().toUpperCase()] ?? null;
 }
 
+// owner decision 2026-12-22 (arrival pins): a byte-identical copy of frontend/src/utils/airportCoordinates.json, written by the same generator.
+const AIRPORT_COORDINATES = Object.freeze(
+  JSON.parse(readFileSync(new URL('./airportCoordinates.json', import.meta.url), 'utf8')).airports,
+);
+
+export function airportCoordinates(iataCode) {
+  const code = typeof iataCode === 'string' ? iataCode.trim().toUpperCase() : '';
+  return Object.hasOwn(AIRPORT_COORDINATES, code) ? AIRPORT_COORDINATES[code] : null;
+}
+
+// The IATA code of a stored airport string, bare ("SIN") or dashed ("SIN - Singapore Changi"); upper-case codes only.
+export function airportCodeFromString(airportString) {
+  if (!airportString) return null;
+  return airportString.trim().match(/^([A-Z]{3})\s*(?:$|[-–])/)?.[1] ?? null;
+}
+
 /**
  * Attempts to extract a city from a formatted airport string like "CTU - Chengdu Shuangliu",
  * or from a bare three-letter code like "LHR" (D-40-27, Plan 40: the shape the MCP stores).
@@ -162,11 +180,10 @@ export function cityFromIata(iataCode) {
  */
 export function cityFromAirportString(airportString) {
   if (!airportString) return null;
-  if (/^[A-Z]{3}$/.test(airportString.trim())) return cityFromIata(airportString);
-  const iataMatch = airportString.trim().match(/^([A-Z]{3})\s*[-–]/);
-  if (iataMatch) {
-    const fromMap = cityFromIata(iataMatch[1]);
-    if (fromMap) return fromMap;
+  const code = airportCodeFromString(airportString);
+  if (code) {
+    const fromMap = cityFromIata(code);
+    if (fromMap || code === airportString.trim()) return fromMap;
   }
   // Fall back: take the segment after the last dash separator
   const dashIdx = airportString.lastIndexOf(' - ');

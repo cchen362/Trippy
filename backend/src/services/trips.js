@@ -436,6 +436,14 @@ function extractGeoFromBooking(booking, tripScopes = []) {
   };
 }
 
+// owner decision 2026-12-22 (arrival pins): where a transport booking's own stop belongs, from a raw `bookings` row and its parsed details.
+export function arrivalGeoForBookingRow(row, detailsJson) {
+  const { city, countryCode } = extractGeoFromBooking({
+    type: row.type, destination: row.destination, destinationTz: row.destination_tz, detailsJson,
+  });
+  return { city, countryCode };
+}
+
 // Journeys depend only on the bookings array, and every day of a trip is derived against the same array,
 // so the chains are worked out once per array and not once per day.
 const journeyChainsCache = new WeakMap();

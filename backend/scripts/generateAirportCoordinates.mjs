@@ -1,6 +1,7 @@
 // One-off generator for the airport coordinate table (Plan 41 W2, D-41-4).
 //
-// Writes frontend/src/utils/airportCoordinates.json: a latitude and longitude for each airport code that
+// Writes frontend/src/utils/airportCoordinates.json and the byte-identical copy the backend reads,
+// backend/src/utils/airportCoordinates.json (owner decision 2026-12-22 (arrival pins)): a latitude and longitude for each airport code that
 // frontend/src/utils/airports.js already names (its city and time-zone maps, read through listedAirportCodes()).
 // The coordinates come from Wikidata's "IATA airport code" (P238) and "coordinate location" (P625) properties.
 // Wikidata's structured data is published under CC0 (Wikidata:Copyright), so the table needs no attribution or
@@ -8,7 +9,7 @@
 //
 // D-41-4: the table gives Navigate a departure point for a journey whose flight carries none (F-41-34). Nothing in
 // it is displayed (D-40-30). It is data, not a duty: re-run this script when airports.js gains a code, read the
-// diff and commit the regenerated file. A test fails when the file and airports.js name different codes.
+// diff and commit both regenerated files. Tests fail when the table and airports.js name different codes, or the two files differ.
 //
 // Selection, for each listed code:
 //   - statements of deprecated rank, statements with an end time (P582) and airports with a dissolution date (P576)
@@ -20,8 +21,9 @@
 // The script then prints every code whose coordinates fall in a time zone other than the one airports.js lists for
 // it (geo-tz), for a person to read; it changes nothing on its own.
 //
-// Usage (run from backend/; makes one HTTPS request to query.wikidata.org and writes one file):
+// Usage (run from backend/; makes one HTTPS request to query.wikidata.org and writes both files):
 //   node scripts/generateAirportCoordinates.mjs [--out <path to the JSON file to write>]
+// With --out it writes that one file only, for a trial run, and leaves both committed files alone.
 
 import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -34,7 +36,10 @@ const SOURCE_URL = 'https://www.wikidata.org/wiki/Property:P238';
 const LICENCE = 'CC0 1.0';
 const GENERATED_BY = 'backend/scripts/generateAirportCoordinates.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
-const DEFAULT_OUT = resolve(HERE, '../../frontend/src/utils/airportCoordinates.json');
+const DEFAULT_OUTS = [
+  resolve(HERE, '../../frontend/src/utils/airportCoordinates.json'),
+  resolve(HERE, '../src/utils/airportCoordinates.json'),
+];
 
 function buildQuery(codes) {
   const values = codes.map((code) => `"${code}"`).join(' ');
@@ -153,13 +158,13 @@ function zoneMismatches(airports) {
 
 function parseArgs(argv) {
   const at = argv.indexOf('--out');
-  if (at === -1) return { out: DEFAULT_OUT };
+  if (at === -1) return { outs: DEFAULT_OUTS };
   if (!argv[at + 1]) throw new Error('usage: node scripts/generateAirportCoordinates.mjs [--out <path to the JSON file to write>]');
-  return { out: resolve(argv[at + 1]) };
+  return { outs: [resolve(argv[at + 1])] };
 }
 
 async function main() {
-  const { out } = parseArgs(process.argv.slice(2));
+  const { outs } = parseArgs(process.argv.slice(2));
   const codes = listedAirportCodes();
   const rows = await fetchRows(codes);
   const { airports, missing, contested } = buildCoordinateTable(codes, rows);
@@ -171,8 +176,8 @@ async function main() {
     airports,
     missing,
   };
-  writeFileSync(out, `${JSON.stringify(table, null, 2)}\n`, 'utf8');
-  console.log(`${codes.length} codes listed, ${rows.length} rows, ${Object.keys(airports).length} written, ${missing.length} missing to ${out}`);
+  for (const out of outs) writeFileSync(out, `${JSON.stringify(table, null, 2)}\n`, 'utf8');
+  console.log(`${codes.length} codes listed, ${rows.length} rows, ${Object.keys(airports).length} written, ${missing.length} missing to ${outs.join(' and ')}`);
   console.log(`missing: ${missing.join(' ') || 'none'}`);
   console.log(`${contested.length} codes had more than one live holder (Q number, sitelinks in brackets, winner first):`);
   for (const line of contested) console.log(`  ${line}`);

@@ -6,7 +6,8 @@
 import { getDb } from '../../db/database.js';
 import { resolveBookingStopData, writeBookingStop } from '../stops.js';
 import { writeBookingRow, deleteBooking } from '../bookings.js';
-import { createTrip, eachDate } from '../trips.js';
+import { buildTripScopes, createTrip, deriveDayGeo, eachDate } from '../trips.js';
+import { countryCodeFromName } from '../../utils/countries.js';
 import { maxBytesForMediaType } from '../attachments.js';
 import { issueUploadTicket } from './uploads.js';
 import { validateBookingDraft } from './validate.js';
@@ -68,6 +69,27 @@ function issueSourceDocument({ userId, tokenId, source, bookingsResult }) {
     }
     throw error;
   }
+}
+
+// owner decision 2026-12-22 (arrival pins): a new trip's days are derived from the draft's own bookings before any of it is written.
+// Seeded and scoped as createTrip seeds them, so each booking is searched in the city its day will have.
+function provisionalDays(newTrip, bookings) {
+  const [seed] = newTrip.destinations;
+  const seedCountry = seed.countryCode ? (countryCodeFromName(seed.countryCode) ?? seed.countryCode) : null;
+  const dates = eachDate(newTrip.startDate, newTrip.endDate);
+  const scopes = buildTripScopes(
+    dates.map(() => ({ city: seed.city })),
+    newTrip.destinations.map((destination) => ({ label: destination.city })),
+  );
+  const drafted = bookings.map((booking, index) => ({ ...booking, id: String(index) }));
+
+  const days = new Map();
+  let geo = null;
+  for (const date of dates) {
+    geo = deriveDayGeo({ date, city: seed.city, cityCountry: seedCountry }, drafted, geo, scopes);
+    days.set(date, { id: null, trip_id: null, date, city: geo.city, city_country: geo.countryCode });
+  }
+  return days;
 }
 
 export async function applyDraft({ userId, draftId, report = async () => {}, signal }) {
@@ -150,12 +172,12 @@ export async function applyDraft({ userId, draftId, report = async () => {}, sig
   }
 
   // W3.1: for a newTrip target the real days don't exist yet (createTrip runs inside
-  // the write transaction below, F-28-12/D-28-3) — a provisional day, keyed only by
-  // whether the booking's date falls in the client-supplied range, stands in during
-  // the resolve phase. `dayDates`/`newTrip` are undefined for an existing-trip target,
-  // which makes resolveBookingStopData fall back to its normal DB day lookup.
+  // the write transaction below, F-28-12/D-28-3) — a provisional day for the booking's
+  // date, when it falls in the client-supplied range, stands in during the resolve
+  // phase. `newTrip` is undefined for an existing-trip target, which makes
+  // resolveBookingStopData fall back to its normal DB day lookup.
   const newTrip = revalidation.newTrip;
-  const newTripDayDates = newTrip ? new Set(eachDate(newTrip.startDate, newTrip.endDate)) : null;
+  const newTripDays = newTrip ? provisionalDays(newTrip, normalizedBookings) : null;
 
   const resolvedStops = [];
   const claimedPhotoIds = []; // photos picked earlier in this batch; its stops are not written yet
@@ -181,6 +203,8 @@ export async function applyDraft({ userId, draftId, report = async () => {}, sig
       terminal_or_station: normalized.terminalOrStation,
       details_json: JSON.stringify(normalized.detailsJson || {}),
       show_in_itinerary: normalized.showInItinerary ? 1 : 0,
+      origin_tz: normalized.originTz,
+      destination_tz: normalized.destinationTz,
     };
 
     // D-39-4: the MCP path never calls Anthropic (Plan 28 cost boundary), so a booking stop gets no photo descriptor.
@@ -190,15 +214,7 @@ export async function applyDraft({ userId, draftId, report = async () => {}, sig
       resolveOptions = {
         photoDescriptor: false,
         claimedPhotoIds,
-        day: startDate && newTripDayDates.has(startDate)
-          ? {
-            id: null,
-            trip_id: null,
-            date: startDate,
-            city: newTrip.destinations[0].city,
-            city_country: newTrip.destinations[0].countryCode,
-          }
-          : null,
+        day: newTripDays.get(startDate) ?? null,
       };
     }
 
