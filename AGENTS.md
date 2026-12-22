@@ -8,4 +8,4 @@ Then read `docs/DECISIONS.md` — settled cross-tool decisions that must not be 
 
 - Make all guidance edits in `docs/ENGINEERING.md`, never in this file or in `CLAUDE.md`. Those two are thin wrappers so that Codex and Claude Code always read identical rules.
 - When you settle something durable — an external service tier or quota, a "do not do this" ruling, a resolved follow-up — append it to `docs/DECISIONS.md` in the same commit. Another agent will not see it otherwise.
-- Deploy steps are in `.agents/skills/deploy/SKILL.md`.
+- Deploys go through `.agents/skills/deploy/SKILL.md`; Trippy's server facts are in `docs/ops/deploy.md`.

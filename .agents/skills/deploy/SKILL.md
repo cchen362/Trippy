@@ -1,10 +1,12 @@
 ---
 name: deploy
-description: Deploy Trippy to the Debian production server. Use when the user says "push to live", "deploy", "deploy to production", "merge and deploy", or invokes /deploy. Covers pre-flight checks, merge/push, server pull, container rebuild, and post-deploy verification.
+description: Deploy the current project to its production server. Use when the user says "push to live", "deploy", "deploy to production", "merge and deploy", or invokes /deploy. Covers pre-flight checks, merge/push, backup, server update, health checks, the owner's click-script, and rollback.
 ---
 
-# Deploy Trippy to Production
+# Deploy to Production
 
-**The procedure lives in `.claude/skills/deploy/SKILL.md`. Read that file and follow it exactly.**
+**The steps live in the owner's shared skill, `~/.claude/skills/deploy/SKILL.md` (on Windows `C:\Users\cchen362\.claude\skills\deploy\SKILL.md`). Read that file and follow it exactly.** Trippy's own facts are in `docs/ops/deploy.md`.
 
-This file used to be a byte-identical copy, which meant every change to the deploy procedure had to be made twice or the two would silently diverge. It is now a pointer so there is one deploy procedure, not two.
+If you can't read the shared file, stop and tell the owner. Don't deploy from the facts file alone.
+
+This file is a pointer, not a copy, so there is one procedure and not two that silently diverge.
