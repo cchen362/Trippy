@@ -713,9 +713,10 @@ describe('W3.2 multi-booking / multi-leg', () => {
     const tokenId = tokenFor(owner.id, ['trips:read', 'trips:write']);
     const { client, server } = await connectClient(authInfoFor(owner.id, ['trips:read', 'trips:write'], tokenId));
     try {
+      // QQQ is in no airport table, so each leg's stop still goes to the resolver (owner decision 2026-12-22 (arrival pins)).
       const legs = [
-        flightBooking({ title: 'Leg 1', startDatetime: '2099-11-02T09:00:00' }),
-        flightBooking({ title: 'Leg 2', startDatetime: '2099-11-02T13:00:00' }),
+        flightBooking({ title: 'Leg 1', startDatetime: '2099-11-02T09:00:00', destination: 'QQQ' }),
+        flightBooking({ title: 'Leg 2', startDatetime: '2099-11-02T13:00:00', destination: 'QQQ' }),
       ];
       const prepared = await client.callTool({
         name: 'prepare_draft',

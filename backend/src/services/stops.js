@@ -1,10 +1,11 @@
 import { getDb } from '../db/database.js';
 import { selectPhoto, trackDownload } from './unsplash.js';
-import { assertDayAccess, assertStopAccess, getDayGeo, listBookingsForTrip } from './trips.js';
+import { arrivalGeoForBookingRow, assertDayAccess, assertStopAccess, getDayGeo, listBookingsForTrip } from './trips.js';
 import { chainJourneyLegs } from './journeys.js';
 import { resolvePlace } from './placeResolver.js';
 import { lookupHotelDetails } from './lookups.js';
 import { countryNameFromCode } from '../utils/countries.js';
+import { airportCodeFromString, airportCoordinates, cityFromIata } from '../utils/airports.js';
 import { generatePhotoDescriptor } from './claude.js';
 import { updateBooking } from './bookings.js';
 
@@ -153,12 +154,18 @@ async function resolveLocationForStop({ day, title, input, existing = null }) {
   // is more specific evidence than the resolved city and takes priority over it for
   // bias (Plan 8 Wave 5 §5.1). Explicit caller overrides (discovery) still win first.
   const dayGeo = getDayGeo(day.id);
-  const resolutionCity = input.locationCity ?? input.city ?? dayGeo.resolutionAnchor?.label ?? dayGeo.city ?? day.city;
+  // owner decision 2026-12-22 (arrival pins): a given locationContext is the complete search context; its nulls never fall back to the day.
+  const { locationContext } = input;
+  const resolutionCity = locationContext
+    ? locationContext.city
+    : input.locationCity ?? input.city ?? dayGeo.resolutionAnchor?.label ?? dayGeo.city ?? day.city;
   // Plan 28 W3.1: `?? day.city_country` is a no-op for a real day (deriveDayGeo's
   // layer 5 already yields the seeded city_country when nothing above it is set) and
   // is the only country evidence for a provisional newTrip day, whose id is null so
   // getDayGeo returns an all-null geo.
-  const resolutionCountry = input.locationCountry ?? input.country ?? dayGeo.resolutionAnchor?.countryCode ?? dayGeo.countryCode ?? day.city_country;
+  const resolutionCountry = locationContext
+    ? locationContext.country
+    : input.locationCountry ?? input.country ?? dayGeo.resolutionAnchor?.countryCode ?? dayGeo.countryCode ?? day.city_country;
   const locationAliases = locationAliasesForInput(input);
   const inputHasCoordinates = hasCoordinates(input);
   const trustedCoordinates = inputHasCoordinates && hasTrustedCoordinateMetadata(input);
@@ -840,6 +847,10 @@ function inferBookingStop(booking) {
   }
 
   const [date, time] = booking.start_datetime.split('T');
+  // owner decision 2026-12-22 (arrival pins): a bare code the airport table lacks is searched as an airport, not as three letters.
+  const destination = booking.destination?.trim();
+  const unlistedAirport = booking.type === 'flight' && airportCodeFromString(destination) === destination
+    && destination && !airportCoordinates(destination);
   return {
     date,
     time: time.slice(0, 5),
@@ -849,7 +860,9 @@ function inferBookingStop(booking) {
     note: [booking.origin, booking.destination, booking.confirmation_ref].filter(Boolean).join(' • ') || null,
     bookingRequired: true,
     isFeatured: booking.type === 'flight',
-    locationQuery: booking.type === 'other' ? (booking.destination || booking.title) : (booking.destination || booking.origin || booking.title),
+    locationQuery: unlistedAirport
+      ? `${destination} airport`
+      : booking.type === 'other' ? (booking.destination || booking.title) : (booking.destination || booking.origin || booking.title),
     cityHint: booking.destination || booking.origin || '',
   };
 }
@@ -956,6 +969,18 @@ export async function repairTripStopLocations(userId, tripId) {
 
   let repairedCount = 0;
   for (const stop of stopsToRepair) {
+    // owner decision 2026-12-22 (arrival pins): a transport booking's stop is repaired the way booking sync resolves it, never by its day.
+    const booking = stop.booking_id ? db.prepare('SELECT * FROM bookings WHERE id = ?').get(stop.booking_id) : null;
+    if (booking && TRANSPORT_TYPES.has(booking.type) && booking.destination?.trim()) {
+      const { ok, location } = await resolveBookingStopData(booking);
+      if (ok && location.lat !== null && location.locationStatus !== 'unresolved'
+        && (location.lat !== stop.lat || location.lng !== stop.lng)) {
+        writeStopLocation(stop.id, location);
+        repairedCount += 1;
+      }
+      continue;
+    }
+
     const queryText = (stop.location_query || stop.title).trim();
     // Same derived-geography bias as create/update — city_override alone was the
     // weakest available signal; the full precedence (hotel/transit/previous-day) wins.
@@ -1048,11 +1073,39 @@ async function bookingPlaceLocation(booking) {
   };
 }
 
+const TRANSPORT_TYPES = new Set(['flight', 'train', 'bus', 'ferry']);
+
+// owner decision 2026-12-22 (arrival pins): a transport stop sits at the arrival, so its geography is the booking's, never the departure day's.
+function bookingArrivalGeo(booking) {
+  if (!TRANSPORT_TYPES.has(booking.type)) return null;
+  return arrivalGeoForBookingRow(booking, parseBookingDetails(booking));
+}
+
+// owner decision 2026-12-22 (arrival pins): a flight to a code in the airport table is pinned from the table, with no provider lookup.
+function bookingAirportLocation(booking, arrival) {
+  if (booking.type !== 'flight') return null;
+  const code = airportCodeFromString(booking.destination);
+  const coordinates = airportCoordinates(code);
+  if (!coordinates) return null;
+  const name = booking.destination.trim().slice(code.length).replace(/^\s*[-–]\s*/, '');
+  return {
+    ...coordinates,
+    coordinateSystem: 'wgs84',
+    coordinateSource: 'airport',
+    locationStatus: 'resolved',
+    locationConfidence: 0.95,
+    providerId: null,
+    resolvedName: name || cityFromIata(code) || arrival.city || code,
+    resolvedAddress: null,
+    countryCode: arrival.countryCode,
+  };
+}
+
 // Booking-driven stops fall back to the extraction's own country when the place
 // resolver (or a placeId lookup, which never reports one) didn't provide one.
 function bookingCountryCode(booking) {
   const details = parseBookingDetails(booking);
-  return details.destinationCountryCode || details.countryCode || null;
+  return bookingArrivalGeo(booking)?.countryCode || details.destinationCountryCode || details.countryCode || null;
 }
 
 // D-25-1: a booking re-save must never move a stop the user has pinned. This is
@@ -1096,20 +1149,29 @@ export async function resolveBookingStopData(booking, { day: providedDay, photoD
   // Skip bookingPlaceLocation entirely for a pinned stop — it's the only path that
   // can trigger a paid lookupHotelDetails call during a booking save (the legacy
   // backfill branch above), and a pinned stop has no use for its result anyway.
-  const placeLocation = linkedStopHoldsConfirmedLocation(existingStop)
-    ? null
-    : await bookingPlaceLocation(booking);
+  const pinned = linkedStopHoldsConfirmedLocation(existingStop);
+  const arrival = bookingArrivalGeo(booking);
+  const placeLocation = pinned ? null : await bookingPlaceLocation(booking);
+  const knownLocation = placeLocation
+    ? { ...placeLocation, countryCode: arrival?.countryCode ?? placeLocation.countryCode }
+    : (pinned || !arrival ? null : bookingAirportLocation(booking, arrival));
+  // An empty destination leaves the query on the origin or title, which the day's own context still fits.
+  const locationContext = arrival && booking.destination?.trim()
+    ? { city: arrival.city, country: arrival.countryCode }
+    : undefined;
   const resolvedLocation = await resolveLocationForStop({
     day,
     title: inferred.title,
-    input: placeLocation
-      ? { title: inferred.title, locationQuery: inferred.locationQuery, ...placeLocation }
+    input: knownLocation
+      ? { title: inferred.title, locationQuery: inferred.locationQuery, ...knownLocation }
       : {
         title: inferred.title,
         locationQuery: inferred.locationQuery,
         coordinateSource: 'booking',
+        locationContext,
       },
-    existing: existingStop,
+    // A transport booking's new pin must not inherit the country of the pin it replaces.
+    existing: arrival && knownLocation ? null : existingStop,
   });
   const location = {
     ...resolvedLocation,
@@ -1142,6 +1204,30 @@ export async function resolveBookingStopData(booking, { day: providedDay, photoD
   claimPhoto(claimedPhotoIds, photo);
 
   return { ok: true, booking, existingStop, day, inferred, location, photo };
+}
+
+// Writes a stop's location columns and nothing else; location is the camelCase shape the resolve phase returns.
+export function writeStopLocation(stopId, location) {
+  getDb().prepare(`
+    UPDATE stops
+    SET lat = ?, lng = ?, location_query = ?, resolved_name = ?, resolved_address = ?,
+        coordinate_system = ?, coordinate_source = ?, location_status = ?,
+        location_confidence = ?, provider_id = ?, country_code = ?
+    WHERE id = ?
+  `).run(
+    location.lat,
+    location.lng,
+    location.locationQuery,
+    location.resolvedName,
+    location.resolvedAddress,
+    location.coordinateSystem,
+    location.coordinateSource,
+    location.locationStatus,
+    location.locationConfidence,
+    location.providerId,
+    location.countryCode,
+    stopId,
+  );
 }
 
 export function writeBookingStop(resolved) {
