@@ -1271,13 +1271,25 @@ export function listDaysForTrip(tripId, userId, bookings = []) {
   });
 }
 
+// owner decision 2026-12-22 (arrival pins): a batch's not-yet-written bookings count toward a day's geography as they will once saved.
+// Stamped later than any stored row, and alike, as one transaction's inserts are; merged in listBookingsForTrip's order.
+const PENDING_CREATED_AT = '9999-12-31 23:59:59';
+
+function withPendingBookings(stored, pending) {
+  if (pending.length === 0) return stored;
+  const rows = pending.map((booking, index) => ({ ...booking, id: `pending:${index}`, createdAt: PENDING_CREATED_AT }));
+  const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+  const when = (booking) => booking.startDatetime || booking.endDatetime || booking.createdAt;
+  return [...stored, ...rows].sort((a, b) => compare(when(a), when(b)) || compare(a.createdAt, b.createdAt));
+}
+
 /**
  * Derives {city, countryCode} for a single day by id — loads the trip's bookings and
  * walks the day sequence up to (and including) the target date so layer 4 (previous-day
  * carry) is correct. Used by geocoding-bias callers that only have a dayId, not a full
- * pre-loaded day list (stops.js).
+ * pre-loaded day list (stops.js). `pendingBookings` (API shape) are bookings about to be written.
  */
-export function getDayGeo(dayId) {
+export function getDayGeo(dayId, { pendingBookings = [] } = {}) {
   const db = getDb();
   const targetDay = db.prepare('SELECT * FROM days WHERE id = ?').get(dayId);
   if (!targetDay) {
@@ -1291,7 +1303,7 @@ export function getDayGeo(dayId) {
     };
   }
 
-  const bookings = listBookingsForTrip(targetDay.trip_id);
+  const bookings = withPendingBookings(listBookingsForTrip(targetDay.trip_id), pendingBookings);
   // Scopes are built from ALL of the trip's days (not just the ones up to the target
   // date) — a hotel evidence match should still be able to promote via a scope defined
   // by a later day — but the fold itself only replays days up to and including the

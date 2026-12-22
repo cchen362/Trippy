@@ -437,7 +437,7 @@ export async function confirmArtifact(userId, artifactId, { tripId, bookings }) 
   const created = [];
   // Sequential — each createBooking() triggers Nominatim/Unsplash network calls downstream
   // via syncStopWithBooking; do not Promise.all to avoid stampeding external APIs.
-  for (const normalized of normalizedBookings) {
+  for (const [index, normalized] of normalizedBookings.entries()) {
     const payload = {
       type: normalized.type,
       title: normalized.title,
@@ -452,7 +452,8 @@ export async function confirmArtifact(userId, artifactId, { tripId, bookings }) 
       destinationTz: normalized.destinationTz,
       detailsJson: normalized.detailsJson,
     };
-    const booking = await createBooking(userId, tripId, payload);
+    // owner decision 2026-12-22 (arrival pins): the later bookings are not stored yet; the earlier ones already are.
+    const booking = await createBooking(userId, tripId, payload, { pendingBookings: normalizedBookings.slice(index + 1) });
     created.push(booking);
   }
 

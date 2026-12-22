@@ -208,7 +208,8 @@ export async function applyDraft({ userId, draftId, report = async () => {}, sig
     };
 
     // D-39-4: the MCP path never calls Anthropic (Plan 28 cost boundary), so a booking stop gets no photo descriptor.
-    let resolveOptions = { photoDescriptor: false, claimedPhotoIds };
+    // owner decision 2026-12-22 (arrival pins): none of the draft is written yet, so each search sees all of it.
+    let resolveOptions = { photoDescriptor: false, claimedPhotoIds, pendingBookings: normalizedBookings };
     if (newTrip) {
       const startDate = normalized.startDatetime ? normalized.startDatetime.slice(0, 10) : null;
       resolveOptions = {

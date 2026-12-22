@@ -144,7 +144,7 @@ function preserveLocationFields(input, existing) {
   };
 }
 
-async function resolveLocationForStop({ day, title, input, existing = null }) {
+async function resolveLocationForStop({ day, title, input, existing = null, pendingBookings = [] }) {
   const explicitLocationQuery = input.locationQuery ?? input.location ?? null;
   const locationQuery = (explicitLocationQuery || input.resolvedName || title || '').trim();
   // City/country bias follows the derived day geography (deriveDayGeo via getDayGeo),
@@ -153,7 +153,7 @@ async function resolveLocationForStop({ day, title, input, existing = null }) {
   // now biases geocoding correctly. The active hotel's resolutionAnchor, when present,
   // is more specific evidence than the resolved city and takes priority over it for
   // bias (Plan 8 Wave 5 §5.1). Explicit caller overrides (discovery) still win first.
-  const dayGeo = getDayGeo(day.id);
+  const dayGeo = getDayGeo(day.id, { pendingBookings });
   // owner decision 2026-12-22 (arrival pins): a given locationContext is the complete search context; its nulls never fall back to the day.
   const { locationContext } = input;
   const resolutionCity = locationContext
@@ -1130,7 +1130,8 @@ function linkedStopHoldsConfirmedLocation(existingStop) {
 // F-28-12/D-28-3) — undefined (the default, every other caller) means "look the day up
 // in the DB" as before; an explicit `null` means "this booking's date falls outside the
 // client-supplied range", which resolves the same way a missing DB row always has.
-export async function resolveBookingStopData(booking, { day: providedDay, photoDescriptor = true, claimedPhotoIds = null } = {}) {
+// owner decision 2026-12-22 (arrival pins): `pendingBookings` are the batch's unwritten bookings; only server callers supply them.
+export async function resolveBookingStopData(booking, { day: providedDay, photoDescriptor = true, claimedPhotoIds = null, pendingBookings = [] } = {}) {
   const db = getDb();
   const existingStop = db.prepare('SELECT * FROM stops WHERE booking_id = ?').get(booking.id);
   const inferred = inferBookingStop(booking);
@@ -1172,6 +1173,7 @@ export async function resolveBookingStopData(booking, { day: providedDay, photoD
       },
     // A transport booking's new pin must not inherit the country of the pin it replaces.
     existing: arrival && knownLocation ? null : existingStop,
+    pendingBookings,
   });
   const location = {
     ...resolvedLocation,
@@ -1180,7 +1182,7 @@ export async function resolveBookingStopData(booking, { day: providedDay, photoD
 
   // Photos want broad-scope imagery, so the resolved city wins when present, falling
   // back to the booking's own city hint then the raw seed — Plan 8 Wave 5 §5.1.
-  const dayGeo = getDayGeo(day.id);
+  const dayGeo = getDayGeo(day.id, { pendingBookings });
   const photo = await resolvePhotoUrl({
     title: inferred.title,
     type: inferred.type,
@@ -1375,6 +1377,6 @@ export function writeBookingStop(resolved) {
   return formatStop(row);
 }
 
-export async function syncStopWithBooking(booking) {
-  return writeBookingStop(await resolveBookingStopData(booking));
+export async function syncStopWithBooking(booking, { pendingBookings } = {}) {
+  return writeBookingStop(await resolveBookingStopData(booking, { pendingBookings }));
 }

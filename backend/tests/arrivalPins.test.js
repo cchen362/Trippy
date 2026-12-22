@@ -24,7 +24,8 @@ vi.mock('../src/services/claude.js', async (importOriginal) => ({
 }));
 
 import * as authService from '../src/services/auth.js';
-import { createTrip } from '../src/services/trips.js';
+import { createTrip, getDayGeo } from '../src/services/trips.js';
+import { confirmArtifact } from '../src/services/importer.js';
 import { createBooking, updateBooking } from '../src/services/bookings.js';
 import { repairTripStopLocations } from '../src/services/stops.js';
 import { createToken } from '../src/services/integrationTokens.js';
@@ -207,48 +208,113 @@ describe('ground transport searches by its own arrival', () => {
   });
 });
 
+// Prepares and applies a booking draft through the real MCP server; returns each booking's stop row, in draft order.
+async function applyOverMcp(args) {
+  const scopes = ['trips:read', 'trips:write'];
+  const tokenId = createToken(userId, { name: 'pins', scopes }).record.id;
+  const server = createTrippyMcpServer({
+    authInfo: { token: 'test', clientId: tokenId, scopes, extra: { userId, tokenId } },
+    appUrl: 'http://localhost:5174', publicUrl: 'http://localhost:3002/mcp',
+  });
+  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+  const client = new Client({ name: 'test-client', version: '1.0.0' });
+  await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+  try {
+    const prepared = await client.callTool({ name: 'prepare_draft', arguments: args });
+    const applied = await client.callTool({ name: 'apply_draft', arguments: { draftId: prepared.structuredContent.draftId } });
+    return applied.structuredContent.bookings.map((b) => stopOf(b.bookingId));
+  } finally {
+    await client.close();
+    await server.close();
+  }
+}
+
 describe('MCP new-trip apply', () => {
   it('biases each booking by the city the draft itself puts on its day', async () => {
-    const scopes = ['trips:read', 'trips:write'];
-    const tokenId = createToken(userId, { name: 'pins', scopes }).record.id;
-    const server = createTrippyMcpServer({
-      authInfo: { token: 'test', clientId: tokenId, scopes, extra: { userId, tokenId } },
-      appUrl: 'http://localhost:5174', publicUrl: 'http://localhost:3002/mcp',
-    });
-    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-    const client = new Client({ name: 'test-client', version: '1.0.0' });
-    await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
-    try {
-      const prepared = await client.callTool({
-        name: 'prepare_draft',
-        arguments: {
-          idempotencyKey: 'arrival-pins-new-trip',
-          target: {
-            newTrip: {
-              title: 'Asia', startDate: '2099-12-01', endDate: '2099-12-06',
-              destinations: [{ city: 'London', countryCode: 'GB' }, { city: 'Osaka', countryCode: 'JP' }],
-            },
-          },
-          bookings: [
-            { type: 'flight', title: 'Out', startDatetime: '2099-12-01T09:00:00', endDatetime: '2099-12-02T07:00:00', origin: 'LHR', destination: 'SIN', originTz: 'Europe/London', destinationTz: 'Asia/Singapore' },
-            { type: 'other', title: 'Gardens ticket', confirmationRef: 'G1', startDatetime: '2099-12-03T10:00:00', destination: 'Gardens by the Bay' },
-            { type: 'hotel', title: 'Hotel Granvia', startDatetime: '2099-12-04T15:00:00', endDatetime: '2099-12-06T11:00:00', destination: 'Hotel Granvia', destinationTz: 'Asia/Tokyo', detailsJson: { city: 'Osaka', countryCode: 'JP' } },
-            { type: 'flight', title: 'Home', startDatetime: '2099-12-06T13:00:00', endDatetime: '2099-12-06T20:00:00', origin: 'KIX', destination: 'LHR', originTz: 'Asia/Tokyo', destinationTz: 'Europe/London' },
-          ],
-          source: { kind: 'manual' },
+    const stops = await applyOverMcp({
+      idempotencyKey: 'arrival-pins-new-trip',
+      target: {
+        newTrip: {
+          title: 'Asia', startDate: '2099-12-01', endDate: '2099-12-06',
+          destinations: [{ city: 'London', countryCode: 'GB' }, { city: 'Osaka', countryCode: 'JP' }],
         },
-      });
-      const applied = await client.callTool({ name: 'apply_draft', arguments: { draftId: prepared.structuredContent.draftId } });
-      const stops = applied.structuredContent.bookings.map((b) => stopOf(b.bookingId));
+      },
+      bookings: [
+        { type: 'flight', title: 'Out', startDatetime: '2099-12-01T09:00:00', endDatetime: '2099-12-02T07:00:00', origin: 'LHR', destination: 'SIN', originTz: 'Europe/London', destinationTz: 'Asia/Singapore' },
+        { type: 'other', title: 'Gardens ticket', confirmationRef: 'G1', startDatetime: '2099-12-03T10:00:00', destination: 'Gardens by the Bay' },
+        { type: 'hotel', title: 'Hotel Granvia', startDatetime: '2099-12-04T15:00:00', endDatetime: '2099-12-06T11:00:00', destination: 'Hotel Granvia', destinationTz: 'Asia/Tokyo', detailsJson: { city: 'Osaka', countryCode: 'JP' } },
+        { type: 'flight', title: 'Home', startDatetime: '2099-12-06T13:00:00', endDatetime: '2099-12-06T20:00:00', origin: 'KIX', destination: 'LHR', originTz: 'Asia/Tokyo', destinationTz: 'Europe/London' },
+      ],
+      source: { kind: 'manual' },
+    });
 
-      expect(stops[0]).toMatchObject({ ...CHANGI, country_code: 'SG', coordinate_source: 'airport' });
-      expect(stops[3]).toMatchObject({ country_code: 'GB', coordinate_source: 'airport' });
-      expect(requests).toContainEqual({ q: 'Gardens by the Bay, Singapore', countrycodes: 'sg' });
-      expect(requests).toContainEqual({ q: 'Hotel Granvia, Osaka', countrycodes: 'jp' });
-    } finally {
-      await client.close();
-      await server.close();
-    }
+    expect(stops[0]).toMatchObject({ ...CHANGI, country_code: 'SG', coordinate_source: 'airport' });
+    expect(stops[3]).toMatchObject({ country_code: 'GB', coordinate_source: 'airport' });
+    expect(requests).toContainEqual({ q: 'Gardens by the Bay, Singapore', countrycodes: 'sg' });
+    expect(requests).toContainEqual({ q: 'Hotel Granvia, Osaka', countrycodes: 'jp' });
+  });
+});
+
+// owner decision 2026-12-22 (arrival pins): bookings that arrive together see each other before they are written.
+describe('a batch added to an existing London trip', () => {
+  const dinner = (date = '2099-05-02', overrides = {}) => ({
+    type: 'other', title: 'Dinner', startDatetime: `${date}T19:00:00`, destination: 'Sukiyabashi Jiro', ...overrides,
+  });
+  const toTokyo = () => flight({
+    title: 'JL44', startDatetime: '2099-05-01T19:00:00', endDatetime: '2099-05-02T15:00:00', origin: 'LHR', destination: 'HND',
+    originTz: 'Europe/London', destinationTz: 'Asia/Tokyo', detailsJson: { destinationCity: 'Tokyo' },
+  });
+  const kyotoHotel = () => ({
+    type: 'hotel', title: 'Hotel Granvia', startDatetime: '2099-05-02T17:00:00', endDatetime: '2099-05-04T11:00:00',
+    destination: 'Hotel Granvia', destinationTz: 'Asia/Tokyo', detailsJson: { city: 'Kyoto', countryCode: 'JP' },
+  });
+  const draft = (tripId, bookings) => ({ idempotencyKey: `batch-${tripId}`, target: { tripId }, bookings, source: { kind: 'manual' } });
+  const searchesFor = (name) => requests.filter((r) => r.q.startsWith(name));
+  // What a search on the saved day is biased by: the hotel's anchor when there is one, else the day's city.
+  const dayGeoOf = (stop) => {
+    const { city, countryCode, resolutionAnchor } = getDayGeo(stop.day_id);
+    return { city: resolutionAnchor?.label ?? city, countryCode: resolutionAnchor?.countryCode ?? countryCode };
+  };
+
+  async function confirmImport(tripId, bookings) {
+    const artifactId = 'artifact-arrival-pins';
+    getDb().prepare("INSERT INTO import_artifacts (id, user_id, trip_id, status) VALUES (?, ?, ?, 'extracted')")
+      .run(artifactId, userId, tripId);
+    const confirmed = await confirmArtifact(userId, artifactId, { tripId, bookings });
+    return confirmed.bookings.map((booking) => stopOf(booking.id));
+  }
+
+  it.each([
+    ['an MCP apply', (tripId, bookings) => applyOverMcp(draft(tripId, bookings))],
+    ['an import confirm', confirmImport],
+  ])('%s searches a dinner listed before the flight in the city the flight lands in', async (_, add) => {
+    const [dinnerStop] = await add(londonTrip(), [dinner(), toTokyo()]);
+
+    expect(searchesFor('Sukiyabashi Jiro')).toEqual([{ q: 'Sukiyabashi Jiro, Tokyo', countrycodes: 'jp' }]);
+    expect(dayGeoOf(dinnerStop)).toEqual({ city: 'Tokyo', countryCode: 'JP' });
+  });
+
+  it.each([
+    ['an MCP apply', (tripId, bookings) => applyOverMcp(draft(tripId, bookings))],
+    ['an import confirm', confirmImport],
+  ])('%s searches a next-day booking by the hotel arriving with it', async (_, add) => {
+    const [dinnerStop] = await add(londonTrip(), [dinner('2099-05-03'), toTokyo(), kyotoHotel()]);
+
+    expect(searchesFor('Sukiyabashi Jiro')).toEqual([{ q: 'Sukiyabashi Jiro, Kyoto', countrycodes: 'jp' }]);
+    expect(dayGeoOf(dinnerStop)).toEqual({ city: 'Kyoto', countryCode: 'JP' });
+  });
+
+  it('keeps the old city on a day before the landing', async () => {
+    const [dinnerStop] = await applyOverMcp(draft(londonTrip(), [dinner('2099-05-01'), toTokyo()]));
+
+    expect(searchesFor('Sukiyabashi Jiro')).toEqual([{ q: 'Sukiyabashi Jiro, London', countrycodes: 'gb' }]);
+    expect(dayGeoOf(dinnerStop)).toEqual({ city: 'London', countryCode: 'GB' });
+  });
+
+  it('leaves a booking created alone unchanged, whatever its body claims is pending', async () => {
+    await createBooking(userId, londonTrip(), { ...dinner(), pendingBookings: [toTokyo()] });
+
+    expect(searchesFor('Sukiyabashi Jiro')).toEqual([{ q: 'Sukiyabashi Jiro, London', countrycodes: 'gb' }]);
   });
 });
 
