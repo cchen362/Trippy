@@ -34,10 +34,9 @@ On the server (via ssh):
 5. Tail the container logs until startup is clean — watch specifically for migration errors and missing-env errors.
 
 ## 4. Post-deploy verification (do not skip)
-1. Hit the production URL and log in as a real user.
-2. Exercise at least: trip list loads, one trip's Plan/Map/Today tabs render, and whatever feature this deploy shipped.
-3. Check the mobile viewport if UI changed.
-4. Report: deployed commit hash, container status, what was manually verified, anything observed but not fixed (goes in the plan doc, not a hotfix).
+1. On the server: the health check answers, the container is up, and the startup logs are clean.
+2. Give the owner a short numbered click-script for production; the owner runs the browser pass. Start it with a full app restart (close, reopen, close, reopen), then cover: trip list loads, one trip's Plan/Map/Today tabs render, whatever feature this deploy shipped, and the phone layout if UI changed.
+3. Report: deployed commit hash, container status, what you checked, what waits on the owner's pass, anything observed but not fixed (goes in the plan doc, not a hotfix).
 
 ## Rollback
 If startup fails or verification breaks: `git -C ~/Trippy checkout <previous-commit>` + rebuild, restore the DB backup only if the DB was actually migrated/damaged, then report — root-cause the failure locally, never debug live on the server.
