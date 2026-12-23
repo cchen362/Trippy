@@ -12,7 +12,7 @@ function clean(value) {
 }
 
 // A flight's airport: the provider payload's IATA code, else the first standalone three-capital word of the stored string.
-function airportCode(booking, side) {
+export function airportCode(booking, side) {
   const payloadSide = side === 'origin' ? 'departure' : 'arrival';
   const fromPayload = booking.detailsJson?.providerPayload?.[payloadSide]?.airport?.iata;
   if (typeof fromPayload === 'string' && /^[A-Za-z]{3}$/.test(fromPayload.trim())) return fromPayload.trim().toUpperCase();

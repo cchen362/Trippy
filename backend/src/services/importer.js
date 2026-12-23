@@ -1,6 +1,7 @@
 import { createHash } from 'crypto';
 import { getDb } from '../db/database.js';
 import { extractBookings } from './claude.js';
+import { assertAiAllowed } from './aiAccess.js';
 import { createBooking } from './bookings.js';
 import { assertTripAccess, listBookingsForTrip, listDaysForTrip } from './trips.js';
 import { normalizeFlightDetails } from './lookups.js';
@@ -323,7 +324,7 @@ async function runExtraction(userId, artifactId, validatedFiles, tripId) {
   }));
 
   try {
-    const { extraction, model } = await extractBookings({ files: filesForClaude, tripContext });
+    const { extraction, model } = await extractBookings({ actor: userId, files: filesForClaude, tripContext });
 
     const normalizedBookings = extraction.bookings.map((b) =>
       normalizeExtractedBooking(b, {
@@ -368,6 +369,9 @@ export async function createArtifactAndExtract(userId, { tripId, inputs, force =
     }
   }
 
+  // After the reuse above, which makes no model call, and before anything is stored.
+  assertAiAllowed(userId);
+
   const db = getDb();
 
   const artifactId = db.transaction(() => {
@@ -406,6 +410,8 @@ export async function reextractArtifact(userId, artifactId) {
     text: row.kind === 'text' ? row.content.toString('utf8') : null,
     base64: row.kind !== 'text' ? row.content.toString('base64') : null,
   }));
+
+  assertAiAllowed(userId);
 
   db.prepare("UPDATE import_artifacts SET status = 'extracting' WHERE id = ?").run(artifactId);
 

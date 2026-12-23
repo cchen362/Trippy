@@ -4,12 +4,15 @@
 //
 // This module must not touch a claude.js export at load: eleven test files mock claude.js with a factory that
 // defines only a few names, so FACTS_MODEL, FACTS_PROMPT_VERSION and readDocumentFacts are read inside functions.
-// It queries the database directly and imports neither trips.js nor attachments.js (both import this module).
+// It queries the database directly and imports neither trips.js nor attachments.js directly (attachments.js imports
+// this module). aiAccess.js, which decides whether a document's reader may have it read, reaches trips.js and
+// closes an import cycle through claude.js, so nothing imported here is used while the module loads.
 
 import { createHash } from 'crypto';
 import { getDb } from '../db/database.js';
 import { config } from '../config.js';
 import { FACTS_MODEL, FACTS_PROMPT_VERSION, readDocumentFacts } from './claude.js';
+import { isAiOn } from './aiAccess.js';
 import { documentTextPages, findQuote, hasTextLayer } from './documentText.js';
 import { artifactFileKey, attachmentKey, importFileRowsOf } from './documents.js';
 import { bookingZone, isKnownZone } from './factZone.js';
@@ -25,6 +28,20 @@ const ATTACHMENT_PREFIX = 'attachment:';
 const attachmentKind = (mediaType) => (mediaType === 'application/pdf' ? 'pdf' : 'image');
 
 const parseDetails = (json) => JSON.parse(json || '{}');
+
+// Plan 43: a read that runs later is done as the person who uploaded the file (the attachment's uploader, or the
+// import's user), and as the trip's owner for a file uploaded before Trippy recorded that.
+const attachmentReader = (db, attachmentId) => db.prepare(`
+  SELECT COALESCE(a.uploaded_by_user_id, t.owner_id) AS reader
+  FROM booking_attachments a
+  JOIN bookings b ON b.id = a.booking_id
+  JOIN trips t ON t.id = b.trip_id
+  WHERE a.id = ?
+`).get(attachmentId)?.reader ?? null;
+
+const artifactReader = (db, artifactId, tripId) => db.prepare('SELECT user_id FROM import_artifacts WHERE id = ?').get(artifactId)?.user_id
+  ?? db.prepare('SELECT owner_id FROM trips WHERE id = ?').get(tripId)?.owner_id
+  ?? null;
 
 // Every document of a trip's bookings: import files of all kinds through importFileRowsOf (one file
 // backing two bookings is one document with two bookingIds), plus every attachment (one booking each).
@@ -51,6 +68,7 @@ export function listTripDocuments(tripId) {
         filename: f.filename,
         contentHash: f.content_hash,
         bookingIds: [booking.id],
+        reader: artifactReader(db, f.artifact_id, tripId),
         url: f.kind === 'text' ? null : `/api/import/artifacts/${f.artifact_id}/files/${f.position}`,
       });
     }
@@ -75,6 +93,7 @@ export function listTripDocuments(tripId) {
       filename: a.filename,
       contentHash: a.content_hash,
       bookingIds: [a.booking_id],
+      reader: attachmentReader(db, a.id),
       url: `/api/bookings/${a.booking_id}/attachments/${a.id}`,
     });
   }
@@ -264,6 +283,7 @@ function loadSource(key) {
     return {
       column: 'artifact_file_id', id, kind: row.kind, mediaType: row.media_type, bytes: row.content,
       contentHash: row.content_hash, owners, bookingId: null,
+      reader: owners.length > 0 ? artifactReader(db, row.artifact_id, owners[0].trip_id) : null,
     };
   }
   if (key.startsWith(ATTACHMENT_PREFIX)) {
@@ -277,10 +297,25 @@ function loadSource(key) {
     return {
       column: 'attachment_id', id, kind: attachmentKind(row.media_type), mediaType: row.media_type, bytes: row.content,
       contentHash: row.content_hash || createHash('sha256').update(row.content).digest('hex'),
-      owners, bookingId: row.booking_id,
+      owners, bookingId: row.booking_id, reader: attachmentReader(db, id),
     };
   }
   throw new Error(`unknown document key "${key}"`);
+}
+
+// True when the document has a complete read for the current read key.
+function isRead(doc) {
+  const column = doc.sourceType === 'artifactFile' ? 'artifact_file_id' : 'attachment_id';
+  return Boolean(doc.contentHash) && hasCompleteRead(column, doc.artifactFileId ?? doc.attachmentId, doc.contentHash);
+}
+
+// Whether a reader may have documents read, asked once per reader for the life of one pass.
+function readerGate() {
+  const known = new Map();
+  return (reader) => {
+    if (!known.has(reader)) known.set(reader, isAiOn(reader));
+    return known.get(reader);
+  };
 }
 
 const hasCompleteRead = (column, id, contentHash) => Boolean(getDb().prepare(`
@@ -296,6 +331,12 @@ export async function readOne(key, signal) {
   if (!source || source.owners.length === 0) return;
   if (hasCompleteRead(source.column, source.id, source.contentHash)) return;
 
+  // D-43-6 (Plan 43): the file is kept and left unread, with no row and no budget spent, until its reader is 'on'.
+  if (!isAiOn(source.reader)) {
+    console.log('[facts] read held key=%s', key);
+    return;
+  }
+
   const db = getDb();
   const tripId = source.owners[0].trip_id;
   const record = (fields) => insertRead(source, tripId, fields);
@@ -308,6 +349,7 @@ export async function readOne(key, signal) {
 
   const trip = db.prepare('SELECT start_date, end_date FROM trips WHERE id = ?').get(tripId);
   const result = await readDocumentFacts({
+    actor: source.reader,
     document: {
       kind: source.kind,
       mediaType: source.mediaType,
@@ -412,18 +454,20 @@ function insertRead(source, tripId, { model, status, error = null, stopReason = 
 // Every document of every trip with no complete read for its current read key, kicked through the one
 // kick. A document whose last read failed is included: D-37-1 re-reads a failed read, and this once-per-
 // process-start pass is the only retry. A restart mid-read heals the same way, and so does a backfill.
-export function requeueUnreadDocuments() {
+// Plan 43: a document whose reader is not 'on' is left alone; with `reader`, only that person's documents are
+// queued, which is what turning AI back on does.
+export function requeueUnreadDocuments({ reader } = {}) {
   if (!config.documentFactsEnabled) return 0;
+  const mayRead = readerGate();
   const keys = [];
   for (const { id } of getDb().prepare('SELECT id FROM trips').all()) {
     for (const doc of listTripDocuments(id)) {
-      const column = doc.sourceType === 'artifactFile' ? 'artifact_file_id' : 'attachment_id';
-      const sourceId = doc.artifactFileId ?? doc.attachmentId;
-      if (!doc.contentHash || !hasCompleteRead(column, sourceId, doc.contentHash)) keys.push(doc.key);
+      if (reader !== undefined && doc.reader !== reader) continue;
+      if (!isRead(doc) && mayRead(doc.reader)) keys.push(doc.key);
     }
   }
   kickDocumentReads(keys);
-  console.log('[facts] boot pass queued=%d', keys.length);
+  console.log('[facts] %s queued=%d', reader === undefined ? 'boot pass' : 'resume', keys.length);
   return keys.length;
 }
 
@@ -434,7 +478,8 @@ export function requeueUnreadDocuments() {
 // The facts of a trip, grouped by booking. A document shows the facts of its LATEST complete read under
 // any model or prompt version, so facts do not vanish while a re-read is pending (D-37-1), and each
 // fact shows under every booking that owns its document (D-38-3). Bookings with no facts are omitted.
-// `readsPending` counts this trip's documents queued or in flight right now.
+// `readsPending` counts this trip's documents queued or in flight right now; `readsHeld` lists the unread ones
+// that are waiting because their reader's AI is off (Plan 43).
 //
 // A fact whose document names no zone is served with its booking's zone (tzSource 'booking', D-37-10),
 // derived here and never stored; each booking gets its own copy of the fact because one document can back
@@ -471,9 +516,14 @@ export function listTripFacts(tripId, { days = [] } = {}) {
   };
 
   const byBooking = new Map();
+  const mayRead = readerGate();
+  const readsHeld = [];
   let readsPending = 0;
   for (const doc of listTripDocuments(tripId)) {
     if (registry.has(doc.key)) readsPending += 1;
+    else if (config.documentFactsEnabled && !isRead(doc) && !mayRead(doc.reader)) {
+      readsHeld.push({ key: doc.key, bookingIds: doc.bookingIds });
+    }
     const column = doc.sourceType === 'artifactFile' ? 'artifact_file_id' : 'attachment_id';
     const read = latestRead[column].get(doc.artifactFileId ?? doc.attachmentId);
     if (!read) continue;
@@ -510,5 +560,6 @@ export function listTripFacts(tripId, { days = [] } = {}) {
   return {
     bookings: [...byBooking].map(([bookingId, facts]) => ({ bookingId, facts })),
     readsPending,
+    readsHeld,
   };
 }

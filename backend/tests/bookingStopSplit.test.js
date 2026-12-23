@@ -78,7 +78,7 @@ describe('bus and ferry bookings default into the Plan (D-40-34)', () => {
       });
       expect(booking.show_in_itinerary).toBe(1);
 
-      const resolved = await resolveBookingStopData(booking);
+      const resolved = await resolveBookingStopData(booking, { actor: userId });
       expect(resolved.ok).toBe(true);
       expect(writeBookingStop(resolved)).toBeTruthy();
       const row = getDb().prepare('SELECT type FROM stops WHERE booking_id = ?').get(booking.id);
@@ -98,7 +98,7 @@ describe('resolveBookingStopData / writeBookingStop split', () => {
   it('resolves and writes a stop for a hotel booking inside trip dates', async () => {
     const booking = writeBookingRow(tripId, hotelInput());
 
-    const resolved = await resolveBookingStopData(booking);
+    const resolved = await resolveBookingStopData(booking, { actor: userId });
     expect(resolved.ok).toBe(true);
     expect(resolved.day.date).toBe('2026-05-01');
 
@@ -117,7 +117,7 @@ describe('resolveBookingStopData / writeBookingStop split', () => {
       endDatetime: '2026-06-16T11:00:00',
     }));
 
-    const resolved = await resolveBookingStopData(booking);
+    const resolved = await resolveBookingStopData(booking, { actor: userId });
     expect(resolved).toMatchObject({ ok: false, reason: 'no_day_for_date' });
 
     const stop = writeBookingStop(resolved);
@@ -129,7 +129,7 @@ describe('resolveBookingStopData / writeBookingStop split', () => {
     const booking = writeBookingRow(tripId, hotelInput({ showInItinerary: false }));
     expect(booking.show_in_itinerary).toBe(0);
 
-    const resolved = await resolveBookingStopData(booking);
+    const resolved = await resolveBookingStopData(booking, { actor: userId });
     expect(resolved).toMatchObject({ ok: false, reason: 'not_shown_in_itinerary' });
 
     const stop = writeBookingStop(resolved);
@@ -139,7 +139,7 @@ describe('resolveBookingStopData / writeBookingStop split', () => {
 
   it('is transaction-safe: a throw after writeBookingStop leaves no stop row persisted', async () => {
     const booking = writeBookingRow(tripId, hotelInput());
-    const resolved = await resolveBookingStopData(booking);
+    const resolved = await resolveBookingStopData(booking, { actor: userId });
 
     const db = getDb();
     expect(() => {
@@ -156,10 +156,10 @@ describe('resolveBookingStopData / writeBookingStop split', () => {
     const bookingA = writeBookingRow(tripId, hotelInput());
     const bookingB = writeBookingRow(tripId, hotelInput());
 
-    const resolvedA = await resolveBookingStopData(bookingA);
+    const resolvedA = await resolveBookingStopData(bookingA, { actor: userId });
     const stopA = writeBookingStop(resolvedA);
 
-    const stopBFormatted = await syncStopWithBooking(bookingB);
+    const stopBFormatted = await syncStopWithBooking(bookingB, { actor: userId });
     expect(stopBFormatted).toBeTruthy();
 
     const rowA = getDb().prepare('SELECT * FROM stops WHERE booking_id = ?').get(bookingA.id);

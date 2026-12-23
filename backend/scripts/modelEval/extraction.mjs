@@ -11,7 +11,8 @@
 //     redact request/response text in the record; the raw input never lands in a run file.
 // One JSON line per fixture goes to data/model-eval/runs/extraction/<profile>/<timestamp>.jsonl.
 //
-// D-30-7: no database is imported or opened; the only external call is the Anthropic Messages API.
+// D-30-7: the only database opened is a throwaway copy of the dev DB, read to name the actor every model call needs
+// (Plan 43) and deleted at the end; the only external call is the Anthropic Messages API.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -19,6 +20,7 @@ import { installRecorder, recordFixture } from './lib/recorder.mjs';
 import {
   FIXTURES_DIR, PRIVATE_DIR, parseArgs, openRunFile, buildRecord, runPool, filterItems, printProgress,
 } from './lib/runner.mjs';
+import { adminActor, makeCopy, removeCopy } from './lib/dbCopy.mjs';
 import { getProfile, toServiceProfile, assertControlIsLive } from './profiles.mjs';
 import { installExtractionPromptVariant } from './lib/extractionPromptVariants.mjs';
 
@@ -90,11 +92,14 @@ async function main() {
     `(${privateCount} private), concurrency ${args.concurrency}, --max-usd ${args.maxUsd}`,
   );
   if (profile.promptVariant) console.log(`prompt variant: ${profile.promptVariant}`);
-  console.log('D-30-7: this script imports no database; only the Anthropic API is called.');
+  console.log('D-30-7: a throwaway DB copy names the actor; only the Anthropic API is called.');
+  const handle = await makeCopy(WORKLOAD);
+  const actor = adminActor();
 
   async function runOne(fixture) {
     const recorded = await recordFixture(
       () => extractBookings({
+        actor,
         files: fixture.files,
         contextText: fixture.contextText ?? null,
         tripContext: fixture.tripContext ?? null,
@@ -120,11 +125,16 @@ async function main() {
     return record;
   }
 
-  const summary = await runPool(fixtures, runOne, {
-    concurrency: args.concurrency,
-    maxUsd: args.maxUsd,
-    onRecord: printProgress,
-  });
+  let summary;
+  try {
+    summary = await runPool(fixtures, runOne, {
+      concurrency: args.concurrency,
+      maxUsd: args.maxUsd,
+      onRecord: printProgress,
+    });
+  } finally {
+    removeCopy(handle);
+  }
 
   console.log(`\nrun file: ${runFile.path}`);
   console.log(`done ${summary.done}/${summary.total}, spent $${summary.spent.toFixed(4)}`);

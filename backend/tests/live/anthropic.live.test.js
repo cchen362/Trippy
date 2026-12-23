@@ -15,9 +15,10 @@
 //   $env:LIVE_ANTHROPIC='1'; npx vitest run tests/live
 //   Remove-Item Env:LIVE_ANTHROPIC
 
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { deflateSync } from 'node:zlib';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import Anthropic from '@anthropic-ai/sdk';
@@ -30,6 +31,9 @@ import { extractPdfPages, findQuote } from '../../src/services/documentText.js';
 import {
   PROPOSE_ITINERARY_CHANGES_TOOL, SEARCH_DISCOVERY_CATALOGUE_TOOL, CHECK_TRIP_HEALTH_TOOL,
 } from '../../src/services/copilotTools.js';
+import { initDb, getDb } from '../../src/db/database.js';
+import { runMigrations } from '../../src/db/migrations.js';
+import * as authService from '../../src/services/auth.js';
 
 const KNOWN_BLOCK_TYPES = new Set(['text', 'thinking', 'redacted_thinking', 'tool_use']);
 
@@ -90,8 +94,21 @@ function expectUsableResponse(response, profile) {
 
 describe.skipIf(process.env.LIVE_ANTHROPIC !== '1')('live Anthropic smoke (Plan 30 W1, opt-in)', () => {
   let client;
+  // Plan 43: the service functions make a call for a person only, so the smoke has a throwaway database with one user.
+  let tmpDir;
+  let actor;
 
-  beforeAll(() => {
+  afterAll(() => {
+    getDb().close();
+    rmSync(tmpDir, { recursive: true });
+  });
+
+  beforeAll(async () => {
+    tmpDir = mkdtempSync(join(tmpdir(), 'trippy-live-'));
+    initDb(join(tmpDir, 'live.db'));
+    await runMigrations();
+    actor = authService.setup('live-smoke', 'password123', 'Live Smoke').user.id;
+
     expect(config.anthropicApiKey, 'ANTHROPIC_API_KEY must be set in backend/.env').toBeTruthy();
     client = new Anthropic({ apiKey: config.anthropicApiKey });
   });
@@ -116,6 +133,7 @@ describe.skipIf(process.env.LIVE_ANTHROPIC !== '1')('live Anthropic smoke (Plan 
 
   it('extraction through the real extractBookings: schema-constrained JSON mapped to the app shape', async () => {
     const { extraction, model, usage } = await extractBookings({
+      actor,
       files: [{ kind: 'text', content: 'Flight CA 421, Beijing PEK to Chengdu CTU, 3 April 2027 08:30-11:55. Booking ref ABC123.' }],
     });
 
@@ -151,7 +169,7 @@ describe.skipIf(process.env.LIVE_ANTHROPIC !== '1')('live Anthropic smoke (Plan 
 
   it('descriptor through the real generatePhotoDescriptor returns a usable descriptor', async () => {
     const result = await generatePhotoDescriptor({
-      title: 'Wuhou Shrine', resolvedName: 'Wuhou Shrine Museum', city: 'Chengdu', country: 'China', type: 'sight',
+      actor, title: 'Wuhou Shrine', resolvedName: 'Wuhou Shrine Museum', city: 'Chengdu', country: 'China', type: 'sight',
     });
 
     expect(result).not.toBeNull();
@@ -203,6 +221,7 @@ describe.skipIf(process.env.LIVE_ANTHROPIC !== '1')('live Anthropic smoke (Plan 
   it('document facts through the real readDocumentFacts: a two-page PDF reads into quoted facts (Plan 37)', async () => {
     const bytes = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '..', 'fixtures', 'documentText', 'hotel-kanade-2p.pdf'));
     const result = await readDocumentFacts({
+      actor,
       document: { kind: 'pdf', mediaType: 'application/pdf', content: bytes.toString('base64') },
       context: {
         bookings: [{

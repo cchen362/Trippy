@@ -6,7 +6,7 @@
 // Both go through kickBackgroundGeneration, so there is one mechanism: the D-33-1 registry,
 // the generation pipeline, and per-category verification are shared and never duplicated.
 // The kick lives here rather than in copilotGrounding.js because trips.js calls the pre-warm,
-// and copilotGrounding.js imports trips.js; this module imports neither.
+// and copilotGrounding.js imports trips.js; this module imports neither directly.
 import {
   findDestination,
   getOrCreateDestination,
@@ -17,6 +17,7 @@ import {
 } from '../db/discoveryCatalogue.js';
 import { runCatalogueGeneration, getRunningGeneration } from './discoveryGeneration.js';
 import { countryNameFromCode } from '../utils/countries.js';
+import { isAiOn } from './aiAccess.js';
 
 // Fires the exact generation pipeline routes/discovery.js's /discover handler uses (via
 // services/discoveryGeneration.js), detached from whatever triggered it: nothing awaits it and
@@ -29,7 +30,7 @@ import { countryNameFromCode } from '../utils/countries.js';
 // runCatalogueGeneration call sit in one synchronous stretch (no await between them), which
 // is what makes check-then-start atomic. Row creation is legitimately generation's job, so
 // the kick is allowed to mint the discovery_destinations row.
-export function kickBackgroundGeneration(db, { cityKey, countryCode, label, useExclusions }) {
+export function kickBackgroundGeneration(db, { actor, cityKey, countryCode, label, useExclusions }) {
   const key = `${cityKey}|${countryCode}`;
 
   (async () => {
@@ -48,6 +49,7 @@ export function kickBackgroundGeneration(db, { cityKey, countryCode, label, useE
       : label.trim().toLowerCase();
 
     await runCatalogueGeneration(db, {
+      actor,
       destinationRow,
       claudeDestination,
       useExclusions,
@@ -72,7 +74,10 @@ export function kickBackgroundGeneration(db, { cityKey, countryCode, label, useE
 //     Nominatim pacer inside placeResolver.js already serialises verification.
 // scopes: listTripScopes() rows ({ label, countryCode, canonicalKey, ... }). Returns the
 // `cityKey|countryCode` keys it kicked. Nothing here is awaited and nothing throws back.
-export function prewarmTripScopes(db, scopes, { tripId } = {}) {
+export function prewarmTripScopes(db, scopes, { tripId, actor } = {}) {
+  // D-43-6 (Plan 43): the trip is saved as always; nothing is generated for a person who is not 'on'.
+  if (!isAiOn(actor)) return [];
+
   const kicked = [];
   const seen = new Set();
 
@@ -103,6 +108,7 @@ export function prewarmTripScopes(db, scopes, { tripId } = {}) {
     // D-35-3: the kick site. Stale (active places stored) generates with exclusions and
     // merges, like the route's stale refresh; a never-generated scope has nothing to exclude.
     kickBackgroundGeneration(db, {
+      actor,
       cityKey,
       countryCode,
       label: scope.label,

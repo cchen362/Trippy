@@ -21,12 +21,14 @@ import importRoutes from './routes/imports.js';
 import integrationRoutes from './routes/integrations.js';
 import lookupRoutes from './routes/lookups.js';
 import mapRoutes from './routes/map.js';
+import aiRoutes from './routes/ai.js';
 import shareRoutes from './routes/share.js';
 import stopRoutes from './routes/stops.js';
 import tripRoutes from './routes/trips.js';
 import { createMcpRouter } from './routes/mcp.js';
 import { installShutdownHandlers } from './shutdown.js';
 import { requeueUnreadDocuments, stopDocumentReads } from './services/documentFacts.js';
+import { startAiLockSweep } from './services/aiAccess.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -59,6 +61,7 @@ app.use(cookieParser());
 
 app.use('/api/health', healthRoutes);
 app.use('/api/integrations', integrationRoutes);
+app.use('/api/ai', aiRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/trips', tripRoutes);
 app.use('/api/trips', collaborationRoutes);
@@ -94,6 +97,9 @@ async function start() {
     if (adminUser) seedIfEmpty(adminUser.id);
   }
 
+  // D-43-9 (Plan 43): stamps anyone already inside a lock, now and hourly, before any background read starts.
+  const stopAiLockSweep = startAiLockSweep();
+
   // D-37-3 (Plan 37): the boot pass queues every document with no complete read; the kick returns at once, so it never delays listen.
   if (config.documentFactsEnabled) requeueUnreadDocuments();
 
@@ -106,6 +112,7 @@ async function start() {
   installShutdownHandlers({
     server,
     closeDb: async () => {
+      stopAiLockSweep();
       // F-37-19: a read in flight is aborted and settled before the database closes, never left to meet a closed handle.
       await stopDocumentReads();
       if (app.locals.mcpHandler) await app.locals.mcpHandler.close();

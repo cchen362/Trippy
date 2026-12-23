@@ -48,7 +48,8 @@ export async function planRepair(db, targets = ARRIVAL_PIN_TARGETS) {
       }
 
       const booking = db.prepare('SELECT * FROM bookings WHERE id = ?').get(row.booking_id);
-      const resolved = await resolveBookingStopData(booking);
+      // No photo descriptor: this repair writes the pin only, and runs for no signed-in person.
+      const resolved = await resolveBookingStopData(booking, { photoDescriptor: false });
       if (!resolved.ok) throw new Error(`${target.title}: cannot be resolved (${resolved.reason}) — refusing`);
 
       const { location } = resolved;

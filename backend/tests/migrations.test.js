@@ -94,9 +94,9 @@ describe('migrations', () => {
     // (mcp_drafts), 035 (mcp_upload_tickets), 036
     // (copilot_message_notice), 037 (copilot_message_reply_to), 038
     // (document_facts), 039 (copilot_message_client_tz), 040
-    // (copilot_proposal_summary), 041 (mcp_itinerary_drafts), and 042
-    // (stop_done_at).
-    expect(count.c).toBe(42);
+    // (copilot_proposal_summary), 041 (mcp_itinerary_drafts), 042
+    // (stop_done_at), and 043 (ai_region_lock).
+    expect(count.c).toBe(43);
   });
 
   it('adds the nullable stop tick column (D-41-7)', () => {

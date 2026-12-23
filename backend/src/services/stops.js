@@ -7,6 +7,7 @@ import { lookupHotelDetails } from './lookups.js';
 import { countryNameFromCode } from '../utils/countries.js';
 import { airportCodeFromString, airportCoordinates, cityFromIata } from '../utils/airports.js';
 import { generatePhotoDescriptor } from './claude.js';
+import { isAiOn } from './aiAccess.js';
 import { updateBooking } from './bookings.js';
 
 function parseJson(value, fallback) {
@@ -362,7 +363,7 @@ const EMPTY_PHOTO = { url: null, photoId: null, attribution: null, photoQuery: n
 // Plan 10 D6: photo stability — a stored photo survives every field change EXCEPT
 // title or type. Never re-fetch a stored selection merely to render it (Unsplash
 // cost discipline).
-async function resolvePhotoUrl({ title, type, city, countryCode, resolvedName, photoQuery, sceneType, excludeIds = [], existing, useDescriptor = true }) {
+async function resolvePhotoUrl({ actor, title, type, city, countryCode, resolvedName, photoQuery, sceneType, excludeIds = [], existing, useDescriptor = true }) {
   if (existing !== undefined) {
     return {
       url: existing?.url ?? null,
@@ -382,10 +383,11 @@ async function resolvePhotoUrl({ title, type, city, countryCode, resolvedName, p
   let effectiveQuery = photoQuery;
   let effectiveScene = sceneType;
   // D-39-4: useDescriptor false skips the Haiku call and falls through to the query chain below.
-  if (useDescriptor && (!effectiveQuery || !effectiveQuery.trim())) {
+  // D-43-6 (Plan 43): so does a person who is not 'on'; the stop is saved with a photo found by name.
+  if (useDescriptor && (!effectiveQuery || !effectiveQuery.trim()) && isAiOn(actor)) {
     try {
       const descriptor = await generatePhotoDescriptor({
-        title, resolvedName, city, country: countryNameFromCode(countryCode), type,
+        actor, title, resolvedName, city, country: countryNameFromCode(countryCode), type,
       });
       if (descriptor) {
         effectiveQuery = descriptor.photoQuery;
@@ -474,6 +476,7 @@ export async function resolveCreateStopData(userId, dayId, input, { photoDescrip
   const dayGeo = getDayGeo(day.id);
   const excludeIds = [...getTripPhotoIds(day.trip_id), ...(claimedPhotoIds ?? [])];
   const photo = await resolvePhotoUrl({
+    actor: userId,
     title,
     type,
     // Photos want broad-scope imagery, so the resolved city (not the anchor) — Plan 8 Wave 5 §5.1.
@@ -602,6 +605,7 @@ export async function resolveUpdateStopData(userId, stopId, input, { photoDescri
   const titleChanged = input.title !== undefined && normalizeText(title) !== normalizeText(existing.title);
   const photo = shouldRefreshPhoto
     ? await resolvePhotoUrl({
+      actor: userId,
       title,
       type,
       // Photos want broad-scope imagery, so the resolved city (not the anchor) — Plan 8 Wave 5 §5.1.
@@ -921,6 +925,7 @@ export async function backfillTripPhotos(userId, tripId) {
     // Photos want broad-scope imagery, so the resolved city (not the anchor) — Plan 8 Wave 5 §5.1.
     const dayGeo = getDayGeo(s.day_id);
     const photo = await resolvePhotoUrl({
+      actor: userId,
       title: s.title,
       type: s.type,
       city: dayGeo.city ?? s.city,
@@ -972,7 +977,7 @@ export async function repairTripStopLocations(userId, tripId) {
     // owner decision 2026-12-22 (arrival pins): a transport booking's stop is repaired the way booking sync resolves it, never by its day.
     const booking = stop.booking_id ? db.prepare('SELECT * FROM bookings WHERE id = ?').get(stop.booking_id) : null;
     if (booking && TRANSPORT_TYPES.has(booking.type) && booking.destination?.trim()) {
-      const { ok, location } = await resolveBookingStopData(booking);
+      const { ok, location } = await resolveBookingStopData(booking, { actor: userId });
       if (ok && location.lat !== null && location.locationStatus !== 'unresolved'
         && (location.lat !== stop.lat || location.lng !== stop.lng)) {
         writeStopLocation(stop.id, location);
@@ -1131,7 +1136,7 @@ function linkedStopHoldsConfirmedLocation(existingStop) {
 // in the DB" as before; an explicit `null` means "this booking's date falls outside the
 // client-supplied range", which resolves the same way a missing DB row always has.
 // owner decision 2026-12-22 (arrival pins): `pendingBookings` are the batch's unwritten bookings; only server callers supply them.
-export async function resolveBookingStopData(booking, { day: providedDay, photoDescriptor = true, claimedPhotoIds = null, pendingBookings = [] } = {}) {
+export async function resolveBookingStopData(booking, { actor, day: providedDay, photoDescriptor = true, claimedPhotoIds = null, pendingBookings = [] } = {}) {
   const db = getDb();
   const existingStop = db.prepare('SELECT * FROM stops WHERE booking_id = ?').get(booking.id);
   const inferred = inferBookingStop(booking);
@@ -1184,6 +1189,7 @@ export async function resolveBookingStopData(booking, { day: providedDay, photoD
   // back to the booking's own city hint then the raw seed — Plan 8 Wave 5 §5.1.
   const dayGeo = getDayGeo(day.id, { pendingBookings });
   const photo = await resolvePhotoUrl({
+    actor,
     title: inferred.title,
     type: inferred.type,
     city: dayGeo.city || inferred.cityHint || day.city,
@@ -1377,6 +1383,6 @@ export function writeBookingStop(resolved) {
   return formatStop(row);
 }
 
-export async function syncStopWithBooking(booking, { pendingBookings } = {}) {
-  return writeBookingStop(await resolveBookingStopData(booking, { pendingBookings }));
+export async function syncStopWithBooking(booking, { actor, pendingBookings } = {}) {
+  return writeBookingStop(await resolveBookingStopData(booking, { actor, pendingBookings }));
 }

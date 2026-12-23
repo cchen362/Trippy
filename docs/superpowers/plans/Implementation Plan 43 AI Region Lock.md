@@ -1,6 +1,6 @@
 # Implementation Plan 43 — AI Region Lock
 
-**Status:** 2026-12-24 — **WRITTEN AND RULED. The owner ruled Q-43-1 … Q-43-3 as recommended on 2026-12-24 (D-43-7 … D-43-9, §3). On the same day he approved where each piece sits on screen and a mockup before the screens are built (D-43-10, §2.6). W1 and W2 are next and may run side by side. No code, no migration, nothing deployed.** D-43-1 … D-43-10 are in §2.1, §3 and `docs/DECISIONS.md`; W1 stamps the code markers.
+**Status:** 2026-12-24 — **WRITTEN AND RULED. The owner ruled Q-43-1 … Q-43-3 as recommended on 2026-12-24 (D-43-7 … D-43-9, §3). On the same day he approved where each piece sits on screen and a mockup before the screens are built (D-43-10, §2.6). W1 (the lock, backend) is COMPLETE and verified on 2026-12-24, merged to `main` locally, not pushed and not deployed. W2 (the mockup) runs on its own branch; W3 waits for the owner's approval of it. Migration 043 is applied on the dev database only.** D-43-1 … D-43-10 are in §2.1, §3 and `docs/DECISIONS.md`, and marked in the code.
 
 **Origin.** Owner, 2026-12-24: "Anthropic has a strict policy about providing services to China... I certainly do not want to get banned just because I ask co-pilot for something while on the road in China." After the options were laid out he chose a switch over a second AI provider, and asked that it turn itself on for the trip and stay locked "so nobody can accidentally switch it off and risk the ban".
 
@@ -76,6 +76,8 @@ Read from the code at `17b3a4d` and from the public policy pages on 2026-12-24.
 - **F-43-16.** On the Shanghai-then-Japan example, 8 February resolves to Japan (the Tokyo hotel that night, layer 2), so "the day you leave" is not a China day by the ladder and needs its own rule.
 - **F-43-17.** `users` has `id, username, password_hash, display_name, is_admin, created_at` and nothing else (migration 001). The next free migration is **043**.
 - **F-43-18.** The account window is `components/common/UserAccountButton.jsx` on `ModalShell`, which does not close on a tap outside (Plan 18 D1).
+- **F-43-22** (W1, 2026-12-24). How a leg's country is read at either end. The first of these that answers wins: the stored code (`originCountryCode` / `destinationCountryCode`); the flight lookup's own airport country (`providerPayload.departure` or `.arrival` `.airport.countryCode`); the country of the end's stored zone (`origin_tz` / `destination_tz`, `countryCodeFromZone`, the D-40-28 rule); for a flight, its IATA code in a new table of the 807 airports in the thirteen places (`backend/src/utils/unsupportedAirports.json`, Wikidata, CC0, written by `backend/scripts/generateUnsupportedAirports.mjs`); the stored city or place text when it is a country's name ("Hong Kong"). All nine transport legs in the production copy of 2026-12-23 hold both zones, so the zone answers today. The airport table is there because a flight typed by hand or sent over MCP can hold a bare "HKG" and nothing else: Trippy's own airport list has no Hong Kong or Macau airport, and `geo-tz` places Macau's coordinates in Hong Kong and Aden's in Riyadh.
+- **F-43-23** (W1, 2026-12-24). A day's zone is not always the clock of the day's country. `countryZone('CN')` is `null` because the platform lists two zones for China, so a Shanghai day with no hotel, landing or pin takes the previous day's zone (`deriveDayZone`, step 6). After a day in Los Angeles that is Los Angeles time, and 3 February in Shanghai would start 16 hours late. The lock therefore uses a zone only when it belongs to the locked place, and treats any other as unknown (§2.2: the widest span). This holds for every rule, a country-less day beside a locked date (rule 3) included.
 
 **The screens at 375 × 812** (the dev app, Chengdu – Chongqing trip, 2026-12-24)
 - **F-43-19.** A trip screen has no free row. The header holds the back link, the title and four buttons (expenses, people, edit, admin), and the title is already cut to "Chen…". On Plan, the date strip, the Add place and Discover buttons and the day heading follow, and the first stop begins a little over halfway down the screen. Logistics opens on its heading and the two import buttons.
@@ -208,6 +210,23 @@ The MCP path is not gated, because it makes no model call; a document uploaded o
 ## 4. Waves
 
 ### W1 — The lock (backend)
+
+**Status:** COMPLETE 2026-12-24. Merged to `main` locally, not pushed, not deployed.
+
+- **Suite:** 73 files, 1,848 tests passed; the 7 paid live tests are skipped unless asked for.
+- **The gate, by hand:** with the gate taken out of one function at a time, `tests/aiRegionLock.test.js` failed each time on that function's own test and on the one-client test; restored, 37 of 37 pass.
+- **Production copy** (nightly backup of 2026-12-23): 043 added one `_migrations` row and its columns and changed nothing else; all three users read `on`. The windows of its three China trips and the absence of any for Taiwan, Malaysia and London are right. A person's state costs 7 ms with six trips.
+- **Live, on the dev server, with every outgoing request logged:** `qa_second` with a Shanghai trip dated today made no Anthropic request across a co-pilot turn, an import, a Discovery open of a never-generated city, a stop add and a document upload, before and after a server restart. `cchen`'s co-pilot answered while `qa_second` was locked. An unlocked `qa_second` made a request for each of the five jobs, so the log does see them. Deleting the trip led to `paused`; `resume` answered 409 while locked and, once unlocked, read the held document (11 facts).
+- **Not tested live:** two people on one trip, and an upload over MCP. Both are covered by the suite.
+
+**What the build settled beyond the text above.** Additive, for W3 to read:
+- The status object also carries `lockedUntilDate` (the first date without a lock), and each window `startDate` and `endDate`, so a screen never works a date out from an instant. `upcoming` lists windows per trip; the lock itself merges them across trips.
+- A refusal is HTTP 423 with `{ error, code: 'ai_paused', ai }`; a refused resume is 409 with `code: 'ai_locked'`.
+- Discovery ends with `{ type: 'done', cached: true, notice: 'ai_paused', ai }` when it has stored places, else `{ type: 'error', code: 'ai_paused', message, ai }`. "Find more places" always gets the second.
+- `GET /facts` returns `readsHeld: [{ key, bookingIds }]`, the documents waiting for AI, beside `readsPending`.
+- Rule 4 also counts a leg dated outside the trip's own days.
+- An import already read before is still served from the store while paused, because it makes no model call.
+- A trip with no country anywhere cannot lock. The status names such trips in `tripsWithoutCountry`.
 
 **Orchestrator:** Opus 5.6 at high effort, because one model call that misses the gate defeats the plan and the per-person attribution of background work is easy to get wrong. One Sonnet 5.6 subagent writes the backend and its tests; the orchestrator itself traces every path in F-43-8 against the finished code. No frontend file changes.
 

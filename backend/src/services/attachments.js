@@ -52,7 +52,7 @@ export function listAttachments(userId, bookingId) {
 // responsible for their own access check — this function does not call
 // assertBookingAccess, since the MCP path re-asserts access itself against the
 // ticket's stored userId rather than a request-scoped one.
-export function writeAttachment(bookingId, { mediaType, filename, contentBuffer, source }) {
+export function writeAttachment(bookingId, { mediaType, filename, contentBuffer, source, uploadedBy }) {
   const db = getDb();
 
   const { count } = db.prepare('SELECT COUNT(*) as count FROM booking_attachments WHERE booking_id = ?').get(bookingId);
@@ -80,10 +80,10 @@ export function writeAttachment(bookingId, { mediaType, filename, contentBuffer,
   const contentHash = createHash('sha256').update(contentBuffer).digest('hex');
 
   const row = db.prepare(`
-    INSERT INTO booking_attachments (booking_id, media_type, filename, size_bytes, content, content_hash, source)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
+    INSERT INTO booking_attachments (booking_id, media_type, filename, size_bytes, content, content_hash, source, uploaded_by_user_id)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     RETURNING id, booking_id, media_type, filename, size_bytes, content_hash, source, created_at
-  `).get(bookingId, mediaType, filename || null, sizeBytes, contentBuffer, contentHash, source);
+  `).get(bookingId, mediaType, filename || null, sizeBytes, contentBuffer, contentHash, source, uploadedBy ?? null);
 
   // D-37-3 (Plan 37): the one kick for manual and MCP uploads alike — reads are channel-blind and deferred, so an MCP request never waits on or pays for a model call (R-2), and a kick made inside the MCP caller's transaction runs only after it commits.
   kickDocumentReads([attachmentKey(row.id)]);
@@ -99,7 +99,7 @@ export function addAttachment(userId, bookingId, { mediaType, filename, content 
   }
 
   const contentBuffer = Buffer.from(content, 'base64');
-  return writeAttachment(bookingId, { mediaType, filename, contentBuffer, source: 'manual' });
+  return writeAttachment(bookingId, { mediaType, filename, contentBuffer, source: 'manual', uploadedBy: userId });
 }
 
 export function findAttachmentByHash(bookingId, contentHash) {

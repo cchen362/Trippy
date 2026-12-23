@@ -1054,7 +1054,7 @@ export function createTrip(userId, input, { prewarmDiscovery = true } = {}) {
   });
 
   const tripId = create();
-  if (prewarmDiscovery) prewarmTripScopes(db, listTripScopes(tripId), { tripId });
+  if (prewarmDiscovery) prewarmTripScopes(db, listTripScopes(tripId), { tripId, actor: userId });
   return getTripDetail(tripId, userId);
 }
 
@@ -1098,9 +1098,6 @@ export function updateTrip(userId, tripId, input) {
       reconcileTripScopes(db, tripId, newPairs);
     });
     reconcile();
-    // D-35-3: the scope-save path. Kicked once the reconcile has committed; scopes already
-    // fresh or generating are skipped inside, so re-saving an unchanged chip list costs nothing.
-    prewarmTripScopes(db, listTripScopes(tripId), { tripId });
   }
 
   let newEndDate = existingRow.end_date;
@@ -1184,6 +1181,12 @@ export function updateTrip(userId, tripId, input) {
   `).run(
     title, travellers, JSON.stringify(interestTags), pace, newStartDate, newEndDate, summaryCurrency, tripId,
   );
+
+  // D-35-3: the scope-save path. Kicked once the reconcile has committed, and after the date edit so the
+  // AI region lock reads the trip as saved; scopes already fresh or generating are skipped inside.
+  if (input.destinations !== undefined) {
+    prewarmTripScopes(db, listTripScopes(tripId), { tripId, actor: userId });
+  }
 
   return getTripDetail(tripId, userId);
 }

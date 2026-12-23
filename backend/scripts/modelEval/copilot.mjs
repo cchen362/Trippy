@@ -360,7 +360,7 @@ async function runScenario(scenario, { profile, profileName, seeded, userId }) {
     return result;
   };
   const toolExecutors = {
-    search_discovery_catalogue: wrap('search_discovery_catalogue', (input) => searchDiscoveryCatalogue(tripDetail, input)),
+    search_discovery_catalogue: wrap('search_discovery_catalogue', (input) => searchDiscoveryCatalogue(tripDetail, input, { actor: userId })),
     check_trip_health: wrap('check_trip_health', (input) => ({ findings: runTripHealthChecks(tripDetail, input || {}) })),
   };
 
@@ -373,7 +373,7 @@ async function runScenario(scenario, { profile, profileName, seeded, userId }) {
     res = new RecordingResponse({ turnStart: Date.now(), abortAfterFirstText: Boolean(scenario.abortAfterFirstText) });
     const req = new EventEmitter();
     fullText = await streamCopilotResponse(
-      conversation, itineraryContext, res, req, undefined, toolExecutors, reportTurnMetrics, null, toServiceProfile(profile),
+      userId, conversation, itineraryContext, res, req, undefined, toolExecutors, reportTurnMetrics, null, toServiceProfile(profile),
     );
     return fullText;
   });
@@ -447,7 +447,7 @@ function dryRun({ scenarios, seeded, userId, db }) {
     console.log('\nExecutor probes (real searchDiscoveryCatalogue, no model call):');
     for (const [key, destination] of probes) {
       const detail = getTripDetail(seeded[key].tripId, userId);
-      const result = await searchDiscoveryCatalogue(detail, { destination });
+      const result = await searchDiscoveryCatalogue(detail, { destination }, { actor: userId });
       console.log(`  trip ${key} search "${destination}" -> ${result.catalogueState}, ${result.places.length} places`);
     }
     for (const [key, input] of [['A', {}], ['A', { dayId: seeded.A.dayIds[2] }], ['B', {}]]) {

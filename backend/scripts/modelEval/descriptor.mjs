@@ -10,12 +10,14 @@
 // lib/descriptorContractVariants.mjs after the recorder, so the run file stores the request actually sent and the raw
 // answer, and each record's `extra.broadQuery` holds the broadQuery the model wrote. claude.js is unchanged.
 //
-// D-30-7: no database is imported or opened; the only external call is the Anthropic Messages API.
+// D-30-7: the only database opened is a throwaway copy of the dev DB, read to name the actor every model call needs
+// (Plan 43) and deleted at the end; the only external call is the Anthropic Messages API.
 
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { installRecorder, recordFixture } from './lib/recorder.mjs';
 import { FIXTURES_DIR, parseArgs, openRunFile, buildRecord, runPool, filterItems, printProgress } from './lib/runner.mjs';
+import { adminActor, makeCopy, removeCopy } from './lib/dbCopy.mjs';
 import { getProfile, toServiceProfile, assertControlIsLive } from './profiles.mjs';
 import { installDescriptorContractVariant, rawBroadQuery } from './lib/descriptorContractVariants.mjs';
 
@@ -43,12 +45,14 @@ async function main() {
     `concurrency ${args.concurrency}, --max-usd ${args.maxUsd}`,
   );
   if (profile.promptVariant) console.log(`prompt variant: ${profile.promptVariant}`);
-  console.log('D-30-7: this script imports no database; only the Anthropic API is called.');
+  console.log('D-30-7: a throwaway DB copy names the actor; only the Anthropic API is called.');
+  const handle = await makeCopy(WORKLOAD);
+  const actor = adminActor();
 
   async function runOne(place) {
     const { id, title, resolvedName, city, country, type } = place;
     const recorded = await recordFixture(
-      () => generatePhotoDescriptor({ title, resolvedName, city, country, type, profile: serviceProfile }),
+      () => generatePhotoDescriptor({ actor, title, resolvedName, city, country, type, profile: serviceProfile }),
     );
     const record = buildRecord({
       workload: WORKLOAD,
@@ -64,11 +68,16 @@ async function main() {
     return record;
   }
 
-  const summary = await runPool(places, runOne, {
-    concurrency: args.concurrency,
-    maxUsd: args.maxUsd,
-    onRecord: printProgress,
-  });
+  let summary;
+  try {
+    summary = await runPool(places, runOne, {
+      concurrency: args.concurrency,
+      maxUsd: args.maxUsd,
+      onRecord: printProgress,
+    });
+  } finally {
+    removeCopy(handle);
+  }
 
   console.log(`\nrun file: ${runFile.path}`);
   console.log(`done ${summary.done}/${summary.total}, spent $${summary.spent.toFixed(4)}`);

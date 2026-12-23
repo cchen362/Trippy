@@ -353,9 +353,9 @@ The cause: `SIN` was searched in London and pinned to a tattoo shop in Bromley, 
 
 `backend/scripts/arrivalPinRepair.js` corrects the two stored pins. Rehearsed on a production copy on 2026-12-22: two stops changed, every other row identical, second run a no-op. Applied in production on 2026-12-22 after the deploy of `018aad3`: the same two stops changed, and no other stop differed from the backup. The project `.env` overrides a `DB_PATH` set in the shell, so to rehearse on a copy, run it from a folder whose own `.env` names the copy.
 
-### AI region lock — owner rulings (2026-12-24, Plan 43, pre-implementation)
+### AI region lock — owner rulings (2026-12-24, Plan 43)
 
-Anthropic's Supported Regions Policy (effective 2026-11-12) excludes use by anyone physically in a place it does not list, and names no exception for a visitor. The owner will not risk the account over a co-pilot question asked on a trip. Switching provider was considered and set aside: OpenAI and Google's Gemini API leave out mainland China, Hong Kong and Macau under the same kind of rule, and a Qwen co-pilot is a project of its own for trips he rarely makes. **Not built yet.** Design and waves: `docs/superpowers/plans/Implementation Plan 43 AI Region Lock.md`.
+Anthropic's Supported Regions Policy (effective 2026-11-12) excludes use by anyone physically in a place it does not list, and names no exception for a visitor. The owner will not risk the account over a co-pilot question asked on a trip. Switching provider was considered and set aside: OpenAI and Google's Gemini API leave out mainland China, Hong Kong and Macau under the same kind of rule, and a Qwen co-pilot is a project of its own for trips he rarely makes. The backend is built (W1, 2026-12-24, not deployed); the screens are W2 and W3. The rule lives in `backend/src/services/aiAccess.js`. Design and waves: `docs/superpowers/plans/Implementation Plan 43 AI Region Lock.md`.
 
 - **D-43-1: the pause starts by itself and has no off switch while it lasts.** It is worked out from the trip's days, never from a setting.
 - **D-43-2: it follows people.** Everyone on the trip (owner and every collaborator) is locked across all their trips; a user who is not on that trip is not affected. Trippy cannot tell who travels, so it assumes everyone on a trip does.
@@ -367,5 +367,10 @@ Anthropic's Supported Regions Policy (effective 2026-11-12) excludes use by anyo
 - **D-43-8: a booked leg that departs from or arrives in such a place locks that date**, so a layover is covered without anyone remembering to pause.
 - **D-43-9: a lock that has started always ends with the question**, including when the trip is deleted, its dates are moved or a country is corrected. No edit turns AI straight back on.
 - **D-43-10: the pause adds nothing permanent to a trip screen.** At 375px a trip screen has no free row (the title is already cut beside four buttons). Every paused state takes the place of the AI action it stands for (the co-pilot's message box, the import paste box, Discovery's notice slot, a document's "Reading…" row) or sits on a sheet with room (Edit trip, the account sheet); Plan, Today, Logistics and Map look the same locked as unlocked, but for a paused mark on the co-pilot button. The week-before reminder is a sheet shown once per window, not a line on the trip. The owner approves a mockup before the screens are built.
+
+Settled while building W1 (2026-12-24):
+- **A trip's clock is trusted only when it is the locked place's own clock** (F-43-23). A Shanghai day can carry the previous country's time zone, which would start the lock up to 16 hours late. Any other zone locks the date for as long as it exists anywhere on Earth. The cost is up to a day more of pause at each end; do not trade it back for precision.
+- **There is no "system" caller.** Every model call names a user, background work included. A document is read as the person who uploaded it, an import file as its importer, and a file older than migration 043 as the trip's owner. The evaluation scripts act as the copied database's admin and are refused while that person is locked.
+- **A country Trippy does not know cannot lock.** A trip with no country anywhere stays `on` and is named in the status, so a screen can ask. Pausing by hand (D-43-5) covers it.
 
 The lock covers Trippy's own model calls only. An MCP client, Claude Code or the Claude app run from the owner's device is his own use and outside it.

@@ -7,6 +7,7 @@ import { assertTripAccess, suggestCountryForDestinationText } from '../services/
 import { runCatalogueGeneration, getRunningGeneration } from '../services/discoveryGeneration.js';
 import { requeuePendingVerification } from '../services/discoveryVerify.js';
 import { DISCOVERY_CATEGORIES } from '../services/claude.js';
+import { aiStatusFor, aiPausedMessage } from '../services/aiAccess.js';
 import {
   getOrCreateDestination,
   findDestination,
@@ -133,6 +134,10 @@ router.post('/:tripId/discover', requireTripAccess, async (req, res, next) => {
     const claudeDestinationBase = destination.trim().toLowerCase();
     const cacheKey = canonicalGeoKey(destination);
 
+    // Worked out once per request: a person who is not 'on' is served from the store only (D-43-6, Plan 43).
+    const ai = aiStatusFor(req.user.id);
+    const aiOn = ai.state === 'on';
+
     // Plan 26 W4.8 (F-26-33) — the no-country decision table, in order. A destination is
     // NEVER created without a human confirming its country; the geocoder is consulted only
     // to pre-fill a control the human must still confirm, never to decide.
@@ -172,7 +177,9 @@ router.post('/:tripId/discover', requireTripAccess, async (req, res, next) => {
         const countryCodedRows = listCountryCodedRows(db, cacheKey);
         if (countryCodedRows.length === 1) {
           normalizedCountryCode = countryCodedRows[0].country_code; // case 2 — silent adoption
-        } else {
+        // While AI is off, a city with no stored row has nothing a confirmed country could unlock, so it goes on to
+        // the paused answer below with no geocoder call.
+        } else if (aiOn || countryCodedRows.length > 1) {
           // case 3 (0 or >1 rows): always decline. suggestedCountryCode is a pre-fill only —
           // countryCodeFromName first (free, no network), then the geocoder's raw answer
           // regardless of locationStatus (suggestCountryForDestinationText's whole point is
@@ -229,6 +236,23 @@ router.post('/:tripId/discover', requireTripAccess, async (req, res, next) => {
         destination: destination.trim(),
         suggestedCountryCode: countryRequiredSuggestion,
       });
+      return res.end();
+    }
+
+    // D-43-6 (Plan 43): stored places are served as usual; nothing is created, generated or joined.
+    if (!aiOn) {
+      const storedRow = findDestination(db, cacheKey, normalizedCountryCode);
+      const storedPlaces = storedRow ? listActivePlaces(db, storedRow.id) : [];
+      if (!more && storedPlaces.length > 0) {
+        console.log('[discover] served stored, ai paused destination=%s places=%d', storedRow.id, storedPlaces.length);
+        if (isCatalogueFresh(storedRow, storedPlaces)) requeuePendingVerification(db, storedRow.id);
+        for (const cat of groupPlaceRowsByCategory(storedPlaces, prefs)) {
+          write({ type: 'category', category: cat.category, items: cat.items });
+        }
+        write({ type: 'done', cached: true, notice: 'ai_paused', ai });
+      } else {
+        write({ type: 'error', code: 'ai_paused', message: aiPausedMessage(ai), ai });
+      }
       return res.end();
     }
 
@@ -472,6 +496,7 @@ router.post('/:tripId/discover', requireTripAccess, async (req, res, next) => {
       // Started without await: runCatalogueGeneration registers its D-33-1 entry synchronously,
       // before its first await, so the registry already answers progress() right after this call.
       const generation = runCatalogueGeneration(db, {
+        actor: req.user.id,
         destinationRow,
         claudeDestination,
         useExclusions: isMerge,

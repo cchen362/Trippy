@@ -175,7 +175,7 @@ export async function createBooking(userId, tripId, input, { pendingBookings } =
     finalizeExpenseCreate(preparedCost, expenseId);
   }
 
-  await syncStopWithBooking(row, { pendingBookings });
+  await syncStopWithBooking(row, { actor: userId, pendingBookings });
   return formatBooking(row, expenseSummary);
 }
 
@@ -231,7 +231,7 @@ export async function updateBooking(userId, bookingId, input) {
     bookingId,
   );
 
-  await syncStopWithBooking(row);
+  await syncStopWithBooking(row, { actor: userId });
   // Editing a booking never changes its expense linkage — the caller already holds
   // an accurate expenseSummary from its last list/detail load, so this response
   // doesn't need to recompute it.

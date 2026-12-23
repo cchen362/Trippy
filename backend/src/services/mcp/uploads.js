@@ -180,6 +180,7 @@ export function consumeUploadTicket(ticketId, { body, contentType }) {
         filename: null,
         contentBuffer: body_,
         source: 'mcp',
+        uploadedBy: ticket.userId,
       });
     } catch (err) {
       if (err.code === 'attachment_limit') {

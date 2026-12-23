@@ -300,7 +300,7 @@ describe('POST /trips/:tripId/discover — cache hit', () => {
       { category: 'architecture', items: [{ name: 'Opera House', description: 'A French colonial theatre.', lat: null, lng: null }] },
       { category: 'wellness', items: [{ name: 'Quan Su Spa', description: 'A day spa.', lat: null, lng: null }] },
     ];
-    mockDiscoverDestination.mockImplementation(async (d, existingTitles, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, d, existingTitles, onCategory) => {
       missing.forEach((cat) => onCategory(cat));
       return missing;
     });
@@ -309,7 +309,7 @@ describe('POST /trips/:tripId/discover — cache hit', () => {
 
     expect(error).toBeUndefined();
     expect(mockDiscoverDestination).toHaveBeenCalledOnce();
-    const exclusionList = mockDiscoverDestination.mock.calls[0][1];
+    const exclusionList = mockDiscoverDestination.mock.calls[0][2];
     expect(exclusionList.length).toBeGreaterThan(0);
     expect(exclusionList).toEqual(expect.arrayContaining(['Hanoi culture spot', 'Hanoi food spot']));
 
@@ -335,7 +335,7 @@ describe('POST /trips/:tripId/discover — cache hit', () => {
 
 describe('POST /trips/:tripId/discover — cache miss', () => {
   it('calls discoverDestination and stores result in the discovery catalogue', async () => {
-    mockDiscoverDestination.mockImplementation(async (dest, existingTitles, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, dest, existingTitles, onCategory) => {
       FAKE_CATEGORIES.forEach((cat) => onCategory(cat));
       return FAKE_CATEGORIES;
     });
@@ -346,7 +346,7 @@ describe('POST /trips/:tripId/discover — cache miss', () => {
 
     expect(error).toBeUndefined();
     expect(mockDiscoverDestination).toHaveBeenCalledOnce();
-    expect(mockDiscoverDestination.mock.calls[0][0]).toBe('Tokyo, Japan (JP)');
+    expect(mockDiscoverDestination.mock.calls[0][1]).toBe('Tokyo, Japan (JP)');
 
     const doneEvent = events.find((e) => e.type === 'done');
     expect(doneEvent?.cached).toBe(false);
@@ -375,7 +375,7 @@ describe('POST /trips/:tripId/discover — cache miss', () => {
       `INSERT INTO stops (day_id, title) VALUES (?, 'Fushimi Inari')`,
     ).run(dayId);
 
-    mockDiscoverDestination.mockImplementation(async (dest, existingTitles, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, dest, existingTitles, onCategory) => {
       FAKE_CATEGORIES.forEach((cat) => onCategory(cat));
       return FAKE_CATEGORIES;
     });
@@ -386,7 +386,7 @@ describe('POST /trips/:tripId/discover — cache miss', () => {
 
     expect(error).toBeUndefined();
     expect(mockDiscoverDestination).toHaveBeenCalledOnce();
-    const exclusionList = mockDiscoverDestination.mock.calls[0][1];
+    const exclusionList = mockDiscoverDestination.mock.calls[0][2];
     expect(exclusionList).toEqual([]);
   });
 });
@@ -402,7 +402,7 @@ describe('POST /trips/:tripId/discover — expired cache', () => {
     seedPlace(dest.id, { category: 'culture', name: 'Old result' });
 
     const freshCategories = [{ category: 'culture', items: [{ name: 'New result', description: 'A newly generated spot.', lat: null, lng: null }] }];
-    mockDiscoverDestination.mockImplementation(async (d, existingTitles, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, d, existingTitles, onCategory) => {
       freshCategories.forEach((cat) => onCategory(cat));
       return freshCategories;
     });
@@ -453,7 +453,7 @@ describe('POST /trips/:tripId/discover — expired cache', () => {
       const dest = seedDestination({ cityKey: 'sendai', displayName: 'Sendai', lastGeneratedAt: staleTime });
       seedPlace(dest.id, { category: 'culture', name: 'Old' });
 
-      mockDiscoverDestination.mockImplementation(async (d, existingTitles, onCategory) => {
+      mockDiscoverDestination.mockImplementation(async (_actor, d, existingTitles, onCategory) => {
         const cats = [{ category: 'culture', items: [{ name: 'New', description: 'A newly generated spot.', lat: null, lng: null }] }];
         cats.forEach((cat) => onCategory(cat));
         return cats;
@@ -484,7 +484,7 @@ describe('POST /trips/:tripId/discover — merge-on-refresh', () => {
       { category: 'culture', items: [{ name: 'Nijo Castle', description: 'A castle with painted sliding doors and creaky nightingale floors.', lat: 35.0, lng: 135.7 }] },
       { category: 'nightlife', items: [{ name: 'Pontocho Alley', description: 'A narrow lantern-lit alley of riverside restaurants.', lat: 35.0, lng: 135.7 }] },
     ];
-    mockDiscoverDestination.mockImplementation(async (d, existingTitles, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, d, existingTitles, onCategory) => {
       freshCategories.forEach((cat) => onCategory(cat));
       return freshCategories;
     });
@@ -495,7 +495,7 @@ describe('POST /trips/:tripId/discover — merge-on-refresh', () => {
     expect(mockDiscoverDestination).toHaveBeenCalledOnce();
 
     // Exclusions passed to Claude are the already-stored names (dedupe), not "more:true"
-    const exclusionList = mockDiscoverDestination.mock.calls[0][1];
+    const exclusionList = mockDiscoverDestination.mock.calls[0][2];
     expect(exclusionList).toEqual(expect.arrayContaining(['Kinkakuji', 'Ramen Alley']));
 
     // Stream contract for a stale refresh: stored breadth is streamed up front
@@ -533,7 +533,7 @@ describe('POST /trips/:tripId/discover — merge-on-refresh', () => {
     const dest = seedDestination({ cityKey: 'nagasaki', displayName: 'Nagasaki', lastGeneratedAt: expiredTime });
     seedPlace(dest.id, { category: 'culture', name: 'Kinkakuji', generatedAt: '2020-01-01T00:00:00.000Z' });
 
-    mockDiscoverDestination.mockImplementation(async (d, existingTitles, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, d, existingTitles, onCategory) => {
       const cats = [{ category: 'culture', items: [{ name: 'Glover Garden', description: 'A hillside garden of preserved merchant houses.', lat: null, lng: null }] }];
       cats.forEach((cat) => onCategory(cat));
       return cats;
@@ -555,7 +555,7 @@ describe('POST /trips/:tripId/discover — merge-on-refresh', () => {
   });
 
   it('stamps generatedAt on a brand-new destination (true first generation, no prior row)', async () => {
-    mockDiscoverDestination.mockImplementation(async (d, existingTitles, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, d, existingTitles, onCategory) => {
       FAKE_CATEGORIES.forEach((cat) => onCategory(cat));
       return FAKE_CATEGORIES;
     });
@@ -602,7 +602,7 @@ describe('destination key normalization', () => {
 
 describe('POST /trips/:tripId/discover — more:true (append mode)', () => {
   it('behaves like a normal first generation when no destination catalogue exists', async () => {
-    mockDiscoverDestination.mockImplementation(async (dest, existingTitles, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, dest, existingTitles, onCategory) => {
       FAKE_CATEGORIES.forEach((cat) => onCategory(cat));
       return FAKE_CATEGORIES;
     });
@@ -629,7 +629,7 @@ describe('POST /trips/:tripId/discover — more:true (append mode)', () => {
       { category: 'culture', items: [{ name: 'Nijo Castle', description: 'A castle with painted sliding doors and creaky nightingale floors.', lat: 35.0, lng: 135.7 }] },
       { category: 'nightlife', items: [{ name: 'Pontocho Alley', description: 'A narrow lantern-lit alley of riverside restaurants.', lat: 35.0, lng: 135.7 }] },
     ];
-    mockDiscoverDestination.mockImplementation(async (d, existingTitles, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, d, existingTitles, onCategory) => {
       newCategories.forEach((cat) => onCategory(cat));
       return newCategories;
     });
@@ -638,7 +638,7 @@ describe('POST /trips/:tripId/discover — more:true (append mode)', () => {
 
     expect(error).toBeUndefined();
     expect(mockDiscoverDestination).toHaveBeenCalledOnce();
-    const exclusionList = mockDiscoverDestination.mock.calls[0][1];
+    const exclusionList = mockDiscoverDestination.mock.calls[0][2];
     expect(exclusionList).toEqual(expect.arrayContaining(['Kinkakuji', 'Ramen Alley']));
 
     const categoryEvents = events.filter((e) => e.type === 'category');
@@ -726,7 +726,7 @@ describe('POST /trips/:tripId/discover — show more against a full catalogue (W
       }
     }
 
-    mockDiscoverDestination.mockImplementation(async (d, existingTitles, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, d, existingTitles, onCategory) => {
       const cats = [{ category: 'wellness', items: [{ name: 'Quiet Onsen', description: 'A small neighbourhood bathhouse.' }] }];
       cats.forEach((cat) => onCategory(cat));
       return cats;
@@ -752,7 +752,7 @@ describe('POST /trips/:tripId/discover — country-qualified destinations', () =
 
     // Now discover Georgetown, Malaysia — should be a cache MISS (distinct
     // destination row) even though an unqualified "Georgetown" already exists.
-    mockDiscoverDestination.mockImplementation(async (d, existingTitles, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, d, existingTitles, onCategory) => {
       const cats = [{ category: 'culture', items: [{ name: 'Fort Cornwallis', description: 'A star fort at the mouth of the Prai river.', lat: null, lng: null }] }];
       cats.forEach((cat) => onCategory(cat));
       return cats;
@@ -764,7 +764,7 @@ describe('POST /trips/:tripId/discover — country-qualified destinations', () =
     expect(mockDiscoverDestination).toHaveBeenCalledOnce();
     // Exclusions for the MY catalogue must NOT include the unqualified catalogue's items —
     // they are entirely separate destinations sharing only a city name.
-    const exclusionList = mockDiscoverDestination.mock.calls[0][1];
+    const exclusionList = mockDiscoverDestination.mock.calls[0][2];
     expect(exclusionList).toEqual([]);
 
     const doneEvent = events.find((e) => e.type === 'done');
@@ -784,7 +784,7 @@ describe('POST /trips/:tripId/discover — country-qualified destinations', () =
   });
 
   it('composes the country into the string sent to Claude but not into the cache key', async () => {
-    mockDiscoverDestination.mockImplementation(async (dest, existingTitles, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, dest, existingTitles, onCategory) => {
       FAKE_CATEGORIES.forEach((cat) => onCategory(cat));
       return FAKE_CATEGORIES;
     });
@@ -792,7 +792,7 @@ describe('POST /trips/:tripId/discover — country-qualified destinations', () =
     const { error } = await callDiscover({ destination: 'Chengdu', countryCode: 'CN' });
 
     expect(error).toBeUndefined();
-    const claudeDestinationArg = mockDiscoverDestination.mock.calls[0][0];
+    const claudeDestinationArg = mockDiscoverDestination.mock.calls[0][1];
     expect(claudeDestinationArg.toLowerCase()).toContain('chengdu');
     expect(claudeDestinationArg.toLowerCase()).toContain('cn');
 
@@ -1027,7 +1027,7 @@ describe('POST /trips/:tripId/discover — no-country decision table (Plan 26 W4
   it('invariant: no path (case 1, 2, or 3, with any geocoder outcome) ever creates a discovery_destinations row with country_code = ""', async () => {
     // Case 2 with a resolved country-coded row to adopt from.
     seedDestination({ cityKey: 'resolvedcity', countryCode: 'SG', displayName: 'Resolved City', lastGeneratedAt: nowSql() });
-    mockDiscoverDestination.mockImplementation(async (dest, existingTitles, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, dest, existingTitles, onCategory) => {
       FAKE_CATEGORIES.forEach((cat) => onCategory(cat));
       return FAKE_CATEGORIES;
     });
@@ -1317,7 +1317,7 @@ describe('POST /trips/:tripId/discover — generation limit', () => {
       `INSERT INTO discovery_generation_daily (destination_id, utc_date, count) VALUES (?, '2020-01-01', 3)`,
     ).run(dest.id);
 
-    mockDiscoverDestination.mockImplementation(async (d, existingTitles, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, d, existingTitles, onCategory) => {
       FAKE_CATEGORIES.forEach((cat) => onCategory(cat));
       return FAKE_CATEGORIES;
     });
@@ -1335,7 +1335,7 @@ describe('POST /trips/:tripId/discover — generation limit', () => {
   });
 
   it('increments the daily counter on each successful generation and does not generate a 4th time within one test-driven day', async () => {
-    mockDiscoverDestination.mockImplementation(async (d, existingTitles, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, d, existingTitles, onCategory) => {
       const cats = [{ category: 'culture', items: [{ name: `Spot ${Math.random()}`, description: 'd' }] }];
       cats.forEach((cat) => onCategory(cat));
       return cats;
@@ -1426,7 +1426,7 @@ describe('POST /trips/:tripId/discover — single-flight generation (Plan 33)', 
     const gates = categories.map(() => deferred());
     const landed = categories.map(() => deferred());
     const started = deferred();
-    mockDiscoverDestination.mockImplementation(async (dest, existingTitles, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, dest, existingTitles, onCategory) => {
       started.resolve();
       for (let i = 0; i < categories.length; i += 1) {
         await gates[i].promise;
@@ -1715,7 +1715,7 @@ describe('POST /trips/:tripId/discover — single-flight generation (Plan 33)', 
     const leader = startDiscover({ destination: 'Kyoto', countryCode: 'JP' });
     await gen.started;
 
-    const result = await searchDiscoveryCatalogue(await tripService.getTripDetail(tripId, userId), { destination: 'Kyoto' });
+    const result = await searchDiscoveryCatalogue(await tripService.getTripDetail(tripId, userId), { destination: 'Kyoto' }, { actor: userId });
     expect(result.catalogueState).toBe('generating');
 
     await gen.land(0);
@@ -1731,7 +1731,7 @@ describe('POST /trips/:tripId/discover — single-flight generation (Plan 33)', 
   it('a co-pilot kick and a route request for the same destination share one generation (co-pilot first)', async () => {
     const gen = controlledGeneration();
 
-    const result = await searchDiscoveryCatalogue(await tripService.getTripDetail(tripId, userId), { destination: 'Kyoto' });
+    const result = await searchDiscoveryCatalogue(await tripService.getTripDetail(tripId, userId), { destination: 'Kyoto' }, { actor: userId });
     expect(result.catalogueState).toBe('generating');
     await gen.started;
 
@@ -1960,7 +1960,7 @@ describe('POST /api/discovery/places/:placeId/report', () => {
 
 describe('verification worker — failure isolation', () => {
   it('a resolvePlace throw for one item leaves that item unverified without affecting others or the SSE response', async () => {
-    mockDiscoverDestination.mockImplementation(async (d, existingTitles, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, d, existingTitles, onCategory) => {
       const cats = [{
         category: 'culture',
         items: [
@@ -2053,7 +2053,7 @@ describe('pollution invariant', () => {
       interestTags: ['nightlife'], pace: 'relaxed', travellers: 4,
     }).trip;
 
-    mockDiscoverDestination.mockImplementation(async (d, existingTitles, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, d, existingTitles, onCategory) => {
       FAKE_CATEGORIES.forEach((cat) => onCategory(cat));
       return FAKE_CATEGORIES;
     });
@@ -2069,7 +2069,7 @@ describe('pollution invariant', () => {
     getDb().prepare('DELETE FROM discovery_destinations').run();
     getDb().prepare('DELETE FROM discovery_generation_daily').run();
     mockDiscoverDestination.mockClear();
-    mockDiscoverDestination.mockImplementation(async (d, existingTitles, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, d, existingTitles, onCategory) => {
       FAKE_CATEGORIES.forEach((cat) => onCategory(cat));
       return FAKE_CATEGORIES;
     });

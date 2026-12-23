@@ -3,10 +3,14 @@ import { config } from '../config.js';
 import { PROPOSE_ITINERARY_CHANGES_TOOL, SEARCH_DISCOVERY_CATALOGUE_TOOL, CHECK_TRIP_HEALTH_TOOL } from './copilotTools.js';
 import { normaliseForMatch } from './documentText.js';
 import { BOOKING_DETAILS } from './bookingDetails.js';
+import { assertAiAllowed } from './aiAccess.js';
 
 let _client = null;
 
-function getClient() {
+// The one way to an Anthropic client, so no model call is made for a person who may not have one (D-43-1, Plan 43).
+// Asked on every call, never cached: the answer changes with the clock and the trip.
+function getClient(actor) {
+  assertAiAllowed(actor);
   if (!_client) _client = new Anthropic({ apiKey: config.anthropicApiKey });
   return _client;
 }
@@ -590,8 +594,8 @@ export function toAppExtraction(value) {
 // non-streaming Claude call. files: [{ kind: 'text'|'image'|'pdf', mediaType, content }]
 // where content is a UTF-8 string for 'text' and base64 (no data-URI prefix) otherwise.
 // profile (optional): request settings override for the evaluation harness; defaults to live.
-export async function extractBookings({ files, contextText, tripContext, profile = profileFor('extraction') }) {
-  const client = getClient();
+export async function extractBookings({ actor, files, contextText, tripContext, profile = profileFor('extraction') }) {
+  const client = getClient(actor);
 
   const todayIso = new Date().toISOString().slice(0, 10);
   let contextBlock = `Today's date: ${todayIso}.`;
@@ -919,10 +923,10 @@ export function sanitizeGeneratedAliases(aliases, name) {
 // Streams discovery results as NDJSON. Calls onCategory({ category, items }) for each
 // completed line as Claude generates it. Returns the full accumulated results array for caching.
 // profile (optional): request settings override for the evaluation harness; defaults to live.
-export async function discoverDestination(destination, existingStopTitles = [], onCategory, profile = profileFor('discovery')) {
+export async function discoverDestination(actor, destination, existingStopTitles = [], onCategory, profile = profileFor('discovery')) {
   console.log('[discover] destination=%s existingStops=%d', destination, existingStopTitles.length);
 
-  const client = getClient();
+  const client = getClient(actor);
 
   const existingLine = existingStopTitles.length > 0
     ? `\nAlready shown or in itinerary — do not suggest these or close variants:\n${existingStopTitles.map((t) => `- ${t}`).join('\n')}`
@@ -1110,10 +1114,10 @@ Rules:
 // breaks the D-34-1 schema contract) is caught and returns null so the
 // caller falls through to resolvedName+city. Nothing is repaired: no fence stripping, no truncation; a query past the 8-word guidance is logged and sent as written (D-34-12).
 // profile (optional): request settings override for the evaluation harness; defaults to live.
-export async function generatePhotoDescriptor({ title, resolvedName, city, country, type, profile = profileFor('descriptor') }) {
+export async function generatePhotoDescriptor({ actor, title, resolvedName, city, country, type, profile = profileFor('descriptor') }) {
+  // Outside the try: a refusal or a missing actor must reach the caller, never read as "no descriptor".
+  const client = getClient(actor);
   try {
-    const client = getClient();
-
     const contextParts = [
       resolvedName || title,
       city,
@@ -1333,13 +1337,15 @@ function factsProviderError(err, signal) {
 // Returns { outcome, stopReason, category, error, detail, value, usage, totalMs, model } where outcome is
 // complete | refused | truncated | invalid | error and usage is { inputTokens, outputTokens } or null.
 // Never logs the document, a quote or a fact.
-export async function readDocumentFacts({ document, context, profile = profileFor('facts'), signal }) {
+export async function readDocumentFacts({ actor, document, context, profile = profileFor('facts'), signal }) {
   const request = buildFactsRequest(profile, { context, document });
   const started = Date.now();
 
+  // Outside the try: a refusal is not a provider error and must not be recorded as a failed read.
+  const client = getClient(actor);
   let message;
   try {
-    message = await getClient().messages.create(request, signal ? { signal } : undefined);
+    message = await client.messages.create(request, signal ? { signal } : undefined);
   } catch (err) {
     const error = factsProviderError(err, signal);
     console.warn('[facts] read not usable', { outcome: 'error', error, stopReason: null });
@@ -1394,12 +1400,12 @@ export const COPILOT_PING_INTERVAL_MS = 8000;
 // follows a proposal (D-30-9) is part of assistantText, so the saved row carries the prose and
 // the operations together. When the turn's last proposal attempt was not accepted, operations are
 // that attempt's, so the stored row is 'invalid' and agrees with what the model told the traveller.
-// Keeping persistence in the route (not here) is why claude.js stays DB-free; when persistTurn is
+// Keeping persistence in the route (not here) is why claude.js writes nothing itself; when persistTurn is
 // absent (unit tests) the Wave 1 { operations }-only event is emitted so the protocol still
 // round-trips.
 //
 // toolExecutors (optional, Plan 12 Wave 1): { [toolName]: async (input) => resultObject },
-// injected by the route the same way as persistTurn — this file stays DB-free, the route owns
+// injected by the route the same way as persistTurn — this file holds no query of its own, the route owns
 // what a query tool actually does (catalogue reads, trip-health checks, etc).
 //
 // turnInfo (optional): { messageId, checkProposal }, owned by the route. messageId is the saved
@@ -1407,13 +1413,13 @@ export const COPILOT_PING_INTERVAL_MS = 8000;
 // { type: 'turn', messageId }, right after flushHeaders(), so the panel learns the server id of a
 // question it showed before the save was visible to it. Older clients ignore the unknown type.
 // checkProposal(operations) -> { ok: true } | { ok: false, reason } is injected like persistTurn so
-// this file stays DB-free: it is Trippy's verdict on a propose call, asked before the model is
+// this file holds no query of its own: it is Trippy's verdict on a propose call, asked before the model is
 // allowed to explain it (docs/DECISIONS.md "Co-pilot's proposal memory"). Absent in unit tests and
 // the harness, where every propose call is acknowledged as before.
 //
 // profile (optional): request settings override for the evaluation harness; defaults to live.
-export async function streamCopilotResponse(conversationMessages, itineraryContext, res, req, persistTurn, toolExecutors = {}, reportTurnMetrics, turnInfo = null, profile = profileFor('copilot')) {
-  const client = getClient();
+export async function streamCopilotResponse(actor, conversationMessages, itineraryContext, res, req, persistTurn, toolExecutors = {}, reportTurnMetrics, turnInfo = null, profile = profileFor('copilot')) {
+  const client = getClient(actor);
 
   const write = (data) => {
     if (!res.destroyed && !res.writableEnded) {

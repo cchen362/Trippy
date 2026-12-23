@@ -200,7 +200,7 @@ describe('searchDiscoveryCatalogue', () => {
     seedPlace(dest.id, { category: 'culture', name: 'Yu Garden' });
     completeCatalogue(dest.id);
 
-    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai', category: 'culture' });
+    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai', category: 'culture' }, { actor: userId });
 
     expect(result.catalogueState).toBe('fresh');
     expect(result.places).toHaveLength(1);
@@ -212,7 +212,7 @@ describe('searchDiscoveryCatalogue', () => {
     seedPlace(dest.id, { category: 'culture', name: 'Yu Garden' });
     seedPlace(dest.id, { category: 'food', name: 'Din Tai Fung' });
 
-    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai' });
+    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai' }, { actor: userId });
 
     expect(result.catalogueState).toBe('generating');
     expect(result.places.map((p) => p.name).sort()).toEqual(['Din Tai Fung', 'Yu Garden']);
@@ -225,7 +225,7 @@ describe('searchDiscoveryCatalogue', () => {
     const dest = seedDestination({ cityKey: 'shanghai', countryCode: 'CN', displayName: 'Shanghai', lastGeneratedAt: staleSql(8) });
     seedPlace(dest.id, { category: 'culture', name: 'The Bund' });
 
-    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai' });
+    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai' }, { actor: userId });
 
     expect(result.catalogueState).toBe('generating');
     expect(result.places.map((p) => p.name)).toEqual(['The Bund']);
@@ -235,7 +235,7 @@ describe('searchDiscoveryCatalogue', () => {
   });
 
   it('returns generating state and fires a background generation (useExclusions=false, creates the destination row) when no destination row exists for an in-scope destination', async () => {
-    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai' });
+    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai' }, { actor: userId });
 
     expect(result).toEqual({ catalogueState: 'generating', places: [] });
     expect(mockRunCatalogueGeneration).toHaveBeenCalledOnce();
@@ -248,7 +248,7 @@ describe('searchDiscoveryCatalogue', () => {
   it('returns generating state and fires a background generation (useExclusions=false) when a destination row exists but has zero active places', async () => {
     const dest = seedDestination({ cityKey: 'shanghai', countryCode: 'CN', displayName: 'Shanghai' });
 
-    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai' });
+    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai' }, { actor: userId });
 
     expect(result).toEqual({ catalogueState: 'generating', places: [] });
     expect(mockRunCatalogueGeneration).toHaveBeenCalledOnce();
@@ -263,7 +263,7 @@ describe('searchDiscoveryCatalogue', () => {
       `INSERT INTO discovery_generation_daily (destination_id, utc_date, count) VALUES (?, strftime('%Y-%m-%d','now'), 3)`,
     ).run(dest.id);
 
-    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai' });
+    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai' }, { actor: userId });
 
     expect(result.catalogueState).toBe('generation_capped');
     expect(result.places.map((p) => p.name)).toEqual(['The Bund']);
@@ -277,7 +277,7 @@ describe('searchDiscoveryCatalogue', () => {
     // No destination row exists at all for this city/country pair — the invariant
     // (0 generations today by construction) must hold even if a stray daily-count
     // row somehow existed for a different destination id.
-    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai' });
+    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai' }, { actor: userId });
 
     expect(result.catalogueState).toBe('generating');
     expect(mockRunCatalogueGeneration).toHaveBeenCalledOnce();
@@ -289,11 +289,11 @@ describe('searchDiscoveryCatalogue', () => {
     let resolveModel;
     mockDiscoverDestination.mockImplementation(() => new Promise((resolve) => { resolveModel = resolve; }));
 
-    const first = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai' });
+    const first = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai' }, { actor: userId });
     const dest = getDb().prepare('SELECT * FROM discovery_destinations WHERE city_key = ?').get('shanghai');
     const running = getRunningGeneration(dest.id);
     expect(running).not.toBeNull();
-    const second = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai' });
+    const second = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai' }, { actor: userId });
 
     expect(first.catalogueState).toBe('generating');
     expect(second.catalogueState).toBe('generating');
@@ -317,7 +317,7 @@ describe('searchDiscoveryCatalogue', () => {
     });
     mockRunCatalogueGeneration.mockClear();
 
-    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai' });
+    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai' }, { actor: userId });
 
     expect(result.catalogueState).toBe('generating');
     expect(result.places.map((p) => p.name)).toEqual(['The Bund']);
@@ -333,13 +333,13 @@ describe('searchDiscoveryCatalogue', () => {
     seedPlace(dest.id, { category: 'culture', name: 'The Bund' });
     // The fake generation inserts nothing, but the pipeline still bumps last_generated_at;
     // make the destination stale again so the second search is eligible to kick.
-    await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai' });
+    await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai' }, { actor: userId });
     await vi.waitFor(() => expect(getRunningGeneration(dest.id)).toBeNull());
     getDb().prepare('UPDATE discovery_destinations SET last_generated_at = ?, generation_count = 0 WHERE id = ?')
       .run(staleSql(8), dest.id);
     getDb().prepare('DELETE FROM discovery_generation_daily').run();
 
-    await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai' });
+    await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai' }, { actor: userId });
 
     expect(mockRunCatalogueGeneration).toHaveBeenCalledTimes(2);
   });
@@ -349,7 +349,7 @@ describe('searchDiscoveryCatalogue', () => {
     seedPlace(dest.id, { category: 'culture', name: 'Yu Garden' });
     completeCatalogue(dest.id);
 
-    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai' });
+    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai' }, { actor: userId });
 
     expect(result.catalogueState).toBe('fresh');
     expect(mockRunCatalogueGeneration).not.toHaveBeenCalled();
@@ -365,7 +365,7 @@ describe('searchDiscoveryCatalogue', () => {
     seedPlace(dest.id, { category: 'culture', name: 'Pier-2 Art Center' });
     completeCatalogue(dest.id);
 
-    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Kaohsiung', category: 'culture' });
+    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Kaohsiung', category: 'culture' }, { actor: userId });
 
     expect(result.catalogueState).toBe('fresh');
     expect(result.places.map((p) => p.name)).toEqual(['Pier-2 Art Center']);
@@ -379,7 +379,7 @@ describe('searchDiscoveryCatalogue', () => {
     seedPlace(dest.id, { category: 'food', name: 'Kuanzhai Alley' });
     completeCatalogue(dest.id);
 
-    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Chengdu', category: 'food' });
+    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Chengdu', category: 'food' }, { actor: userId });
 
     expect(result.catalogueState).toBe('fresh');
     expect(result.places.map((p) => p.name)).toEqual(['Kuanzhai Alley']);
@@ -392,7 +392,7 @@ describe('searchDiscoveryCatalogue', () => {
     const tw = seedDestination({ cityKey: 'chengdu', countryCode: 'TW', displayName: 'Chengdu (TW)', lastGeneratedAt: nowSql() });
     seedPlace(tw.id, { category: 'food', name: 'Some Other Spot' });
 
-    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Chengdu' });
+    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Chengdu' }, { actor: userId });
 
     expect(result).toEqual({ catalogueState: 'generating', places: [] });
     expect(mockRunCatalogueGeneration).toHaveBeenCalledOnce();
@@ -400,7 +400,7 @@ describe('searchDiscoveryCatalogue', () => {
   });
 
   it('returns out_of_scope for a destination not on the trip, and creates no catalogue row', async () => {
-    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Suzhou' });
+    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Suzhou' }, { actor: userId });
 
     expect(result).toEqual({ catalogueState: 'out_of_scope', places: [] });
     const row = getDb().prepare('SELECT * FROM discovery_destinations WHERE city_key = ?').get('suzhou');
@@ -419,22 +419,22 @@ describe('searchDiscoveryCatalogue', () => {
 
     it('matches query against name (case-insensitive)', async () => {
       await seedFilterFixture();
-      const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai', query: 'din tai' });
+      const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai', query: 'din tai' }, { actor: userId });
       expect(result.places.map((p) => p.name)).toEqual(['Din Tai Fung']);
     });
 
     it('matches query against local name and aliases (case-insensitive)', async () => {
       await seedFilterFixture();
-      const byLocalName = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai', query: '新天地' });
+      const byLocalName = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai', query: '新天地' }, { actor: userId });
       expect(byLocalName.places.map((p) => p.name)).toEqual(['Xintiandi Bar']);
 
-      const byAlias = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai', query: 'rooftop' });
+      const byAlias = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai', query: 'rooftop' }, { actor: userId });
       expect(byAlias.places.map((p) => p.name)).toEqual(['Xintiandi Bar']);
     });
 
     it('matches query against description', async () => {
       await seedFilterFixture();
-      const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai', query: 'dumplings' });
+      const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai', query: 'dumplings' }, { actor: userId });
       expect(result.places.map((p) => p.name)).toEqual(['Din Tai Fung']);
     });
 
@@ -444,19 +444,19 @@ describe('searchDiscoveryCatalogue', () => {
       seedPlace(dest.id, { category: 'food', name: 'Morning Bun Stand', description: 'Shengjianbao street stall.', whyGo: 'Breakfast the local way.' });
       completeCatalogue(dest.id);
 
-      const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai', query: 'dinner' });
+      const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai', query: 'dinner' }, { actor: userId });
       expect(result.places.map((p) => p.name)).toEqual(['Lane House Kitchen']);
     });
 
     it('filters by exact category', async () => {
       await seedFilterFixture();
-      const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai', category: 'culture' });
+      const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai', category: 'culture' }, { actor: userId });
       expect(result.places.map((p) => p.name)).toEqual(['Shanghai Museum']);
     });
 
     it('combines category and query filters', async () => {
       await seedFilterFixture();
-      const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai', category: 'food', query: 'bar' });
+      const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai', category: 'food', query: 'bar' }, { actor: userId });
       expect(result.places.map((p) => p.name)).toEqual(['Xintiandi Bar']);
     });
   });
@@ -468,7 +468,7 @@ describe('searchDiscoveryCatalogue', () => {
     }
     completeCatalogue(dest.id);
 
-    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai', category: 'culture' });
+    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai', category: 'culture' }, { actor: userId });
 
     expect(result.catalogueState).toBe('fresh');
     expect(result.places).toHaveLength(8);
@@ -479,7 +479,7 @@ describe('searchDiscoveryCatalogue', () => {
     seedPlace(dest.id, { category: 'culture', name: 'Yu Garden' });
     completeCatalogue(dest.id);
 
-    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai', category: 'culture' });
+    const result = await searchDiscoveryCatalogue(await detail(), { destination: 'Shanghai', category: 'culture' }, { actor: userId });
 
     const place = result.places[0];
     expect(Object.keys(place).sort()).toEqual(

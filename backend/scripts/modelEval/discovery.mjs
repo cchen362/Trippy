@@ -34,7 +34,7 @@ import { installPromptVariant } from './lib/discoveryPromptVariants.mjs';
 import {
   EVAL_DATA_DIR, FIXTURES_DIR, buildRecord, filterItems, openRunFile, parseArgs, printProgress, runPool,
 } from './lib/runner.mjs';
-import { countSideEffects, finishSideEffectCheck, makeCopy } from './lib/dbCopy.mjs';
+import { adminActor, countSideEffects, finishSideEffectCheck, makeCopy } from './lib/dbCopy.mjs';
 
 const EXCLUSIONS_PATH = join(EVAL_DATA_DIR, 'discovery-exclusions.json');
 const EXCLUSION_CAP = 400; // the same cap runCatalogueGeneration passes to listExclusionNames
@@ -143,6 +143,7 @@ async function sweep({ args, profile, items, exclusionsById, dryRun, repeat }) {
     const startedAt = Date.now();
 
     const recorded = await recordFixture(() => discoverDestination(
+      adminActor(),
       claudeDestination,
       exclusions,
       (category) => {

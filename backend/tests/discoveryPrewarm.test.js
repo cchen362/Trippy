@@ -108,7 +108,7 @@ function parkedGate() {
 
 // Holds every model call open until park.release(), then emits one category.
 function parkDiscovery() {
-  mockDiscoverDestination.mockImplementation(async (dest, exclusions, cb) => {
+  mockDiscoverDestination.mockImplementation(async (_actor, dest, exclusions, cb) => {
     await park.gate;
     FAKE_CATEGORIES.forEach((cat) => cb(cat));
     return FAKE_CATEGORIES;
@@ -208,7 +208,7 @@ describe('trip-scope pre-warm (Plan 35 W4, D-35-3)', () => {
     // One registry entry per destination while the model calls are parked.
     for (const row of rows) expect(getRunningGeneration(row.id)).not.toBeNull();
     expect(mockDiscoverDestination).toHaveBeenCalledTimes(3);
-    expect(mockDiscoverDestination.mock.calls.map((c) => c[0]).sort()).toEqual([
+    expect(mockDiscoverDestination.mock.calls.map((c) => c[1]).sort()).toEqual([
       'Kaohsiung, Taiwan (TW)', 'Taichung, Taiwan (TW)', 'Taipei, Taiwan (TW)',
     ]);
 
@@ -231,7 +231,7 @@ describe('trip-scope pre-warm (Plan 35 W4, D-35-3)', () => {
     await tick();
 
     expect(mockDiscoverDestination).toHaveBeenCalledTimes(1);
-    const exclusions = mockDiscoverDestination.mock.calls[0][1];
+    const exclusions = mockDiscoverDestination.mock.calls[0][2];
     expect(exclusions.join(' | ')).toContain('Taipei Place 1');
     const merged = (console.log.mock.calls.find((c) => typeof c[0] === 'string' && c[0].startsWith('[discoveryPrewarm] kick')));
     expect(merged.at(-1)).toBe(true);
@@ -269,7 +269,7 @@ describe('trip-scope pre-warm (Plan 35 W4, D-35-3)', () => {
     await tick();
 
     expect(mockDiscoverDestination).toHaveBeenCalledTimes(1);
-    const exclusions = mockDiscoverDestination.mock.calls[0][1];
+    const exclusions = mockDiscoverDestination.mock.calls[0][2];
     expect(exclusions.length).toBeGreaterThan(0);
     expect(exclusions.join(' | ')).toContain('Taipei Place 1');
   });
@@ -279,7 +279,7 @@ describe('trip-scope pre-warm (Plan 35 W4, D-35-3)', () => {
     await tick();
 
     expect(mockDiscoverDestination).toHaveBeenCalledTimes(1);
-    expect(mockDiscoverDestination.mock.calls[0][1]).toEqual([]);
+    expect(mockDiscoverDestination.mock.calls[0][2]).toEqual([]);
   });
 
   it('kicks duplicate scopes of one destination once', async () => {
@@ -287,7 +287,7 @@ describe('trip-scope pre-warm (Plan 35 W4, D-35-3)', () => {
       { label: 'Taipei', countryCode: 'TW', canonicalKey: 'taipei' },
       { label: 'Taipei City', countryCode: 'TW', canonicalKey: 'taipei' },
     ];
-    const kicked = prewarmTripScopes(getDb(), scopes, { tripId: 't-dup' });
+    const kicked = prewarmTripScopes(getDb(), scopes, { tripId: 't-dup', actor: userId });
     await tick();
 
     expect(kicked).toEqual(['taipei|TW']);
@@ -309,7 +309,7 @@ describe('trip-scope pre-warm (Plan 35 W4, D-35-3)', () => {
 
     // Taipei is fresh from the first kick; only the new chip generates.
     expect(mockDiscoverDestination).toHaveBeenCalledTimes(1);
-    expect(mockDiscoverDestination.mock.calls[0][0]).toBe('Tainan, Taiwan (TW)');
+    expect(mockDiscoverDestination.mock.calls[0][1]).toBe('Tainan, Taiwan (TW)');
 
     await settleAll();
     mockDiscoverDestination.mockClear();

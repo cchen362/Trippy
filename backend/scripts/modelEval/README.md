@@ -116,6 +116,9 @@ anything — the scripts never read `config.dbPath`. They never call `runCatalog
 row counts for the catalogue, verification, resolver-cache and co-pilot tables before and after —
 for the copy and for the owner's database, which is opened read-only — and exit 1 if any changed.
 
+Every model call names the person it is made for (Plan 43), so `descriptor.mjs` and `extraction.mjs`
+take a throwaway copy too, only to read the admin user's id, and remove it when they finish.
+
 ## Structured-output compile probe (Plan 34 W0)
 
 ```bash

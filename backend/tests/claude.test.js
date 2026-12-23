@@ -21,6 +21,10 @@ vi.mock('@anthropic-ai/sdk', () => {
   return { default: Anthropic };
 });
 
+// The gate itself is proven in tests/aiRegionLock.test.js; here every actor is allowed, so no database is needed.
+vi.mock('../src/services/aiAccess.js', () => ({ assertAiAllowed: vi.fn() }));
+const ACTOR = 'actor-1';
+
 // Config module mock — avoids env var validation
 vi.mock('../src/config.js', () => ({
   config: { anthropicApiKey: 'test-key' },
@@ -229,7 +233,7 @@ describe('discoverDestination — NDJSON streaming', () => {
     const chunks = ndjsonChunks(FOUR_HEALTHY_CATEGORIES);
     mockStream.mockReturnValue(makeMockStream(chunks));
 
-    await discoverDestination('kyoto', []);
+    await discoverDestination(ACTOR, 'kyoto', []);
 
     expect(mockStream).toHaveBeenCalledOnce();
     const call = mockStream.mock.calls[0][0];
@@ -245,7 +249,7 @@ describe('discoverDestination — NDJSON streaming', () => {
   it('returns accumulated categories parsed from NDJSON text events', async () => {
     mockStream.mockReturnValue(makeMockStream(ndjsonChunks(FOUR_HEALTHY_CATEGORIES)));
 
-    const result = await discoverDestination('kyoto', []);
+    const result = await discoverDestination(ACTOR, 'kyoto', []);
 
     expect(result).toHaveLength(4);
     expect(result.map((c) => c.category)).toEqual(['essentials', 'culture', 'food', 'nature']);
@@ -255,7 +259,7 @@ describe('discoverDestination — NDJSON streaming', () => {
     mockStream.mockReturnValue(makeMockStream(ndjsonChunks(FOUR_HEALTHY_CATEGORIES)));
 
     const received = [];
-    await discoverDestination('kyoto', [], (cat) => received.push(cat));
+    await discoverDestination(ACTOR, 'kyoto', [], (cat) => received.push(cat));
 
     expect(received).toHaveLength(4);
     expect(received.map((c) => c.category)).toEqual(['essentials', 'culture', 'food', 'nature']);
@@ -271,7 +275,7 @@ describe('discoverDestination — NDJSON streaming', () => {
     ];
     mockStream.mockReturnValue(makeMockStream(ndjsonChunks(cats)));
 
-    const result = await discoverDestination('kyoto', []);
+    const result = await discoverDestination(ACTOR, 'kyoto', []);
 
     const allItems = result.flatMap((c) => c.items);
     const names = allItems.map((i) => i.name);
@@ -288,7 +292,7 @@ describe('discoverDestination — NDJSON streaming', () => {
     mockStream.mockReturnValue(makeMockStream(ndjsonChunks(cats)));
 
     const received = [];
-    const result = await discoverDestination('taipei', [], (cat) => received.push(cat));
+    const result = await discoverDestination(ACTOR, 'taipei', [], (cat) => received.push(cat));
 
     const essentialsFromCallback = received.find((c) => c.category === 'essentials');
     const essentialsFromResult = result.find((c) => c.category === 'essentials');
@@ -310,7 +314,7 @@ describe('discoverDestination — NDJSON streaming', () => {
     mockStream.mockReturnValue(makeMockStream(ndjsonChunks(cats)));
 
     const received = [];
-    await discoverDestination('taipei', [], (cat) => received.push(cat));
+    await discoverDestination(ACTOR, 'taipei', [], (cat) => received.push(cat));
 
     const essentials = received.find((c) => c.category === 'essentials');
     expect(essentials.items[0].name).toBe('Lao Deng Beef Noodles');
@@ -327,7 +331,7 @@ describe('discoverDestination — NDJSON streaming', () => {
     ];
     mockStream.mockReturnValue(makeMockStream(ndjsonChunks(cats)));
 
-    const result = await discoverDestination('taipei', []);
+    const result = await discoverDestination(ACTOR, 'taipei', []);
 
     const allNames = result.flatMap((c) => c.items).map((i) => i.name);
     expect(allNames.filter((n) => n === 'Ay-Chung Flour-Shaping')).toHaveLength(1);
@@ -342,7 +346,7 @@ describe('discoverDestination — NDJSON streaming', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     mockStream.mockReturnValue(makeMockStream(chunks));
 
-    const result = await discoverDestination('tokyo', []);
+    const result = await discoverDestination(ACTOR, 'tokyo', []);
 
     // The garbage line is dropped and logged loudly (never silent).
     expect(errorSpy).toHaveBeenCalledWith(
@@ -385,7 +389,7 @@ describe('discoverDestination — NDJSON streaming', () => {
     ];
     mockStream.mockReturnValue(makeMockStream(chunks));
 
-    const result = await discoverDestination('bali, indonesia (id)', []);
+    const result = await discoverDestination(ACTOR, 'bali, indonesia (id)', []);
 
     expect(result).toHaveLength(8);
     expect(result.map((c) => c.category)).toEqual(cats.map((c) => c.category));
@@ -399,7 +403,7 @@ describe('discoverDestination — NDJSON streaming', () => {
       ];
       mockStream.mockReturnValue(makeMockStream(ndjsonChunks(cats)));
 
-      const result = await discoverDestination('bali', []);
+      const result = await discoverDestination(ACTOR, 'bali', []);
 
       expect(result.map((c) => c.category)).toContain('hidden_gems');
       const hiddenGems = result.find((c) => c.items.some((i) => i.name === 'Sidemen Valley'));
@@ -414,7 +418,7 @@ describe('discoverDestination — NDJSON streaming', () => {
       ];
       mockStream.mockReturnValue(makeMockStream(ndjsonChunks(cats)));
 
-      const result = await discoverDestination('bali', []);
+      const result = await discoverDestination(ACTOR, 'bali', []);
 
       expect(result.map((c) => c.category)).not.toContain('shopping');
       expect(result).toHaveLength(4);
@@ -440,7 +444,7 @@ describe('discoverDestination — NDJSON streaming', () => {
       ];
       mockStream.mockReturnValue(makeMockStream(ndjsonChunks(cats)));
 
-      const result = await discoverDestination('bali', []);
+      const result = await discoverDestination(ACTOR, 'bali', []);
 
       expect(result.map((c) => c.category)).toEqual(['essentials', 'culture', 'wellness']);
       expect(endLine(logSpy)[0]).toContain('complete=%s');
@@ -457,7 +461,7 @@ describe('discoverDestination — NDJSON streaming', () => {
       ];
       mockStream.mockReturnValue(makeMockStream(ndjsonChunks(cats)));
 
-      const result = await discoverDestination('bali', []);
+      const result = await discoverDestination(ACTOR, 'bali', []);
 
       expect(result).toHaveLength(2);
       expect(endLine(logSpy).slice(-3)).toEqual([false, 0, 0]);
@@ -471,7 +475,7 @@ describe('discoverDestination — NDJSON streaming', () => {
       ];
       mockStream.mockReturnValue(makeMockStream(ndjsonChunks(cats)));
 
-      await expect(discoverDestination('bali', [])).rejects.toThrow(/empty generation for destination=bali/);
+      await expect(discoverDestination(ACTOR, 'bali', [])).rejects.toThrow(/empty generation for destination=bali/);
     });
 
     it('reports categories/items parsed and lines dropped in the empty-generation message', async () => {
@@ -479,7 +483,7 @@ describe('discoverDestination — NDJSON streaming', () => {
       const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
       mockStream.mockReturnValue(makeMockStream(chunks));
 
-      await expect(discoverDestination('bali', [])).rejects.toThrow(
+      await expect(discoverDestination(ACTOR, 'bali', [])).rejects.toThrow(
         /0 of 1 parsed categories had items \(0 items total\), 1 lines dropped as unparseable/,
       );
 
@@ -494,7 +498,7 @@ describe('discoverDestination — NDJSON streaming', () => {
       ];
       mockStream.mockReturnValue(makeMockStream(ndjsonChunks(cats)));
 
-      const result = await discoverDestination('bali', []);
+      const result = await discoverDestination(ACTOR, 'bali', []);
 
       expect(result.find((c) => c.category === 'culture').items.map((i) => i.name)).toEqual(['Uluwatu Temple']);
       expect(endLine(logSpy).slice(-3)).toEqual([false, 1, 1]);
@@ -515,7 +519,7 @@ describe('discoverDestination — NDJSON streaming', () => {
       ];
       mockStream.mockReturnValue(makeMockStream(ndjsonChunks(cats)));
 
-      await discoverDestination('bali', []);
+      await discoverDestination(ACTOR, 'bali', []);
 
       expect(endLine(logSpy).slice(-3)).toEqual([true, 0, 0]);
       logSpy.mockRestore();
@@ -570,7 +574,7 @@ describe('streamCopilotResponse — SSE headers', () => {
     mockStream.mockReturnValue(makeMockStream(chunks, fullText));
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'Hi' }], {}, res);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'Hi' }], {}, res);
 
     expect(res.headers['Content-Type']).toBe('text/event-stream');
     expect(res.headers['Cache-Control']).toBe('no-cache');
@@ -581,14 +585,14 @@ describe('streamCopilotResponse — SSE headers', () => {
   it('calls res.end() after streaming completes', async () => {
     mockStream.mockReturnValue(makeMockStream(['done'], 'done'));
     const res = makeMockRes();
-    await streamCopilotResponse([], {}, res);
+    await streamCopilotResponse(ACTOR, [], {}, res);
     expect(res.ended).toBe(true);
   });
 
   it('writes the turn event first when turnInfo carries the saved question id (D-32-2)', async () => {
     mockStream.mockReturnValue(makeMockStream(['Hello'], 'Hello'));
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'Hi' }], {}, res, {}, undefined, {}, undefined, { messageId: 'q-123' });
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'Hi' }], {}, res, {}, undefined, {}, undefined, { messageId: 'q-123' });
 
     const events = parseEvents(res);
     expect(events[0]).toEqual({ type: 'turn', messageId: 'q-123' });
@@ -599,8 +603,8 @@ describe('streamCopilotResponse — SSE headers', () => {
   it('writes no turn event without turnInfo', async () => {
     mockStream.mockReturnValue(makeMockStream(['Hello'], 'Hello'));
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'Hi' }], {}, res);
-    await streamCopilotResponse([{ role: 'user', content: 'Hi' }], {}, res, {}, undefined, {}, undefined, null);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'Hi' }], {}, res);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'Hi' }], {}, res, {}, undefined, {}, undefined, null);
 
     expect(parseEvents(res).some((e) => e.type === 'turn')).toBe(false);
   });
@@ -625,7 +629,7 @@ describe('streamCopilotResponse — tool-use proposal protocol', () => {
       .mockReturnValueOnce(makeMockStream([' Removing it.'], ' Removing it.'));
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'Remove the first stop' }], {}, res);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'Remove the first stop' }], {}, res);
 
     const events = res.written.map((w) => JSON.parse(w.replace(/^data: /, '').trim()));
     const proposalEvent = events.find((e) => e.type === 'proposal');
@@ -641,7 +645,7 @@ describe('streamCopilotResponse — tool-use proposal protocol', () => {
     mockStream.mockReturnValue(makeMockStream([fullText], fullText));
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'What should I see?' }], {}, res);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'What should I see?' }], {}, res);
 
     const events = res.written.map((w) => JSON.parse(w.replace(/^data: /, '').trim()));
     const proposalEvent = events.find((e) => e.type === 'proposal');
@@ -653,7 +657,7 @@ describe('streamCopilotResponse — tool-use proposal protocol', () => {
     mockStream.mockReturnValue(makeMockStream(['done'], 'done'));
 
     const res = makeMockRes();
-    await streamCopilotResponse([], {}, res);
+    await streamCopilotResponse(ACTOR, [], {}, res);
 
     expect(mockStream.mock.calls[0][0].tools.map((t) => t.name)).toContain('propose_itinerary_changes');
   });
@@ -663,7 +667,7 @@ describe('streamCopilotResponse — tool-use proposal protocol', () => {
     mockStream.mockReturnValue(makeMockStream([fullText], fullText));
 
     const res = makeMockRes();
-    await streamCopilotResponse([], {}, res);
+    await streamCopilotResponse(ACTOR, [], {}, res);
 
     const events = res.written.map((w) => JSON.parse(w.replace(/^data: /, '').trim()));
     const lastEvent = events[events.length - 1];
@@ -679,7 +683,7 @@ describe('streamCopilotResponse — tool-use proposal protocol', () => {
     mockStream.mockReturnValue(brokenStream);
 
     const res = makeMockRes();
-    await streamCopilotResponse([], {}, res);
+    await streamCopilotResponse(ACTOR, [], {}, res);
 
     const events = res.written.map((w) => JSON.parse(w.replace(/^data: /, '').trim()));
     expect(events[0]).toEqual({ type: 'error', message: 'stream failed' });
@@ -694,7 +698,7 @@ describe('streamCopilotResponse — return value', () => {
     mockStream.mockReturnValue(makeMockStream([fullText], fullText));
 
     const res = makeMockRes();
-    const returned = await streamCopilotResponse([], {}, res);
+    const returned = await streamCopilotResponse(ACTOR, [], {}, res);
 
     expect(returned).toBe(fullText);
   });
@@ -710,7 +714,7 @@ describe('streamCopilotResponse — agentic tool loop (Plan 12 Wave 1)', () => {
     mockStream.mockReturnValueOnce(makeMockStream([fullText], fullText));
 
     const res = makeMockRes();
-    const returned = await streamCopilotResponse([{ role: 'user', content: 'tell me about kyoto' }], {}, res, {}, undefined, {});
+    const returned = await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'tell me about kyoto' }], {}, res, {}, undefined, {});
 
     expect(mockStream).toHaveBeenCalledOnce();
     const events = parseEvents(res);
@@ -733,6 +737,7 @@ describe('streamCopilotResponse — agentic tool loop (Plan 12 Wave 1)', () => {
 
     const res = makeMockRes();
     const fullText = await streamCopilotResponse(
+      ACTOR,
       [{ role: 'user', content: 'suggestions in Hangzhou?' }], {}, res, {}, undefined,
       { search_discovery_catalogue: executor },
     );
@@ -768,6 +773,7 @@ describe('streamCopilotResponse — agentic tool loop (Plan 12 Wave 1)', () => {
 
     const res = makeMockRes();
     await streamCopilotResponse(
+      ACTOR,
       [{ role: 'user', content: 'suggestions in Hangzhou?' }], {}, res, {}, undefined,
       { search_discovery_catalogue: executor },
     );
@@ -794,7 +800,7 @@ describe('streamCopilotResponse — agentic tool loop (Plan 12 Wave 1)', () => {
     mockStream.mockReturnValueOnce(makeMockStream(['final answer'], undefined, [{ type: 'text', text: 'final answer' }]));
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'go' }], {}, res, {}, undefined, {
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'go' }], {}, res, {}, undefined, {
       search_discovery_catalogue: executor,
     });
 
@@ -833,7 +839,7 @@ describe('streamCopilotResponse — agentic tool loop (Plan 12 Wave 1)', () => {
     ));
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'go' }], {}, res, {}, undefined, {
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'go' }], {}, res, {}, undefined, {
       search_discovery_catalogue: executor,
     });
 
@@ -859,7 +865,7 @@ describe('streamCopilotResponse — agentic tool loop (Plan 12 Wave 1)', () => {
       .mockReturnValueOnce(makeMockStream([' Done.'], undefined, [{ type: 'text', text: ' Done.' }]));
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'remove it' }], {}, res, {}, undefined, {
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'remove it' }], {}, res, {}, undefined, {
       search_discovery_catalogue: executor,
     });
 
@@ -902,7 +908,7 @@ describe('streamCopilotResponse — agentic tool loop (Plan 12 Wave 1)', () => {
     };
     mockStream.mockReturnValueOnce(abortableStream);
 
-    await streamCopilotResponse([{ role: 'user', content: 'hi' }], {}, res, {}, undefined, {});
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'hi' }], {}, res, {}, undefined, {});
 
     expect(abortCalled).toBe(true);
     const events = parseEvents(res);
@@ -920,7 +926,7 @@ describe('streamCopilotResponse — agentic tool loop (Plan 12 Wave 1)', () => {
       .mockReturnValueOnce(makeMockStream(['iter2'], undefined, [{ type: 'text', text: 'iter2' }]));
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'go' }], {}, res, {}, undefined, {
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'go' }], {}, res, {}, undefined, {
       search_discovery_catalogue: executor,
     });
 
@@ -942,7 +948,7 @@ describe('streamCopilotResponse — agentic tool loop (Plan 12 Wave 1)', () => {
     const res = makeMockRes();
     const persistTurn = vi.fn().mockResolvedValue(null);
 
-    const returned = await streamCopilotResponse([{ role: 'user', content: 'hi' }], {}, res, {}, persistTurn);
+    const returned = await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'hi' }], {}, res, {}, persistTurn);
 
     expect(returned).toBe('hi');
     expect(persistTurn).toHaveBeenCalledWith({ assistantText: 'hi', operations: null, notice: null });
@@ -968,6 +974,7 @@ describe('streamCopilotResponse — max_tokens truncation (Plan 15 Wave 1)', () 
     const persistTurn = vi.fn().mockResolvedValue(null);
 
     const returned = await streamCopilotResponse(
+      ACTOR,
       [{ role: 'user', content: 'tell me more' }], {}, res, {}, persistTurn, {},
     );
 
@@ -995,6 +1002,7 @@ describe('streamCopilotResponse — max_tokens truncation (Plan 15 Wave 1)', () 
     const persistTurn = vi.fn().mockResolvedValue(null);
 
     await streamCopilotResponse(
+      ACTOR,
       [{ role: 'user', content: 'remove the first stop' }], {}, res, {}, persistTurn, {},
     );
 
@@ -1009,7 +1017,7 @@ describe('streamCopilotResponse — max_tokens truncation (Plan 15 Wave 1)', () 
     mockStream.mockReturnValueOnce(makeMockStream([fullText], fullText));
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'tell me about kyoto' }], {}, res, {}, undefined, {});
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'tell me about kyoto' }], {}, res, {}, undefined, {});
 
     const events = parseEvents(res);
     expect(events.find((e) => e.type === 'notice')).toBeUndefined();
@@ -1054,6 +1062,7 @@ describe('streamCopilotResponse — reportTurnMetrics (Plan 15 Wave 2)', () => {
     const reportTurnMetrics = vi.fn().mockResolvedValue(undefined);
 
     await streamCopilotResponse(
+      ACTOR,
       [{ role: 'user', content: 'suggestions?' }], {}, res, {}, undefined,
       { search_discovery_catalogue: executor }, reportTurnMetrics,
     );
@@ -1093,6 +1102,7 @@ describe('streamCopilotResponse — reportTurnMetrics (Plan 15 Wave 2)', () => {
     const reportTurnMetrics = vi.fn().mockResolvedValue(undefined);
 
     await streamCopilotResponse(
+      ACTOR,
       [{ role: 'user', content: 'remove the first two stops' }], {}, res, {}, undefined, {}, reportTurnMetrics,
     );
 
@@ -1119,6 +1129,7 @@ describe('streamCopilotResponse — reportTurnMetrics (Plan 15 Wave 2)', () => {
     const reportTurnMetrics = vi.fn().mockResolvedValue(undefined);
 
     await streamCopilotResponse(
+      ACTOR,
       [{ role: 'user', content: 'tell me more' }], {}, res, {}, undefined, {}, reportTurnMetrics,
     );
 
@@ -1136,7 +1147,7 @@ describe('streamCopilotResponse — reportTurnMetrics (Plan 15 Wave 2)', () => {
     const res = makeMockRes();
     const reportTurnMetrics = vi.fn().mockResolvedValue(undefined);
 
-    await streamCopilotResponse([{ role: 'user', content: 'hi' }], {}, res, {}, undefined, {}, reportTurnMetrics);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'hi' }], {}, res, {}, undefined, {}, reportTurnMetrics);
 
     expect(reportTurnMetrics).toHaveBeenCalledOnce();
     const summary = reportTurnMetrics.mock.calls[0][0];
@@ -1156,7 +1167,7 @@ describe('streamCopilotResponse — reportTurnMetrics (Plan 15 Wave 2)', () => {
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     await expect(
-      streamCopilotResponse([{ role: 'user', content: 'hi' }], {}, res, {}, undefined, {}, reportTurnMetrics),
+      streamCopilotResponse(ACTOR, [{ role: 'user', content: 'hi' }], {}, res, {}, undefined, {}, reportTurnMetrics),
     ).resolves.toBe('hi');
 
     const events = parseEvents(res);
@@ -1184,7 +1195,7 @@ describe('streamCopilotResponse — reportTurnMetrics (Plan 15 Wave 2)', () => {
     mockStream.mockReturnValueOnce(abortableStream);
     const reportTurnMetrics = vi.fn().mockResolvedValue(undefined);
 
-    await streamCopilotResponse([{ role: 'user', content: 'hi' }], {}, res, {}, undefined, {}, reportTurnMetrics);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'hi' }], {}, res, {}, undefined, {}, reportTurnMetrics);
 
     // D-30-4: an aborted turn spent real tokens, so it is recorded once — as an abort, not an error.
     expect(reportTurnMetrics).toHaveBeenCalledOnce();
@@ -1213,7 +1224,7 @@ describe('generatePhotoDescriptor (Plan 10 Wave 3, Plan 34 W2 contract)', () => 
   it('parses a well-formed descriptor', async () => {
     respondWith('{"photoQuery": "steaming hotpot table Chengdu", "sceneType": "food_drink"}');
 
-    const result = await generatePhotoDescriptor({ title: 'Hotpot Spot', city: 'Chengdu', country: 'China', type: 'food' });
+    const result = await generatePhotoDescriptor({ actor: ACTOR, title: 'Hotpot Spot', city: 'Chengdu', country: 'China', type: 'food' });
 
     expect(result).toEqual({ photoQuery: 'steaming hotpot table Chengdu', sceneType: 'food_drink' });
     expect(mockCreate).toHaveBeenCalledOnce();
@@ -1223,14 +1234,14 @@ describe('generatePhotoDescriptor (Plan 10 Wave 3, Plan 34 W2 contract)', () => 
   it('returns the schema spelling of a differently-cased sceneType (D-34-7)', async () => {
     respondWith('{"photoQuery": "night market skewers", "sceneType": "Food_Drink"}');
 
-    expect(await generatePhotoDescriptor({ title: 'Night Market', type: 'food' })).toEqual({ photoQuery: 'night market skewers', sceneType: 'food_drink' });
+    expect(await generatePhotoDescriptor({ actor: ACTOR, title: 'Night Market', type: 'food' })).toEqual({ photoQuery: 'night market skewers', sceneType: 'food_drink' });
   });
 
   it('returns null when sceneType is outside the vocabulary', async () => {
     respondWith('{"photoQuery": "night market skewers", "sceneType": "wildlife_sanctuary"}');
     const warnSpy = warnings();
 
-    expect(await generatePhotoDescriptor({ title: 'Night Market' })).toBeNull();
+    expect(await generatePhotoDescriptor({ actor: ACTOR, title: 'Night Market' })).toBeNull();
     expect(warnSpy).toHaveBeenCalledWith('[photo] descriptor not usable', expect.objectContaining({ title: 'Night Market', reason: expect.stringContaining('sceneType') }));
     warnSpy.mockRestore();
   });
@@ -1239,7 +1250,7 @@ describe('generatePhotoDescriptor (Plan 10 Wave 3, Plan 34 W2 contract)', () => 
     respondWith('{"photoQuery": "night market skewers"}');
     const warnSpy = warnings();
 
-    expect(await generatePhotoDescriptor({ title: 'A' })).toBeNull();
+    expect(await generatePhotoDescriptor({ actor: ACTOR, title: 'A' })).toBeNull();
     expect(warnSpy).toHaveBeenLastCalledWith('[photo] descriptor not usable', { title: 'A', reason: 'sceneType: is required' });
     warnSpy.mockRestore();
   });
@@ -1248,7 +1259,7 @@ describe('generatePhotoDescriptor (Plan 10 Wave 3, Plan 34 W2 contract)', () => 
     respondWith('{"sceneType": "market"}');
     const warnSpy = warnings();
 
-    expect(await generatePhotoDescriptor({ title: 'B' })).toBeNull();
+    expect(await generatePhotoDescriptor({ actor: ACTOR, title: 'B' })).toBeNull();
     expect(warnSpy).toHaveBeenLastCalledWith('[photo] descriptor not usable', { title: 'B', reason: 'photoQuery: is required' });
     warnSpy.mockRestore();
   });
@@ -1257,7 +1268,7 @@ describe('generatePhotoDescriptor (Plan 10 Wave 3, Plan 34 W2 contract)', () => 
     respondWith('{"photoQuery": "night market skewers", "sceneType": "market", "notes": "x"}');
     const warnSpy = warnings();
 
-    expect(await generatePhotoDescriptor({ title: 'C' })).toBeNull();
+    expect(await generatePhotoDescriptor({ actor: ACTOR, title: 'C' })).toBeNull();
     expect(warnSpy).toHaveBeenLastCalledWith('[photo] descriptor not usable', { title: 'C', reason: 'notes: is not an allowed property' });
     warnSpy.mockRestore();
   });
@@ -1266,7 +1277,7 @@ describe('generatePhotoDescriptor (Plan 10 Wave 3, Plan 34 W2 contract)', () => 
     const warnSpy = warnings();
     for (const q of ['', '   ']) {
       respondWith(JSON.stringify({ photoQuery: q, sceneType: 'market' }));
-      expect(await generatePhotoDescriptor({ title: 'D' })).toBeNull();
+      expect(await generatePhotoDescriptor({ actor: ACTOR, title: 'D' })).toBeNull();
       expect(warnSpy).toHaveBeenLastCalledWith('[photo] descriptor not usable', { title: 'D', reason: 'photoQuery is empty' });
     }
     warnSpy.mockRestore();
@@ -1276,7 +1287,7 @@ describe('generatePhotoDescriptor (Plan 10 Wave 3, Plan 34 W2 contract)', () => 
     respondWith('{"photoQuery": "one two three four five six seven eight", "sceneType": "generic"}');
     const warnSpy = warnings();
 
-    const result = await generatePhotoDescriptor({ title: 'Eight Word Place' });
+    const result = await generatePhotoDescriptor({ actor: ACTOR, title: 'Eight Word Place' });
 
     expect(result).toEqual({ photoQuery: 'one two three four five six seven eight', sceneType: 'generic' });
     expect(warnSpy).not.toHaveBeenCalled();
@@ -1287,7 +1298,7 @@ describe('generatePhotoDescriptor (Plan 10 Wave 3, Plan 34 W2 contract)', () => 
     respondWith('{"photoQuery": "  one two  three four five six seven eight nine ", "sceneType": "generic"}');
     const warnSpy = warnings();
 
-    expect(await generatePhotoDescriptor({ title: 'Long Query Place' })).toEqual({
+    expect(await generatePhotoDescriptor({ actor: ACTOR, title: 'Long Query Place' })).toEqual({
       photoQuery: 'one two three four five six seven eight nine',
       sceneType: 'generic',
     });
@@ -1299,7 +1310,7 @@ describe('generatePhotoDescriptor (Plan 10 Wave 3, Plan 34 W2 contract)', () => 
     respondWith('Sorry, I cannot help with that.');
     const warnSpy = warnings();
 
-    expect(await generatePhotoDescriptor({ title: 'Some Place' })).toBeNull();
+    expect(await generatePhotoDescriptor({ actor: ACTOR, title: 'Some Place' })).toBeNull();
     expect(warnSpy).toHaveBeenLastCalledWith('[photo] descriptor not usable', { title: 'Some Place', reason: expect.stringMatching(/^not JSON \(/) });
     warnSpy.mockRestore();
   });
@@ -1308,7 +1319,7 @@ describe('generatePhotoDescriptor (Plan 10 Wave 3, Plan 34 W2 contract)', () => 
     respondWith('```json\n{"photoQuery": "night market skewers", "sceneType": "market"}\n```');
     const warnSpy = warnings();
 
-    expect(await generatePhotoDescriptor({ title: 'Some Place' })).toBeNull();
+    expect(await generatePhotoDescriptor({ actor: ACTOR, title: 'Some Place' })).toBeNull();
     warnSpy.mockRestore();
   });
 
@@ -1319,7 +1330,7 @@ describe('generatePhotoDescriptor (Plan 10 Wave 3, Plan 34 W2 contract)', () => 
     ] });
     const warnSpy = warnings();
 
-    expect(await generatePhotoDescriptor({ title: 'Some Place' })).toBeNull();
+    expect(await generatePhotoDescriptor({ actor: ACTOR, title: 'Some Place' })).toBeNull();
     expect(warnSpy).toHaveBeenLastCalledWith('[photo] descriptor not usable', { title: 'Some Place', reason: 'expected exactly one text block, got 2' });
     warnSpy.mockRestore();
   });
@@ -1327,7 +1338,7 @@ describe('generatePhotoDescriptor (Plan 10 Wave 3, Plan 34 W2 contract)', () => 
   it('returns null (never throws) when the API call fails', async () => {
     mockCreate.mockRejectedValue(new Error('Anthropic outage'));
 
-    const result = await generatePhotoDescriptor({ title: 'Some Place' });
+    const result = await generatePhotoDescriptor({ actor: ACTOR, title: 'Some Place' });
 
     expect(result).toBeNull();
   });
@@ -1481,25 +1492,26 @@ describe('default request bodies are byte-identical (Plan 30 W0)', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2027-01-15T12:00:00Z'));
     mockCreate.mockResolvedValue(EXTRACT_REPLY);
-    const result = await extractBookings({ ...EXTRACT_ARGS, ...extra });
+    const result = await extractBookings({ actor: ACTOR, ...EXTRACT_ARGS, ...extra });
     return { body: mockCreate.mock.calls[0][0], result };
   }
 
   async function runDescriptor(extra = {}) {
     mockCreate.mockResolvedValue({ content: [{ type: 'text', text: '{"photoQuery":"a b","sceneType":"market"}' }] });
-    await generatePhotoDescriptor({ title: 'Hotpot Spot', resolvedName: 'Shu Daxia', city: 'Chengdu', country: 'China', type: 'food', ...extra });
+    await generatePhotoDescriptor({ actor: ACTOR, title: 'Hotpot Spot', resolvedName: 'Shu Daxia', city: 'Chengdu', country: 'China', type: 'food', ...extra });
     return mockCreate.mock.calls[0][0];
   }
 
   async function runDiscovery(...profileArg) {
     mockStream.mockReturnValue(makeMockStream(ndjsonChunks(FOUR_HEALTHY_CATEGORIES)));
-    await discoverDestination('kyoto', ['Kinkakuji', 'Ramen Alley'], undefined, ...profileArg);
+    await discoverDestination(ACTOR, 'kyoto', ['Kinkakuji', 'Ramen Alley'], undefined, ...profileArg);
     return mockStream.mock.calls[0][0];
   }
 
   async function runCopilot(reportTurnMetrics, ...profileArg) {
     mockStream.mockReturnValue(makeMockStream(['Hello'], 'Hello'));
     await streamCopilotResponse(
+      ACTOR,
       [{ role: 'user', content: 'How is day 2?' }],
       { tripId: 't1', days: [{ id: 'd1', stops: [] }] },
       makeMockRes(), {}, undefined, {}, reportTurnMetrics, null, ...profileArg,
@@ -1835,11 +1847,11 @@ describe('discovery prompt keyed by model (D-30-1, Plan 30 W3)', () => {
   it('sends the rolled-back model its own prompt, and refuses a model with no rules', async () => {
     mockStream.mockReset();
     mockStream.mockReturnValue(makeMockStream(ndjsonChunks(FOUR_HEALTHY_CATEGORIES)));
-    await discoverDestination('kyoto', [], undefined, { model: 'claude-haiku-4-5-20251001', maxTokens: 64000 });
+    await discoverDestination(ACTOR, 'kyoto', [], undefined, { model: 'claude-haiku-4-5-20251001', maxTokens: 64000 });
     expect(mockStream.mock.calls[0][0].system).toBe(discoverySystemPrompt('claude-haiku-4-5-20251001'));
 
     mockStream.mockReset();
-    await expect(discoverDestination('kyoto', [], undefined, { model: 'claude-sonnet-4-6', maxTokens: 1000 }))
+    await expect(discoverDestination(ACTOR, 'kyoto', [], undefined, { model: 'claude-sonnet-4-6', maxTokens: 1000 }))
       .rejects.toThrow(/no discovery selection rules for model "claude-sonnet-4-6"/);
     expect(mockStream).not.toHaveBeenCalled();
   });
@@ -1882,7 +1894,7 @@ describe('extractBookings — thinking blocks and stop reasons (D-30-3)', () => 
       usage,
     });
 
-    const { extraction } = await extractBookings({ files });
+    const { extraction } = await extractBookings({ actor: ACTOR, files });
 
     expect(extraction.isTravelRelated).toBe(true);
   });
@@ -1896,7 +1908,7 @@ describe('extractBookings — thinking blocks and stop reasons (D-30-3)', () => 
     });
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    const err = await extractBookings({ files }).catch((e) => e);
+    const err = await extractBookings({ actor: ACTOR, files }).catch((e) => e);
 
     expect(err.status).toBe(502);
     expect(err.message).toBe(
@@ -1910,7 +1922,7 @@ describe('extractBookings — thinking blocks and stop reasons (D-30-3)', () => 
     mockCreate.mockResolvedValue({ content: [{ type: 'text', text: '' }], stop_reason: 'refusal', usage });
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    const err = await extractBookings({ files }).catch((e) => e);
+    const err = await extractBookings({ actor: ACTOR, files }).catch((e) => e);
 
     expect(err.status).toBe(502);
     expect(err.message).toBe('The booking reader declined to process this input. Try pasting the confirmation text instead.');
@@ -1921,7 +1933,7 @@ describe('extractBookings — thinking blocks and stop reasons (D-30-3)', () => 
     mockCreate.mockResolvedValue({ content: [THINKING_BLOCK], stop_reason: 'max_tokens', usage });
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    const err = await extractBookings({ files }).catch((e) => e);
+    const err = await extractBookings({ actor: ACTOR, files }).catch((e) => e);
 
     expect(err.status).toBe(502);
     expect(err.message).toBe('The booking reader stopped before writing its answer. Please try again.');
@@ -1934,7 +1946,7 @@ describe('extractBookings — thinking blocks and stop reasons (D-30-3)', () => 
     mockCreate.mockResolvedValue({ content: [THINKING_BLOCK, { type: 'text', text: '  \n' }], stop_reason: 'max_tokens', usage });
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    await expect(extractBookings({ files })).rejects.toMatchObject({
+    await expect(extractBookings({ actor: ACTOR, files })).rejects.toMatchObject({
       status: 502,
       message: 'The booking reader stopped before writing its answer. Please try again.',
     });
@@ -1949,7 +1961,7 @@ describe('extractBookings — thinking blocks and stop reasons (D-30-3)', () => 
     });
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    const err = await extractBookings({ files }).catch((e) => e);
+    const err = await extractBookings({ actor: ACTOR, files }).catch((e) => e);
 
     expect(err.status).toBe(502);
     expect(err.message).toBe("The booking reader's output was cut off — try fewer pages or split the file.");
@@ -1962,7 +1974,7 @@ describe('extractBookings — thinking blocks and stop reasons (D-30-3)', () => 
     mockCreate.mockResolvedValue({ content: [THINKING_BLOCK], stop_reason: 'model_context_window_exceeded', usage });
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    await expect(extractBookings({ files })).rejects.toMatchObject({ status: 502, message: expect.stringMatching(/cut off|stopped before/) });
+    await expect(extractBookings({ actor: ACTOR, files })).rejects.toMatchObject({ status: 502, message: expect.stringMatching(/cut off|stopped before/) });
     warnSpy.mockRestore();
   });
 
@@ -1974,7 +1986,7 @@ describe('extractBookings — thinking blocks and stop reasons (D-30-3)', () => 
     });
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    const err = await extractBookings({ files }).catch((e) => e);
+    const err = await extractBookings({ actor: ACTOR, files }).catch((e) => e);
 
     expect(err.raw).toBe('{"summary":"x","lang'.padEnd(2500, 'x').slice(0, 2000));
     warnSpy.mockRestore();
@@ -2019,7 +2031,7 @@ describe('extractBookings — schema contract (Plan 34 D-34-1/D-34-2/D-34-3)', (
   it('maps a bookings result to exactly the app shape the importer has always read (D-34-3)', async () => {
     mockCreate.mockResolvedValue(reply(bookingsAnswer()));
 
-    const { extraction, model, usage: reported } = await extractBookings({ files });
+    const { extraction, model, usage: reported } = await extractBookings({ actor: ACTOR, files });
 
     expect(Object.keys(extraction)).toEqual(['isTravelRelated', 'summary', 'language', 'bookings']);
     expect(extraction.isTravelRelated).toBe(true);
@@ -2045,7 +2057,7 @@ describe('extractBookings — schema contract (Plan 34 D-34-1/D-34-2/D-34-3)', (
   it('reads a leading thinking block and one schema text block', async () => {
     mockCreate.mockResolvedValue({ content: [THINKING_BLOCK, { type: 'text', text: bookingsAnswer() }], stop_reason: 'end_turn', usage });
 
-    const { extraction } = await extractBookings({ files });
+    const { extraction } = await extractBookings({ actor: ACTOR, files });
 
     expect(extraction.bookings).toHaveLength(1);
   });
@@ -2053,7 +2065,7 @@ describe('extractBookings — schema contract (Plan 34 D-34-1/D-34-2/D-34-3)', (
   it('maps travel_no_booking to a travel-related answer with no bookings (Q-34-1)', async () => {
     mockCreate.mockResolvedValue(reply(schemaAnswer({ kind: 'travel_no_booking' }, { summary: 'A fare sale, nothing booked.' })));
 
-    const { extraction } = await extractBookings({ files });
+    const { extraction } = await extractBookings({ actor: ACTOR, files });
 
     expect(extraction).toEqual({ isTravelRelated: true, summary: 'A fare sale, nothing booked.', language: 'en', bookings: [] });
   });
@@ -2061,7 +2073,7 @@ describe('extractBookings — schema contract (Plan 34 D-34-1/D-34-2/D-34-3)', (
   it('maps not_travel to isTravelRelated false with no bookings', async () => {
     mockCreate.mockResolvedValue(reply(schemaAnswer({ kind: 'not_travel' })));
 
-    const { extraction } = await extractBookings({ files });
+    const { extraction } = await extractBookings({ actor: ACTOR, files });
 
     expect(extraction.isTravelRelated).toBe(false);
     expect(extraction.bookings).toEqual([]);
@@ -2070,7 +2082,7 @@ describe('extractBookings — schema contract (Plan 34 D-34-1/D-34-2/D-34-3)', (
   it('keeps every key even when all details are empty (details becomes an empty object)', async () => {
     mockCreate.mockResolvedValue(reply(bookingsAnswer(schemaBooking({ type: 'other', title: 'Airport transfer', fieldConfidence: [] }, { originCity: '', destinationCity: '', carrierCode: '', flightNumber: '' }))));
 
-    const { extraction } = await extractBookings({ files });
+    const { extraction } = await extractBookings({ actor: ACTOR, files });
 
     expect(extraction.bookings[0].details).toEqual({});
     expect(extraction.bookings[0].confidence).toEqual({ overall: 'high', fields: {} });
@@ -2083,7 +2095,7 @@ describe('extractBookings — schema contract (Plan 34 D-34-1/D-34-2/D-34-3)', (
       fieldConfidence: [{ field: 'FlightNumber', level: 'Low' }],
     }))));
 
-    const { extraction } = await extractBookings({ files });
+    const { extraction } = await extractBookings({ actor: ACTOR, files });
 
     expect(extraction.bookings[0].type).toBe('flight');
     expect(extraction.bookings[0].confidence).toEqual({ overall: 'high', fields: { flightNumber: 'low' } });
@@ -2106,7 +2118,7 @@ describe('extractBookings — schema contract (Plan 34 D-34-1/D-34-2/D-34-3)', (
       mockCreate.mockResolvedValue(response);
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-      const err = await extractBookings({ files }).catch((e) => e);
+      const err = await extractBookings({ actor: ACTOR, files }).catch((e) => e);
 
       expect(err.status).toBe(502);
       expect(err.message).toBe('The booking reader returned an unexpected shape.');
@@ -2119,7 +2131,7 @@ describe('extractBookings — schema contract (Plan 34 D-34-1/D-34-2/D-34-3)', (
       mockCreate.mockResolvedValue(reply(`not json ${'x'.repeat(3000)}`));
       const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-      const err = await extractBookings({ files }).catch((e) => e);
+      const err = await extractBookings({ actor: ACTOR, files }).catch((e) => e);
 
       expect(err.raw).toHaveLength(2000);
       expect(err.raw.startsWith('not json ')).toBe(true);
@@ -2131,7 +2143,7 @@ describe('extractBookings — schema contract (Plan 34 D-34-1/D-34-2/D-34-3)', (
     mockCreate.mockResolvedValue({ content: [], stop_reason: 'refusal', usage });
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    const err = await extractBookings({ files }).catch((e) => e);
+    const err = await extractBookings({ actor: ACTOR, files }).catch((e) => e);
 
     expect(err.message).toMatch(/declined to process this input/);
     warnSpy.mockRestore();
@@ -2290,7 +2302,7 @@ describe('extraction file provenance (Plan 38 D-38-1/D-38-2)', () => {
 
   it('extractBookings carries filePositions through for a two-file request', async () => {
     mockCreate.mockResolvedValue(reply(bookingsAnswer(schemaBooking({ sourceFiles: [2] }))));
-    const { extraction } = await extractBookings({ files: twoFiles });
+    const { extraction } = await extractBookings({ actor: ACTOR, files: twoFiles });
     expect(extraction.bookings[0].filePositions).toEqual([1]);
   });
 
@@ -2298,7 +2310,7 @@ describe('extraction file provenance (Plan 38 D-38-1/D-38-2)', () => {
     mockCreate.mockResolvedValue(reply(bookingsAnswer(schemaBooking({ sourceFiles: [3] }))));
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    const err = await extractBookings({ files: twoFiles }).catch((e) => e);
+    const err = await extractBookings({ actor: ACTOR, files: twoFiles }).catch((e) => e);
 
     expect(err.status).toBe(502);
     expect(err.message).toBe('The booking reader returned an unexpected shape.');
@@ -2308,7 +2320,7 @@ describe('extraction file provenance (Plan 38 D-38-1/D-38-2)', () => {
 
   it('puts a "File n of N (kind):" label before each file and never sends a filename', async () => {
     mockCreate.mockResolvedValue(reply(bookingsAnswer()));
-    await extractBookings({ files: [...twoFiles, { kind: 'text', content: 'Flight KE012' }] });
+    await extractBookings({ actor: ACTOR, files: [...twoFiles, { kind: 'text', content: 'Flight KE012' }] });
 
     const { content } = mockCreate.mock.calls[0][0].messages[0];
     const labelAt = (n) => content.findIndex((b) => b.type === 'text' && b.text.startsWith(`File ${n} of 3`));
@@ -2365,7 +2377,7 @@ describe('generatePhotoDescriptor — thinking blocks and stop reasons (D-30-3)'
       stop_reason: 'end_turn',
     });
 
-    const result = await generatePhotoDescriptor({ title: 'Night Market' });
+    const result = await generatePhotoDescriptor({ actor: ACTOR, title: 'Night Market' });
 
     expect(result).toEqual({ photoQuery: 'night market skewers', sceneType: 'market' });
   });
@@ -2378,7 +2390,7 @@ describe('generatePhotoDescriptor — thinking blocks and stop reasons (D-30-3)'
     });
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    const result = await generatePhotoDescriptor({ title: 'Some Place' });
+    const result = await generatePhotoDescriptor({ actor: ACTOR, title: 'Some Place' });
 
     expect(result).toBeNull();
     expect(warnSpy).toHaveBeenCalledWith(
@@ -2392,7 +2404,7 @@ describe('generatePhotoDescriptor — thinking blocks and stop reasons (D-30-3)'
     mockCreate.mockResolvedValue({ content: [THINKING_BLOCK], stop_reason: 'max_tokens' });
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    const result = await generatePhotoDescriptor({ title: 'Some Place' });
+    const result = await generatePhotoDescriptor({ actor: ACTOR, title: 'Some Place' });
 
     expect(result).toBeNull();
     expect(warnSpy).toHaveBeenCalledWith(
@@ -2406,7 +2418,7 @@ describe('generatePhotoDescriptor — thinking blocks and stop reasons (D-30-3)'
     mockCreate.mockResolvedValue({ content: [THINKING_BLOCK], stop_reason: 'model_context_window_exceeded' });
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
-    expect(await generatePhotoDescriptor({ title: 'Some Place' })).toBeNull();
+    expect(await generatePhotoDescriptor({ actor: ACTOR, title: 'Some Place' })).toBeNull();
     expect(warnSpy).toHaveBeenCalledOnce();
     warnSpy.mockRestore();
   });
@@ -2415,11 +2427,11 @@ describe('generatePhotoDescriptor — thinking blocks and stop reasons (D-30-3)'
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
 
     mockCreate.mockResolvedValue({ content: [{ type: 'text', text: 'Sorry.' }], stop_reason: 'end_turn' });
-    expect(await generatePhotoDescriptor({ title: 'A' })).toBeNull();
+    expect(await generatePhotoDescriptor({ actor: ACTOR, title: 'A' })).toBeNull();
     expect(warnSpy).toHaveBeenLastCalledWith('[photo] descriptor not usable', { title: 'A', reason: expect.stringMatching(/^not JSON \(/) });
 
     mockCreate.mockResolvedValue({ content: [{ type: 'text', text: '{"sceneType":"market"}' }], stop_reason: 'end_turn' });
-    expect(await generatePhotoDescriptor({ title: 'B' })).toBeNull();
+    expect(await generatePhotoDescriptor({ actor: ACTOR, title: 'B' })).toBeNull();
     expect(warnSpy).toHaveBeenLastCalledWith('[photo] descriptor not usable', { title: 'B', reason: 'photoQuery: is required' });
 
     warnSpy.mockRestore();
@@ -2443,7 +2455,7 @@ describe('discoverDestination — end-of-generation line and stop reasons (D-30-
       usage: { input_tokens: 100, output_tokens: 4321 },
     }));
 
-    const result = await discoverDestination('kyoto', []);
+    const result = await discoverDestination(ACTOR, 'kyoto', []);
 
     expect(result).toHaveLength(4);
     const line = endLine(logSpy);
@@ -2461,7 +2473,7 @@ describe('discoverDestination — end-of-generation line and stop reasons (D-30-
       usage: { input_tokens: 10, output_tokens: 0 },
     }));
 
-    await expect(discoverDestination('kyoto', [])).rejects.toThrow(
+    await expect(discoverDestination(ACTOR, 'kyoto', [])).rejects.toThrow(
       /generation refused for destination=kyoto: stop_reason=refusal category=cyber, 0 categories with items/,
     );
 
@@ -2474,7 +2486,7 @@ describe('discoverDestination — end-of-generation line and stop reasons (D-30-
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     mockStream.mockReturnValue(makeMockStream([], undefined, [THINKING_BLOCK], 'max_tokens'));
 
-    await expect(discoverDestination('kyoto', [])).rejects.toThrow(/generation truncated for destination=kyoto: stop_reason=max_tokens/);
+    await expect(discoverDestination(ACTOR, 'kyoto', [])).rejects.toThrow(/generation truncated for destination=kyoto: stop_reason=max_tokens/);
 
     expect(endLine(logSpy)[2]).toBe('max_tokens');
     logSpy.mockRestore();
@@ -2484,7 +2496,7 @@ describe('discoverDestination — end-of-generation line and stop reasons (D-30-
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     mockStream.mockReturnValue(makeMockStream(ndjsonChunks(FOUR_HEALTHY_CATEGORIES), undefined, undefined, 'model_context_window_exceeded'));
 
-    await expect(discoverDestination('kyoto', [])).rejects.toThrow(/generation truncated.*model_context_window_exceeded/);
+    await expect(discoverDestination(ACTOR, 'kyoto', [])).rejects.toThrow(/generation truncated.*model_context_window_exceeded/);
 
     expect(endLine(logSpy).slice(1)).toEqual(['kyoto', 'model_context_window_exceeded', null, 20, 4, 4, 0, false, 0, 0]);
     logSpy.mockRestore();
@@ -2497,7 +2509,7 @@ describe('discoverDestination — end-of-generation line and stop reasons (D-30-
       async finalMessage() { throw new Error('socket hang up'); },
     });
 
-    await expect(discoverDestination('kyoto', [])).rejects.toThrow('socket hang up');
+    await expect(discoverDestination(ACTOR, 'kyoto', [])).rejects.toThrow('socket hang up');
 
     const line = errorSpy.mock.calls.find((c) => typeof c[0] === 'string' && c[0].startsWith('[discover] end'));
     expect(line).toBeDefined();
@@ -2529,7 +2541,7 @@ describe('streamCopilotResponse — thinking blocks and stop reasons (D-30-3, D-
     const executor = vi.fn().mockResolvedValue({ places: [] });
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'ideas?' }], {}, res, {}, undefined, { search_discovery_catalogue: executor });
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'ideas?' }], {}, res, {}, undefined, { search_discovery_catalogue: executor });
 
     expect(mockStream).toHaveBeenCalledTimes(2);
     const secondMessages = mockStream.mock.calls[1][0].messages;
@@ -2547,7 +2559,7 @@ describe('streamCopilotResponse — thinking blocks and stop reasons (D-30-3, D-
     const persistTurn = vi.fn().mockResolvedValue(null);
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, persistTurn);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, persistTurn);
 
     expect(noticesOf(res)).toEqual([{ type: 'notice', notice: 'refused' }]);
     expect(typesOf(res)).not.toContain('proposal');
@@ -2561,7 +2573,7 @@ describe('streamCopilotResponse — thinking blocks and stop reasons (D-30-3, D-
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
     const reportTurnMetrics = vi.fn().mockResolvedValue(undefined);
 
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, makeMockRes(), {}, undefined, {}, reportTurnMetrics);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, makeMockRes(), {}, undefined, {}, reportTurnMetrics);
 
     expect(reportTurnMetrics).toHaveBeenCalledOnce();
     expect(reportTurnMetrics.mock.calls[0][0]).toMatchObject({ stopReason: 'refusal', error: 0, proposalOps: 0 });
@@ -2572,7 +2584,7 @@ describe('streamCopilotResponse — thinking blocks and stop reasons (D-30-3, D-
     mockStream.mockReturnValueOnce(makeMockStream([], undefined, [THINKING_BLOCK], 'max_tokens'));
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res);
 
     expect(noticesOf(res)).toEqual([{ type: 'notice', notice: 'truncated' }]);
     expect(typesOf(res).at(-1)).toBe('done');
@@ -2582,7 +2594,7 @@ describe('streamCopilotResponse — thinking blocks and stop reasons (D-30-3, D-
     mockStream.mockReturnValueOnce(makeMockStream([], undefined, proposalContent, 'model_context_window_exceeded'));
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res);
 
     expect(noticesOf(res)).toEqual([{ type: 'notice', notice: 'truncated' }]);
     expect(typesOf(res)).not.toContain('proposal');
@@ -2592,7 +2604,7 @@ describe('streamCopilotResponse — thinking blocks and stop reasons (D-30-3, D-
     mockStream.mockReturnValueOnce(makeMockStream([], undefined, [THINKING_BLOCK], 'end_turn'));
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, vi.fn().mockResolvedValue(null));
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, vi.fn().mockResolvedValue(null));
 
     expect(noticesOf(res)).toEqual([{ type: 'notice', notice: 'empty' }]);
     const types = typesOf(res);
@@ -2609,7 +2621,7 @@ describe('streamCopilotResponse — thinking blocks and stop reasons (D-30-3, D-
       .mockReturnValueOnce(makeMockStream([], undefined, [THINKING_BLOCK], 'end_turn'));
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, vi.fn().mockResolvedValue({ proposalId: 'p1', operations: [{ action: 'remove_stop', stopId: 's1' }] }));
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, vi.fn().mockResolvedValue({ proposalId: 'p1', operations: [{ action: 'remove_stop', stopId: 's1' }] }));
 
     expect(noticesOf(res)).toEqual([]);
     expect(typesOf(res)).toContain('proposal');
@@ -2619,7 +2631,7 @@ describe('streamCopilotResponse — thinking blocks and stop reasons (D-30-3, D-
     mockStream.mockReturnValueOnce(makeMockStream(['Hi there'], undefined, [THINKING_BLOCK, { type: 'text', text: 'Hi there' }]));
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res);
 
     expect(noticesOf(res)).toEqual([]);
   });
@@ -2659,7 +2671,7 @@ describe('streamCopilotResponse — keep-alive ping (D-30-4)', () => {
     mockStream.mockReturnValueOnce(stream);
 
     const res = makeMockRes();
-    const turn = streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res);
+    const turn = streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res);
 
     vi.advanceTimersByTime(COPILOT_PING_INTERVAL_MS - 1);
     expect(pingsOf(res)).toHaveLength(0);
@@ -2686,7 +2698,7 @@ describe('streamCopilotResponse — keep-alive ping (D-30-4)', () => {
     mockStream.mockReturnValueOnce(stream);
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, makeMockRes());
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, makeMockRes());
 
     expect(vi.getTimerCount()).toBe(0);
     errorSpy.mockRestore();
@@ -2704,7 +2716,7 @@ describe('streamCopilotResponse — keep-alive ping (D-30-4)', () => {
     };
     mockStream.mockReturnValueOnce(stream);
 
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res);
 
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -2717,7 +2729,7 @@ describe('streamCopilotResponse — keep-alive ping (D-30-4)', () => {
       .mockReturnValueOnce(makeMockStream(['Done'], 'Done'));
 
     const res = makeMockRes();
-    const turn = streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, undefined, { search_discovery_catalogue: executor });
+    const turn = streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, undefined, { search_discovery_catalogue: executor });
     // Let iteration 1 resolve and the executor start.
     await vi.advanceTimersByTimeAsync(0);
     expect(executor).toHaveBeenCalledOnce();
@@ -2762,7 +2774,7 @@ describe('streamCopilotResponse — client abort is not an error (D-30-4)', () =
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
     const persistTurn = vi.fn();
 
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, {}, reportTurnMetrics);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, {}, reportTurnMetrics);
 
     expect(reportTurnMetrics).toHaveBeenCalledOnce();
     expect(reportTurnMetrics.mock.calls[0][0]).toMatchObject({
@@ -2798,7 +2810,7 @@ describe('streamCopilotResponse — client abort is not an error (D-30-4)', () =
     const reportTurnMetrics = vi.fn().mockResolvedValue(undefined);
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, undefined,
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, undefined,
       { search_discovery_catalogue: vi.fn().mockResolvedValue({ ok: true }) }, reportTurnMetrics);
 
     expect(reportTurnMetrics).toHaveBeenCalledOnce();
@@ -2821,7 +2833,7 @@ describe('streamCopilotResponse — client abort is not an error (D-30-4)', () =
     const reportTurnMetrics = vi.fn().mockResolvedValue(undefined);
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, undefined, {}, reportTurnMetrics);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, undefined, {}, reportTurnMetrics);
 
     expect(reportTurnMetrics.mock.calls[0][0]).toMatchObject({ stopReason: 'client_abort', error: 0, inputTokens: 0, outputTokens: 0 });
     logSpy.mockRestore();
@@ -2839,7 +2851,7 @@ describe('streamCopilotResponse — client abort is not an error (D-30-4)', () =
     const reportTurnMetrics = vi.fn().mockResolvedValue(undefined);
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, undefined,
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, undefined,
       { search_discovery_catalogue: executor }, reportTurnMetrics);
 
     expect(mockStream).toHaveBeenCalledOnce();
@@ -2862,7 +2874,7 @@ describe('streamCopilotResponse — client abort is not an error (D-30-4)', () =
     const errorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, undefined, {}, reportTurnMetrics);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, undefined, {}, reportTurnMetrics);
 
     expect(reportTurnMetrics).toHaveBeenCalledOnce();
     expect(reportTurnMetrics.mock.calls[0][0]).toMatchObject({ error: 1, proposalOps: 0, inputTokens: 0, outputTokens: 0 });
@@ -2920,7 +2932,7 @@ describe('streamCopilotResponse — every turn persists one assistant row (D-30-
     const persistTurn = vi.fn().mockResolvedValue(null);
     const reportTurnMetrics = vi.fn().mockResolvedValue(undefined);
 
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, {}, reportTurnMetrics);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, {}, reportTurnMetrics);
 
     expect(persistTurn).toHaveBeenCalledOnce();
     expect(persistTurn).toHaveBeenCalledWith({ assistantText: 'Day 2 is busy', operations: null, notice: 'stopped' });
@@ -2938,7 +2950,7 @@ describe('streamCopilotResponse — every turn persists one assistant row (D-30-
     const persistTurn = vi.fn().mockResolvedValue(null);
     const reportTurnMetrics = vi.fn().mockResolvedValue(undefined);
 
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, {}, reportTurnMetrics);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, {}, reportTurnMetrics);
 
     expect(persistTurn).toHaveBeenCalledOnce();
     expect(persistTurn).toHaveBeenCalledWith({ assistantText: 'Sure.', operations: null, notice: 'stopped' });
@@ -2960,7 +2972,7 @@ describe('streamCopilotResponse — every turn persists one assistant row (D-30-
     const persistTurn = vi.fn().mockResolvedValue(null);
     const reportTurnMetrics = vi.fn().mockResolvedValue(undefined);
 
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, persistTurn,
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, persistTurn,
       { search_discovery_catalogue: executor }, reportTurnMetrics);
 
     expect(mockStream).toHaveBeenCalledOnce();
@@ -2978,7 +2990,7 @@ describe('streamCopilotResponse — every turn persists one assistant row (D-30-
     }));
     const persistTurn = vi.fn().mockResolvedValue(null);
 
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, {}, vi.fn());
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, {}, vi.fn());
 
     expect(persistTurn.mock.calls[0][0].operations).toBeNull();
   });
@@ -2992,7 +3004,7 @@ describe('streamCopilotResponse — every turn persists one assistant row (D-30-
     const persistTurn = vi.fn().mockRejectedValue(new Error('disk full'));
     const reportTurnMetrics = vi.fn().mockResolvedValue(undefined);
 
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, {}, reportTurnMetrics);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, {}, reportTurnMetrics);
 
     expect(errorSpy).toHaveBeenCalledWith('[copilot] persistTurn failed:', expect.any(Error));
     expect(reportTurnMetrics).toHaveBeenCalledOnce();
@@ -3007,7 +3019,7 @@ describe('streamCopilotResponse — every turn persists one assistant row (D-30-
     const reportTurnMetrics = vi.fn().mockResolvedValue(undefined);
     const res = makeMockRes();
 
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, {}, reportTurnMetrics);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, {}, reportTurnMetrics);
 
     expect(persistTurn).toHaveBeenCalledOnce();
     expect(persistTurn).toHaveBeenCalledWith({ assistantText: 'Half a thou', operations: null, notice: 'interrupted' });
@@ -3031,7 +3043,7 @@ describe('streamCopilotResponse — every turn persists one assistant row (D-30-
       realWrite(chunk);
     };
 
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, {}, vi.fn());
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, {}, vi.fn());
 
     expect(persistTurn).toHaveBeenCalledOnce();
     expect(persistTurn).toHaveBeenCalledWith({ assistantText: 'Fine.', operations: null, notice: null });
@@ -3042,7 +3054,7 @@ describe('streamCopilotResponse — every turn persists one assistant row (D-30-
       mockStream.mockReturnValueOnce(makeMockStream(...streamArgs));
       const persistTurn = vi.fn().mockResolvedValue(null);
       const res = makeMockRes();
-      await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, {});
+      await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, {});
       return { call: persistTurn.mock.calls[0][0], res };
     };
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -3097,7 +3109,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
       .mockReturnValueOnce(makeMockStream([], undefined, firstContent))
       .mockReturnValueOnce(makeMockStream(['Both stops go.'], undefined, [{ type: 'text', text: 'Both stops go.' }], 'end_turn'));
 
-    await streamCopilotResponse([{ role: 'user', content: 'drop s1 and s2' }], {}, makeMockRes());
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'drop s1 and s2' }], {}, makeMockRes());
 
     expect(mockStream).toHaveBeenCalledTimes(2);
     const messages = mockStream.mock.calls[1][0].messages;
@@ -3118,7 +3130,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
       .mockReturnValueOnce(makeMockStream(['Hm.'], undefined, [{ type: 'text', text: 'Hm.' }], 'end_turn'));
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res);
 
     const ack = mockStream.mock.calls[1][0].messages.at(-1).content[0];
     expect(JSON.parse(ack.content)).toEqual({ status: 'received', operationCount: 0 });
@@ -3130,7 +3142,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
       .mockReturnValueOnce(makeMockStream([], undefined, [proposeBlock()]))
       .mockReturnValueOnce(makeMockStream(['Done.'], undefined, [{ type: 'text', text: 'Done.' }], 'end_turn'));
 
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, makeMockRes());
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, makeMockRes());
 
     const [first, second] = mockStream.mock.calls.map((c) => c[0]);
     // The key must not exist at all on a non-explain call - not even as undefined.
@@ -3147,7 +3159,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
 
   it('sends no tool_choice key on a plain-text turn or on any call of a query-tool turn', async () => {
     mockStream.mockReturnValueOnce(makeMockStream(['Hi.'], 'Hi.'));
-    await streamCopilotResponse([{ role: 'user', content: 'hi' }], {}, makeMockRes());
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'hi' }], {}, makeMockRes());
     expect(mockStream).toHaveBeenCalledOnce();
     expect(Object.hasOwn(mockStream.mock.calls[0][0], 'tool_choice')).toBe(false);
 
@@ -3155,7 +3167,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
     mockStream
       .mockReturnValueOnce(makeMockStream([], undefined, [toolUseBlock('search_discovery_catalogue', { destination: 'Kyoto' }, 'tu_1')]))
       .mockReturnValueOnce(makeMockStream(['Here.'], undefined, [{ type: 'text', text: 'Here.' }], 'end_turn'));
-    await streamCopilotResponse([{ role: 'user', content: 'ideas?' }], {}, makeMockRes(), {}, undefined,
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'ideas?' }], {}, makeMockRes(), {}, undefined,
       { search_discovery_catalogue: vi.fn().mockResolvedValue({ places: [] }) });
     expect(mockStream).toHaveBeenCalledTimes(2);
     for (const [body] of mockStream.mock.calls) {
@@ -3171,7 +3183,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
       .mockReturnValueOnce(makeMockStream(['Added.'], undefined, [{ type: 'text', text: 'Added.' }], 'end_turn'));
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, undefined, { search_discovery_catalogue: executor });
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, undefined, { search_discovery_catalogue: executor });
 
     expect(mockStream).toHaveBeenCalledTimes(3);
     expect(executor).toHaveBeenCalledOnce();
@@ -3189,7 +3201,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
     const reportTurnMetrics = vi.fn().mockResolvedValue(undefined);
 
     const res = makeMockRes();
-    const returned = await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, {}, reportTurnMetrics);
+    const returned = await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, {}, reportTurnMetrics);
 
     const types = typesOf(res);
     expect(textOf(res)).toBe('Both stops go: they clash.');
@@ -3215,7 +3227,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
     const persistTurn = vi.fn().mockResolvedValue({ proposalId: 'p1', operations: OPS });
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'move it' }], {}, res, {}, persistTurn);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'move it' }], {}, res, {}, persistTurn);
 
     const events = parseEvents(res).filter((e) => e.type !== 'ping');
     expect(toolEvents(res)).toEqual([PROPOSE_STARTED, PROPOSE_DONE]);
@@ -3237,7 +3249,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
     const persistTurn = vi.fn().mockResolvedValue({ proposalId: 'p1', operations: OPS });
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, persistTurn);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, persistTurn);
 
     const types = typesOf(res).filter((t) => t !== 'ping');
     expect(toolEvents(res)).toEqual([PROPOSE_STARTED, PROPOSE_DONE]);
@@ -3248,7 +3260,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
   it('reports no proposal activity on a plain-text turn or a query-only turn', async () => {
     mockStream.mockReturnValueOnce(makeMockStream(['Hi.'], 'Hi.'));
     const plain = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'hi' }], {}, plain);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'hi' }], {}, plain);
     expect(toolEvents(plain)).toEqual([]);
 
     mockStream.mockReset();
@@ -3256,7 +3268,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
       .mockReturnValueOnce(makeMockStream([], undefined, [toolUseBlock('search_discovery_catalogue', { destination: 'Kyoto' }, 'tu_1')]))
       .mockReturnValueOnce(makeMockStream(['Here.'], undefined, [{ type: 'text', text: 'Here.' }], 'end_turn'));
     const query = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'ideas?' }], {}, query, {}, undefined,
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'ideas?' }], {}, query, {}, undefined,
       { search_discovery_catalogue: vi.fn().mockResolvedValue({ places: [] }) });
     expect(toolEvents(query).map((e) => e.tool)).toEqual(['search_discovery_catalogue', 'search_discovery_catalogue']);
   });
@@ -3282,7 +3294,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
       })
       .mockReturnValueOnce(makeMockStream(['Moved.'], undefined, [{ type: 'text', text: 'Moved.' }], 'end_turn'));
 
-    await streamCopilotResponse([{ role: 'user', content: 'move it' }], {}, res);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'move it' }], {}, res);
 
     expect(eventsWhenBlockOpened).toEqual([PROPOSE_STARTED]);
     expect(toolEvents(res)).toEqual([PROPOSE_STARTED, PROPOSE_DONE]);
@@ -3299,7 +3311,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
       .mockReturnValueOnce(makeMockStream(['All good.'], undefined, [{ type: 'text', text: 'All good.' }], 'end_turn'));
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'check' }], {}, res, {}, undefined,
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'check' }], {}, res, {}, undefined,
       { check_trip_health: vi.fn().mockResolvedValue({ findings: [] }) });
 
     expect(toolEvents(res).map((e) => e.tool)).toEqual(['check_trip_health', 'check_trip_health']);
@@ -3311,7 +3323,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
     }));
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, vi.fn().mockResolvedValue(null));
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, vi.fn().mockResolvedValue(null));
 
     expect(mockStream).toHaveBeenCalledOnce();
     expect(parseEvents(res).filter((e) => e.type !== 'ping')).toEqual([
@@ -3329,7 +3341,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
       .mockReturnValueOnce(makeMockStream(['Added.'], undefined, [{ type: 'text', text: 'Added.' }], 'end_turn'));
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, undefined,
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, undefined,
       { search_discovery_catalogue: vi.fn().mockResolvedValue({ places: [] }) });
 
     expect(toolEvents(res)).toEqual([
@@ -3356,7 +3368,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
     const persistTurn = vi.fn().mockResolvedValue({ proposalId: 'p1', operations: OPS });
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, { search_discovery_catalogue: executor });
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, { search_discovery_catalogue: executor });
 
     // (e) a query tool_use beside the propose block is ignored outright, in both responses.
     expect(executor).not.toHaveBeenCalled();
@@ -3378,7 +3390,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
     const reportTurnMetrics = vi.fn().mockResolvedValue(undefined);
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, {}, reportTurnMetrics);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, {}, reportTurnMetrics);
 
     const events = parseEvents(res);
     expect(events.filter((e) => e.type === 'notice')).toEqual([{ type: 'notice', notice: 'truncated' }]);
@@ -3396,7 +3408,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
     const persistTurn = vi.fn().mockResolvedValue({ proposalId: 'p1', operations: OPS });
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, persistTurn);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, persistTurn);
 
     expect(parseEvents(res).filter((e) => e.type === 'notice')).toEqual([{ type: 'notice', notice: 'refused' }]);
     expect(typesOf(res)).toContain('proposal');
@@ -3409,7 +3421,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
     const persistTurn = vi.fn().mockResolvedValue(null);
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, persistTurn);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, persistTurn);
 
     expect(mockStream).toHaveBeenCalledOnce();
     expect(typesOf(res)).not.toContain('proposal');
@@ -3430,7 +3442,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
     const reportTurnMetrics = vi.fn().mockResolvedValue(undefined);
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, {}, reportTurnMetrics);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, {}, reportTurnMetrics);
 
     expect(mockStream).toHaveBeenCalledOnce();
     expect(typesOf(res)).not.toContain('proposal');
@@ -3459,7 +3471,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
     const reportTurnMetrics = vi.fn().mockResolvedValue(undefined);
     const logSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, {}, reportTurnMetrics);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, {}, reportTurnMetrics);
 
     expect(typesOf(res)).not.toContain('proposal');
     expect(persistTurn).toHaveBeenCalledOnce();
@@ -3475,7 +3487,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
     const persistTurn = vi.fn().mockResolvedValue({ proposalId: 'p1', operations: OPS });
 
     const res = makeMockRes();
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, res, {}, persistTurn);
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, res, {}, persistTurn);
 
     const types = typesOf(res);
     expect(types).toContain('proposal');
@@ -3489,7 +3501,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
       .mockReturnValueOnce(makeMockStream(['Words.'], undefined, [{ type: 'text', text: 'Words.' }, proposeBlock(OPS, 'tu_again')]))
       .mockReturnValueOnce(makeMockStream(['never'], 'never'));
 
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, makeMockRes());
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, makeMockRes());
 
     expect(mockStream).toHaveBeenCalledTimes(2);
   });
@@ -3506,6 +3518,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
     );
     const turnInfoWith = (checkProposal) => ({ messageId: 'm1', checkProposal });
     const run = (res, persistTurn, checkProposal, extras = {}) => streamCopilotResponse(
+      ACTOR,
       [{ role: 'user', content: 'x' }], {}, res, {}, persistTurn, extras.toolExecutors ?? {},
       extras.reportTurnMetrics, turnInfoWith(checkProposal),
     );
@@ -3670,7 +3683,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
         .mockReturnValueOnce(makeMockStream(['Done.'], undefined, [{ type: 'text', text: 'Done.' }], 'end_turn'));
       const persistTurn = vi.fn().mockResolvedValue({ proposalId: 'p1', operations: BAD_OPS });
 
-      await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, makeMockRes(), {}, persistTurn, {}, undefined, { messageId: 'm1' });
+      await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, makeMockRes(), {}, persistTurn, {}, undefined, { messageId: 'm1' });
 
       expect(mockStream).toHaveBeenCalledTimes(2);
       expect(JSON.parse(resultOf(1)[0].content)).toEqual({ status: 'received', operationCount: 1 });
@@ -3680,7 +3693,7 @@ describe('streamCopilotResponse - proposal acknowledgement and explain step (D-3
 
   it('pins the co-pilot system prompt text (D-30-9 bullet in place, other bullets byte-identical)', async () => {
     mockStream.mockReturnValueOnce(makeMockStream(['Hi'], 'Hi'));
-    await streamCopilotResponse([{ role: 'user', content: 'x' }], {}, makeMockRes());
+    await streamCopilotResponse(ACTOR, [{ role: 'user', content: 'x' }], {}, makeMockRes());
 
     const text = mockStream.mock.calls[0][0].system[0].text;
     expect(text).toContain([
@@ -3868,7 +3881,7 @@ describe('document facts contract (Plan 37 W1, D-37-4)', () => {
       mockCreate.mockReset();
     });
 
-    const read = (extra = {}) => readDocumentFacts({ document: textDocument, context, ...extra });
+    const read = (extra = {}) => readDocumentFacts({ actor: ACTOR, document: textDocument, context, ...extra });
 
     it('complete: returns the validated value, the usage and the model, and sends the built request', async () => {
       mockCreate.mockResolvedValue(respond(answer([fact()])));
@@ -4031,8 +4044,8 @@ describe('document facts contract (Plan 37 W1, D-37-4)', () => {
     });
 
     it('throws on a request that cannot be built, without calling the API', async () => {
-      await expect(readDocumentFacts({ document: { kind: 'spreadsheet', content: '' }, context })).rejects.toThrow(/unknown document kind/);
-      await expect(readDocumentFacts({ document: textDocument, context: { bookings: [] } })).rejects.toThrow(/at least one booking/);
+      await expect(readDocumentFacts({ actor: ACTOR, document: { kind: 'spreadsheet', content: '' }, context })).rejects.toThrow(/unknown document kind/);
+      await expect(readDocumentFacts({ actor: ACTOR, document: textDocument, context: { bookings: [] } })).rejects.toThrow(/at least one booking/);
       expect(mockCreate).not.toHaveBeenCalled();
     });
   });

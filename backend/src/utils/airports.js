@@ -203,3 +203,13 @@ export function canonicalCity(str) {
   if (!str) return str;
   return CITY_ALIASES[str.trim().toUpperCase()] ?? str;
 }
+
+// Read on first use, not at load: the script that writes the file imports the region list, and that import reaches this module.
+let unsupportedAirportTable = null;
+
+// The country of an airport in a place the AI region lock covers, else null (D-43-8, Plan 43; F-43-22).
+export function unsupportedAirportCountry(iataCode) {
+  unsupportedAirportTable ??= JSON.parse(readFileSync(new URL('./unsupportedAirports.json', import.meta.url), 'utf8')).airports;
+  const code = typeof iataCode === 'string' ? iataCode.trim().toUpperCase() : '';
+  return Object.hasOwn(unsupportedAirportTable, code) ? unsupportedAirportTable[code] : null;
+}

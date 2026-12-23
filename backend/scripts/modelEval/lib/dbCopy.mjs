@@ -21,6 +21,7 @@ import { mkdirSync, rmSync, existsSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { config } from '../../../src/config.js';
 import { initDb, getDb } from '../../../src/db/database.js';
+import { runMigrations } from '../../../src/db/migrations.js';
 import { EVAL_DATA_DIR } from './runner.mjs';
 
 export const OWNER_DB_PATH = config.dbPath;
@@ -64,7 +65,8 @@ export function countOwner() {
   }
 }
 
-// Copies the owner db with the backup API and points the app's db handle at the copy.
+// Copies the owner db with the backup API, points the app's db handle at the copy and brings the copy
+// up to the code's schema (the services read columns the dev DB may not hold yet).
 // Returns { path, db, ownerStart }. The caller seeds whatever setup it needs, THEN takes the
 // "before" counts — setup is part of building the fixture, not a side effect of the run.
 export async function makeCopy(workload) {
@@ -82,7 +84,23 @@ export async function makeCopy(workload) {
 
   const db = initDb(path);
   assertActiveDbIsCopy(path);
+  await runMigrations();
   return { path, db, ownerStart };
+}
+
+// Every model call is made on a person's behalf (Plan 43), so a harness names one: the copy's admin.
+// The AI region lock applies to it like anyone: while that person's trips pause them, the call is refused.
+export function adminActor() {
+  const admin = getDb().prepare('SELECT id FROM users WHERE is_admin = 1 ORDER BY created_at LIMIT 1').get();
+  if (!admin) throw new Error('the dev DB copy has no admin user to act as');
+  return admin.id;
+}
+
+// Closes and deletes a copy, for the scripts that need one only to name an actor.
+export function removeCopy(handle) {
+  assertActiveDbIsCopy(handle.path);
+  getDb().close();
+  for (const suffix of ['', '-wal', '-shm']) rmSync(`${handle.path}${suffix}`, { force: true });
 }
 
 // The one assertion that matters: every getDb() in the services resolves to the copy.

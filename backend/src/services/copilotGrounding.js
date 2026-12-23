@@ -22,6 +22,7 @@ import {
 // The kick is shared with the trip-scope pre-warm (D-35-3), so it lives there; this module
 // still decides when to fire it.
 import { kickBackgroundGeneration } from './discoveryPrewarm.js';
+import { isAiOn } from './aiAccess.js';
 import { rankPlaces, buildFitLine } from './discoveryRank.js';
 import { buildTripScopes, listTripScopes } from './trips.js';
 import { scopesMatch } from '../utils/geoIdentity.js';
@@ -117,7 +118,7 @@ function filterAndRankPlaces(activeRows, trip, input) {
   return { ranked: rankPlaces(filtered, prefs), prefs };
 }
 
-export async function searchDiscoveryCatalogue(tripDetail, input) {
+export async function searchDiscoveryCatalogue(tripDetail, input, { actor } = {}) {
   const { trip } = tripDetail;
   const destinationQuery = String(input?.destination ?? '').trim();
 
@@ -143,9 +144,13 @@ export async function searchDiscoveryCatalogue(tripDetail, input) {
     catalogueState = 'fresh';
   } else if (dailyGenerationCount >= MAX_GENERATIONS_PER_DESTINATION_PER_DAY) {
     catalogueState = 'generation_capped';
+  } else if (!isAiOn(actor)) {
+    // D-43-6 (Plan 43): a turn that began before the window opened still answers, from what is stored.
+    catalogueState = 'generation_paused';
   } else {
     catalogueState = 'generating';
     kickBackgroundGeneration(db, {
+      actor,
       cityKey: matchedScope.canonicalKey,
       countryCode,
       label: matchedScope.label,
@@ -156,8 +161,12 @@ export async function searchDiscoveryCatalogue(tripDetail, input) {
     });
   }
 
+  const note = catalogueState === 'generation_paused'
+    ? { note: 'Trippy is not gathering new places right now. Use only the places returned here.' }
+    : {};
+
   if (activeRows.length === 0) {
-    return { catalogueState, places: [] };
+    return { catalogueState, ...note, places: [] };
   }
 
   const { ranked, prefs } = filterAndRankPlaces(activeRows, trip, input);
@@ -165,7 +174,7 @@ export async function searchDiscoveryCatalogue(tripDetail, input) {
     .slice(0, 8)
     .map((row) => toCompactPlace(row, prefs));
 
-  return { catalogueState, places };
+  return { catalogueState, ...note, places };
 }
 
 const MAX_STORED_PLACES = 20;

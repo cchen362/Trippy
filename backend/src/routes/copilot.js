@@ -7,6 +7,7 @@ import { removeStoppedExchange } from '../services/copilotMessages.js';
 import { streamCopilotResponse } from '../services/claude.js';
 import { copilotTripContext } from '../services/copilotTools.js';
 import { searchDiscoveryCatalogue } from '../services/copilotGrounding.js';
+import { assertAiAllowed } from '../services/aiAccess.js';
 import { runTripHealthChecks } from '../services/tripHealth.js';
 import {
   createProposal,
@@ -252,6 +253,13 @@ router.post('/:tripId/copilot', requireTripAccess, async (req, res, next) => {
     return next(Object.assign(new Error('message is required'), { status: 400 }));
   }
 
+  // Refused before anything is written, so a paused turn leaves no question without a reply.
+  try {
+    assertAiAllowed(userId);
+  } catch (error) {
+    return next(error);
+  }
+
   // Load trip detail BEFORE saving user message — if this fails we can return a clean error
   let tripDetail;
   try {
@@ -378,7 +386,7 @@ router.post('/:tripId/copilot', requireTripAccess, async (req, res, next) => {
   // Query tools the agentic loop (claude.js) may call mid-turn — the route owns what each one
   // actually does (DB/catalogue reads) so claude.js stays DB-free, same pattern as persistTurn.
   const toolExecutors = {
-    search_discovery_catalogue: (input) => searchDiscoveryCatalogue(tripDetail, input),
+    search_discovery_catalogue: (input) => searchDiscoveryCatalogue(tripDetail, input, { actor: userId }),
     check_trip_health: (input) => ({ findings: runTripHealthChecks(tripDetail, input || {}) }),
   };
 
@@ -404,12 +412,19 @@ router.post('/:tripId/copilot', requireTripAccess, async (req, res, next) => {
 
   // Stream response — SSE headers are set inside streamCopilotResponse. Errors during
   // streaming (and inside persistTurn) are handled there; nothing to persist afterwards.
-  await streamCopilotResponse(conversationMessages, copilotTripContext(tripDetail), res, req, persistTurn, toolExecutors, reportTurnMetrics, {
-    messageId: userMessage.id,
-    // The model hears whether Trippy accepted a proposal in the same turn (docs/DECISIONS.md
-    // "Co-pilot's proposal memory"): the same check createProposal runs, without writing a row.
-    checkProposal: (operations) => checkProposalOperations(operations, tripId),
-  });
+  try {
+    await streamCopilotResponse(userId, conversationMessages, copilotTripContext(tripDetail), res, req, persistTurn, toolExecutors, reportTurnMetrics, {
+      messageId: userMessage.id,
+      // The model hears whether Trippy accepted a proposal in the same turn (docs/DECISIONS.md
+      // "Co-pilot's proposal memory"): the same check createProposal runs, without writing a row.
+      checkProposal: (operations) => checkProposalOperations(operations, tripId),
+    });
+  } catch (error) {
+    // Only a call that failed before the stream opened can land here (the gate, the client), and no turn ran:
+    // the question goes too (D-30-8, Plan 30). Express 4 does not route a rejected async handler by itself.
+    if (!res.headersSent) db.prepare('DELETE FROM copilot_messages WHERE id = ?').run(userMessage.id);
+    next(error);
+  }
 });
 
 // POST /trips/:tripId/copilot/apply — applies a persisted proposal by id (never raw ops)

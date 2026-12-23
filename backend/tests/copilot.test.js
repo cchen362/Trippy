@@ -244,7 +244,7 @@ describe('DELETE /trips/:tripId/copilot/history', () => {
 
 describe('POST /trips/:tripId/copilot', () => {
   it('saves the user message and passes a persistTurn callback', async () => {
-    mockStreamCopilotResponse.mockImplementation(async (msgs, ctx, res, req, persistTurn) => {
+    mockStreamCopilotResponse.mockImplementation(async (_actor, msgs, ctx, res, req, persistTurn) => {
       await persistTurn({ assistantText: 'Assistant reply', operations: null });
       return 'Assistant reply';
     });
@@ -281,7 +281,7 @@ describe('POST /trips/:tripId/copilot', () => {
       `).run(tripId, role === 'user' ? userId : null, role, `seed-${i}`, secondsAgo);
     }
 
-    mockStreamCopilotResponse.mockImplementation(async (msgs, ctx, res, req, persistTurn) => {
+    mockStreamCopilotResponse.mockImplementation(async (_actor, msgs, ctx, res, req, persistTurn) => {
       await persistTurn({ assistantText: 'window reply', operations: null });
       return 'window reply';
     });
@@ -293,7 +293,7 @@ describe('POST /trips/:tripId/copilot', () => {
       makeRes(),
     );
 
-    const [messages] = mockStreamCopilotResponse.mock.calls[0];
+    const [, messages] = mockStreamCopilotResponse.mock.calls[0];
     expect(messages).toHaveLength(50);
     // Pool is 55 seeded + 1 new = 56 messages; newest 50 drops the oldest 6 (seed-0..seed-5),
     // keeping seed-6..seed-54 (49 messages) plus the new user turn, chronologically ordered.
@@ -324,7 +324,7 @@ describe('POST /trips/:tripId/copilot', () => {
       makeRes(),
     );
 
-    const [messages, systemContext] = mockStreamCopilotResponse.mock.calls[0];
+    const [, messages, systemContext] = mockStreamCopilotResponse.mock.calls[0];
     const injectedTurn = messages.find((message) => message.content.includes("How's this day looking?"));
     expect(injectedTurn).toEqual({
       role: 'user',
@@ -370,7 +370,7 @@ describe('POST /trips/:tripId/copilot', () => {
       makeRes(),
     );
 
-    const [messages, systemContext] = mockStreamCopilotResponse.mock.calls[0];
+    const [, messages, systemContext] = mockStreamCopilotResponse.mock.calls[0];
     expect(messages.find((message) => message.content.includes('Does this fit the trip?'))).toEqual({
       role: 'user',
       content: '[Viewing: Discovery, suggestion "Hupao Spring"]\n\nDoes this fit the trip?',
@@ -451,7 +451,7 @@ describe('POST /trips/:tripId/copilot', () => {
       dayNumber: 1,
       dayCity: 'Test City',
     });
-    const [messages] = mockStreamCopilotResponse.mock.calls[0];
+    const [, messages] = mockStreamCopilotResponse.mock.calls[0];
     expect(messages.find((message) => message.content.includes('Plan context only')).content)
       .not.toContain('Injected subject');
 
@@ -474,7 +474,7 @@ describe('POST /trips/:tripId/copilot', () => {
       SELECT context_json FROM copilot_messages WHERE trip_id = ? AND content = ?
     `).get(tripId, 'Unknown tab turn');
     expect(stored.context_json).toBeNull();
-    const [messages] = mockStreamCopilotResponse.mock.calls[0];
+    const [, messages] = mockStreamCopilotResponse.mock.calls[0];
     expect(messages.find((message) => message.content === 'Unknown tab turn')).toBeDefined();
     expect(warn).toHaveBeenCalledWith(
       '[copilot] Dropping invalid message context: %s',
@@ -513,7 +513,7 @@ describe('POST /trips/:tripId/copilot', () => {
 
   it('creates a proposal record when the model calls the tool', async () => {
     const operations = [{ action: 'add_stop', dayId, stop: { title: 'Giant Panda Base', type: 'experience', time: null } }];
-    mockStreamCopilotResponse.mockImplementation(async (msgs, ctx, res, req, persistTurn) => {
+    mockStreamCopilotResponse.mockImplementation(async (_actor, msgs, ctx, res, req, persistTurn) => {
       const payload = await persistTurn({ assistantText: 'Adding it now.', operations });
       // The route hands back the enriched proposal SSE payload for the service to emit.
       res.json({ payload });
@@ -538,7 +538,7 @@ describe('POST /trips/:tripId/copilot', () => {
   });
 
   it('inserts a copilot_turn_metrics row when the service reports turn metrics', async () => {
-    mockStreamCopilotResponse.mockImplementation(async (msgs, ctx, res, req, persistTurn, toolExecutors, reportTurnMetrics) => {
+    mockStreamCopilotResponse.mockImplementation(async (_actor, msgs, ctx, res, req, persistTurn, toolExecutors, reportTurnMetrics) => {
       await reportTurnMetrics({
         model: 'claude-sonnet-4-6',
         inputTokens: 120,
@@ -592,7 +592,7 @@ describe('POST /trips/:tripId/copilot', () => {
       RETURNING id
     `).get(tripId);
 
-    mockStreamCopilotResponse.mockImplementation(async (msgs, ctx, res, req, persistTurn, toolExecutors, reportTurnMetrics) => {
+    mockStreamCopilotResponse.mockImplementation(async (_actor, msgs, ctx, res, req, persistTurn, toolExecutors, reportTurnMetrics) => {
       await reportTurnMetrics({
         model: 'claude-sonnet-4-6',
         inputTokens: 10,
@@ -741,12 +741,12 @@ describe('POST /trips/:tripId/copilot — one persisted assistant row per turn (
   // Runs one turn whose stubbed service hands persistTurn the given arguments, and returns the
   // conversation messages the route built for the model.
   async function runTurn(message, persistArgs) {
-    mockStreamCopilotResponse.mockImplementationOnce(async (msgs, ctx, res, req, persistTurn) => {
+    mockStreamCopilotResponse.mockImplementationOnce(async (_actor, msgs, ctx, res, req, persistTurn) => {
       await persistTurn(persistArgs);
       return persistArgs.assistantText;
     });
     await callHandler('post', `/${otherTripId}/copilot`, turnReq(message), makeRes());
-    return mockStreamCopilotResponse.mock.calls.at(-1)[0];
+    return mockStreamCopilotResponse.mock.calls.at(-1)[1];
   }
 
   const rows = () => getDb().prepare(
@@ -864,7 +864,7 @@ describe('POST /trips/:tripId/copilot — one persisted assistant row per turn (
       INSERT INTO stops (day_id, title, type, sort_order) VALUES (?, 'Cleared Target', 'experience', 1) RETURNING id
     `).get(otherDayId).id;
     let returned;
-    mockStreamCopilotResponse.mockImplementationOnce(async (msgs, ctx, res, req, persistTurn) => {
+    mockStreamCopilotResponse.mockImplementationOnce(async (_actor, msgs, ctx, res, req, persistTurn) => {
       // Stop followed by Clear conversation: the owner empties the history mid-turn.
       db.prepare('DELETE FROM copilot_messages WHERE trip_id = ?').run(otherTripId);
       returned = await persistTurn({
@@ -1050,7 +1050,7 @@ describe('POST /trips/:tripId/copilot — one persisted assistant row per turn (
           trip: { id: otherTripId, owner_id: userId },
           body: { message: 'Latest', timeZone: 'Asia/Tokyo', context: { tab: 'plan' } },
         }), makeRes());
-        const newest = mockStreamCopilotResponse.mock.calls.at(-1)[0].at(-1).content;
+        const newest = mockStreamCopilotResponse.mock.calls.at(-1)[1].at(-1).content;
         const lines = newest.split('\n');
         expect(lines[0]).toBe(appliedEvent('remove "Applied Earlier"'));
         expect(lines[1]).toBe(waitingLine('remove "Still Open"'));
@@ -1241,7 +1241,7 @@ describe('POST /trips/:tripId/copilot — one persisted assistant row per turn (
     it('hands the stream a checker that gives createProposal\'s verdict', async () => {
       const stopId = addStop('Checked Stop');
       let turnInfo;
-      mockStreamCopilotResponse.mockImplementationOnce(async (...args) => { turnInfo = args[7]; return ''; });
+      mockStreamCopilotResponse.mockImplementationOnce(async (...args) => { turnInfo = args[8]; return ''; });
       await callHandler('post', `/${otherTripId}/copilot`, turnReq('check'), makeRes());
       expect(turnInfo.checkProposal([{ action: 'remove_stop', stopId }])).toEqual({ ok: true });
       expect(turnInfo.checkProposal([{ action: 'remove_stop', stopId: 'nope' }]))
@@ -1327,7 +1327,7 @@ describe('DELETE /trips/:tripId/copilot/exchanges/:messageId (Plan 32)', () => {
 
     mockStreamCopilotResponse.mockImplementationOnce(async () => 'ok');
     await askQuestion('Fresh question');
-    const sent = mockStreamCopilotResponse.mock.calls.at(-1)[0].map((m) => m.content);
+    const sent = mockStreamCopilotResponse.mock.calls.at(-1)[1].map((m) => m.content);
     expect(sent).toEqual(['user q-keep', 'assistant a-keep', 'Fresh question']);
   });
 
@@ -1401,7 +1401,7 @@ describe('DELETE /trips/:tripId/copilot/exchanges/:messageId (Plan 32)', () => {
     let capturedPersistTurn;
     let capturedTurnInfo;
     mockStreamCopilotResponse.mockImplementationOnce(
-      async (msgs, ctx, res, req, persistTurn, toolExecutors, reportTurnMetrics, turnInfo) => {
+      async (_actor, msgs, ctx, res, req, persistTurn, toolExecutors, reportTurnMetrics, turnInfo) => {
         capturedPersistTurn = persistTurn;
         capturedTurnInfo = turnInfo;
         return '';
@@ -1463,7 +1463,7 @@ describe('DELETE /trips/:tripId/copilot/exchanges/:messageId (Plan 32)', () => {
   });
 
   it('persistTurn writes reply_to as the saved question id', async () => {
-    mockStreamCopilotResponse.mockImplementationOnce(async (msgs, ctx, res, req, persistTurn) => {
+    mockStreamCopilotResponse.mockImplementationOnce(async (_actor, msgs, ctx, res, req, persistTurn) => {
       await persistTurn({ assistantText: 'Reply', operations: null, notice: null });
       return 'Reply';
     });
@@ -1496,7 +1496,7 @@ describe("POST /trips/:tripId/copilot - the co-pilot's clock (Sent line)", () =>
   async function send(body) {
     mockStreamCopilotResponse.mockImplementation(async () => 'ok');
     await callHandler('post', `/${tripId}/copilot`, makeReq({ body }), makeRes());
-    const [messages] = mockStreamCopilotResponse.mock.calls[0];
+    const [, messages] = mockStreamCopilotResponse.mock.calls[0];
     const stored = getDb().prepare(`
       SELECT client_tz FROM copilot_messages WHERE trip_id = ? AND role = 'user' AND content = ?
     `).get(tripId, body.message);

@@ -122,7 +122,7 @@ function makeDestination(overrides = {}) {
 
 describe('runCatalogueGeneration', () => {
   it('inserts flattened items with the destination\'s current generation_count as batch', async () => {
-    mockDiscoverDestination.mockImplementation(async (dest, exclusions, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, dest, exclusions, onCategory) => {
       FAKE_CATEGORIES.forEach((cat) => onCategory(cat));
       return FAKE_CATEGORIES;
     });
@@ -148,7 +148,7 @@ describe('runCatalogueGeneration', () => {
   });
 
   it('uses the batch number from a destination that has already generated before', async () => {
-    mockDiscoverDestination.mockImplementation(async (dest, exclusions, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, dest, exclusions, onCategory) => {
       FAKE_CATEGORIES.forEach((cat) => onCategory(cat));
       return FAKE_CATEGORIES;
     });
@@ -181,7 +181,7 @@ describe('runCatalogueGeneration', () => {
   // archived — the cap simply doesn't apply yet, which is the intended fix.
   it('does not archive never-checked (pending) rows even when a category exceeds the cap (W1.2)', async () => {
     const manyItems = Array.from({ length: 50 }, (_, i) => ({ name: `Spot ${i}`, description: 'd' }));
-    mockDiscoverDestination.mockImplementation(async (dest, exclusions, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, dest, exclusions, onCategory) => {
       const cats = [{ category: 'culture', items: manyItems }];
       cats.forEach((cat) => onCategory(cat));
       return cats;
@@ -207,7 +207,7 @@ describe('runCatalogueGeneration', () => {
   });
 
   it('enqueues the inserted ids for verification', async () => {
-    mockDiscoverDestination.mockImplementation(async (dest, exclusions, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, dest, exclusions, onCategory) => {
       FAKE_CATEGORIES.forEach((cat) => onCategory(cat));
       return FAKE_CATEGORIES;
     });
@@ -226,7 +226,7 @@ describe('runCatalogueGeneration', () => {
   });
 
   it('updates last_generated_at and bumps generation_count', async () => {
-    mockDiscoverDestination.mockImplementation(async (dest, exclusions, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, dest, exclusions, onCategory) => {
       FAKE_CATEGORIES.forEach((cat) => onCategory(cat));
       return FAKE_CATEGORIES;
     });
@@ -247,7 +247,7 @@ describe('runCatalogueGeneration', () => {
   });
 
   it('increments the daily generation counter', async () => {
-    mockDiscoverDestination.mockImplementation(async (dest, exclusions, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, dest, exclusions, onCategory) => {
       FAKE_CATEGORIES.forEach((cat) => onCategory(cat));
       return FAKE_CATEGORIES;
     });
@@ -266,7 +266,7 @@ describe('runCatalogueGeneration', () => {
   });
 
   it('passes stored names as exclusions when useExclusions is true', async () => {
-    mockDiscoverDestination.mockImplementation(async (dest, exclusions, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, dest, exclusions, onCategory) => {
       FAKE_CATEGORIES.forEach((cat) => onCategory(cat));
       return FAKE_CATEGORIES;
     });
@@ -284,11 +284,11 @@ describe('runCatalogueGeneration', () => {
       useExclusions: true,
     });
 
-    expect(mockDiscoverDestination.mock.calls[0][1]).toEqual(['Existing Spot']);
+    expect(mockDiscoverDestination.mock.calls[0][2]).toEqual(['Existing Spot']);
   });
 
   it('passes an empty exclusion list when useExclusions is false, even if names are stored', async () => {
-    mockDiscoverDestination.mockImplementation(async (dest, exclusions, onCategory) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, dest, exclusions, onCategory) => {
       FAKE_CATEGORIES.forEach((cat) => onCategory(cat));
       return FAKE_CATEGORIES;
     });
@@ -306,7 +306,7 @@ describe('runCatalogueGeneration', () => {
       useExclusions: false,
     });
 
-    expect(mockDiscoverDestination.mock.calls[0][1]).toEqual([]);
+    expect(mockDiscoverDestination.mock.calls[0][2]).toEqual([]);
   });
 
   // Pre-W1 behaviour: onCategory was forwarded straight through to
@@ -321,7 +321,7 @@ describe('runCatalogueGeneration', () => {
   // identity-pass-through assertion no longer holds by design.
   it('invokes onCategory once per persisted category with real, already-inserted rows', async () => {
     const onCategory = vi.fn();
-    mockDiscoverDestination.mockImplementation(async (dest, exclusions, cb) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, dest, exclusions, cb) => {
       FAKE_CATEGORIES.forEach((cat) => cb(cat));
       return FAKE_CATEGORIES;
     });
@@ -336,7 +336,7 @@ describe('runCatalogueGeneration', () => {
       onCategory,
     });
 
-    expect(mockDiscoverDestination.mock.calls[0][2]).not.toBe(onCategory);
+    expect(mockDiscoverDestination.mock.calls[0][3]).not.toBe(onCategory);
     expect(onCategory).toHaveBeenCalledTimes(FAKE_CATEGORIES.length);
 
     const [firstCall, secondCall] = onCategory.mock.calls.map((args) => args[0]);
@@ -357,7 +357,7 @@ describe('runCatalogueGeneration', () => {
   // long as the catalogue is never marked "fresh" by a throw: freshness and
   // the daily count move only when discoverDestination() resolves.
   it('persists categories completed before a mid-generation throw, without marking the catalogue fresh', async () => {
-    mockDiscoverDestination.mockImplementation(async (dest, exclusions, cb) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, dest, exclusions, cb) => {
       cb(FAKE_CATEGORIES[0]); // 'culture' completes and is persisted...
       throw new Error('[discover] generation truncated for destination=partialcity: stop_reason=max_tokens, 1 categories with items (1 items), 0 lines dropped as unparseable');
     });
@@ -385,7 +385,7 @@ describe('runCatalogueGeneration', () => {
   // D-36-1: the old 4-category write-time minimum is gone. A generation that returns with a
   // usable item is stamped and counted like any other; completeness is judged at read time.
   it('stamps and counts a short but successful generation, which stays non-fresh because categories are missing', async () => {
-    mockDiscoverDestination.mockImplementation(async (dest, exclusions, cb) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, dest, exclusions, cb) => {
       cb(FAKE_CATEGORIES[0]);
       return [FAKE_CATEGORIES[0]];
     });
@@ -407,7 +407,7 @@ describe('runCatalogueGeneration', () => {
   });
 
   it('defaults onCategory to a no-op when omitted, without throwing', async () => {
-    mockDiscoverDestination.mockImplementation(async (dest, exclusions, cb) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, dest, exclusions, cb) => {
       // Exercise the callback to prove the default no-op tolerates being called.
       FAKE_CATEGORIES.forEach((cat) => cb(cat));
       return FAKE_CATEGORIES;
@@ -446,7 +446,7 @@ describe('running-generation registry (D-33-1)', () => {
   }
 
   function parkAndEmit(park) {
-    mockDiscoverDestination.mockImplementation(async (dest, exclusions, cb) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, dest, exclusions, cb) => {
       await park.gate;
       FAKE_CATEGORIES.forEach((cat) => cb(cat));
       return FAKE_CATEGORIES;
@@ -533,7 +533,7 @@ describe('running-generation registry (D-33-1)', () => {
   });
 
   it('allows a new generation once the previous one has finished', async () => {
-    mockDiscoverDestination.mockImplementation(async (dest, exclusions, cb) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, dest, exclusions, cb) => {
       cb(FAKE_CATEGORIES[0]);
       return FAKE_CATEGORIES;
     });
@@ -657,7 +657,7 @@ describe('running-generation progress (D-35-2)', () => {
     const gate = new Promise((resolve) => { release = resolve; });
     const readings = [];
     const destinationRow = makeDestination({ cityKey: 'progressfirst' });
-    mockDiscoverDestination.mockImplementation(async (dest, exclusions, cb) => {
+    mockDiscoverDestination.mockImplementation(async (_actor, dest, exclusions, cb) => {
       await gate;
       cb({ category: 'essentials', items: [{ name: 'Kyoto Station', description: 'The hub.' }] });
       cb({ category: 'food', items: [{ name: 'Ramen Alley', description: 'A narrow alley of ramen counters.' }] });

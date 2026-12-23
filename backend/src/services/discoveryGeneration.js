@@ -79,7 +79,7 @@ export function __resetRunningGenerationsForTests() {
 // don't have to pass one. This is a DIFFERENT contract than the pre-W1
 // version, which forwarded discoverDestination's own onCategory straight
 // through with raw, never-persisted Claude items (no id/provenance/batch).
-async function generate(db, { destinationRow, claudeDestination, useExclusions, onCategory }, notifyListeners, recordDelivered) {
+async function generate(db, { actor, destinationRow, claudeDestination, useExclusions, onCategory }, notifyListeners, recordDelivered) {
   const exclusionTitles = useExclusions
     ? listExclusionNames(db, destinationRow.id, 400)
     : [];
@@ -150,7 +150,7 @@ async function generate(db, { destinationRow, claudeDestination, useExclusions, 
     notifyListeners({ category: categoryObj.category, inserted });
   };
 
-  await discoverDestination(claudeDestination, exclusionTitles, handleCategory);
+  await discoverDestination(actor, claudeDestination, exclusionTitles, handleCategory);
 
   db.prepare(`
     UPDATE discovery_destinations

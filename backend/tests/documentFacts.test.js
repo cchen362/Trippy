@@ -557,7 +557,7 @@ describe('listTripFacts', () => {
   });
 
   it('is empty for a trip with no reads', async () => {
-    expect(listTripFacts(tripId)).toEqual({ bookings: [], readsPending: 0 });
+    expect(listTripFacts(tripId)).toEqual({ bookings: [], readsPending: 0, readsHeld: [] });
   });
 
   it('shows nothing from a document whose read did not complete', async () => {
