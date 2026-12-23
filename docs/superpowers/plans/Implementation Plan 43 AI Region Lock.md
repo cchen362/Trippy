@@ -1,6 +1,6 @@
 # Implementation Plan 43 — AI Region Lock
 
-**Status:** 2026-12-24 — **WRITTEN AND RULED. The owner ruled Q-43-1 … Q-43-3 as recommended on 2026-12-24 (D-43-7 … D-43-9, §3). W1 is next. No code, no migration, nothing deployed.** D-43-1 … D-43-9 are in §2.1, §3 and `docs/DECISIONS.md`; W1 stamps the code markers.
+**Status:** 2026-12-24 — **WRITTEN AND RULED. The owner ruled Q-43-1 … Q-43-3 as recommended on 2026-12-24 (D-43-7 … D-43-9, §3). On the same day he approved where each piece sits on screen and a mockup before the screens are built (D-43-10, §2.6). W1 and W2 are next and may run side by side. No code, no migration, nothing deployed.** D-43-1 … D-43-10 are in §2.1, §3 and `docs/DECISIONS.md`; W1 stamps the code markers.
 
 **Origin.** Owner, 2026-12-24: "Anthropic has a strict policy about providing services to China... I certainly do not want to get banned just because I ask co-pilot for something while on the road in China." After the options were laid out he chose a switch over a second AI provider, and asked that it turn itself on for the trip and stay locked "so nobody can accidentally switch it off and risk the ban".
 
@@ -24,7 +24,7 @@
 
 | When | Trippy's AI, for each person on that trip |
 |---|---|
-| Before 3 Feb | Works. The trip says "AI pauses 3 – 8 Feb", so the dates can be checked before leaving. |
+| Before 3 Feb | Works. Edit trip says "AI pauses 3 – 8 Feb", so the dates can be checked, and a week before, Trippy says so once. |
 | 3 – 7 Feb, Shanghai | Locked. There is no switch to turn it on. |
 | 8 Feb, the flight to Japan | Still locked all day: the day starts in Shanghai. |
 | From 9 Feb | Paused. Trippy asks "Have you left China?" once a day; AI returns only on "I've left, turn AI on". |
@@ -34,7 +34,7 @@
 - **Everything that is not AI keeps working:** the plan, Today, the map, bookings, documents already read, adding and moving stops. A stop added while paused gets its photo from its name instead of an AI-written search. A document uploaded while paused is stored and read once AI is back.
 - **A pause by hand** is in the account window, for a visit Trippy cannot see.
 
-**Cost.** One migration (043). One new server module that every AI call must pass. Small paused states on four existing screens, one question window, one account row. No new provider, no model call added.
+**Cost.** One migration (043). One new server module that every AI call must pass. Paused states that take the place of what is already on four screens, two sheets that open and go away, two lines in the account sheet and one in Edit trip. Nothing permanent is added to Plan, Today, Logistics or Map (D-43-10). No new provider, no model call added.
 
 **What it cannot do.** It cannot see a trip that has no country, a visit that is not in Trippy, or where anyone really is. It assumes everyone on a trip travels on it.
 
@@ -77,6 +77,11 @@ Read from the code at `17b3a4d` and from the public policy pages on 2026-12-24.
 - **F-43-17.** `users` has `id, username, password_hash, display_name, is_admin, created_at` and nothing else (migration 001). The next free migration is **043**.
 - **F-43-18.** The account window is `components/common/UserAccountButton.jsx` on `ModalShell`, which does not close on a tap outside (Plan 18 D1).
 
+**The screens at 375 × 812** (the dev app, Chengdu – Chongqing trip, 2026-12-24)
+- **F-43-19.** A trip screen has no free row. The header holds the back link, the title and four buttons (expenses, people, edit, admin), and the title is already cut to "Chen…". On Plan, the date strip, the Add place and Discover buttons and the day heading follow, and the first stop begins a little over halfway down the screen. Logistics opens on its heading and the two import buttons.
+- **F-43-20.** The account button is on Trips Home only (`pages/TripsHomePage.jsx`); inside a trip there is none. The account sheet holds two rows, Integrations and Sign out.
+- **F-43-21.** Each AI action already has one slot of its own: the message box at the foot of the co-pilot sheet, the paste box and Extract button of the import sheet, the notice slot of the Discovery panel (F-43-11), the "Reading…" row of a booking's conditions. Edit trip (`components/trips/EditTripModal.jsx`) is a sheet that scrolls and holds the trip's destinations and dates.
+
 ---
 
 ## 2. Design
@@ -89,6 +94,7 @@ Read from the code at `17b3a4d` and from the public policy pages on 2026-12-24.
 - **D-43-4. AI never comes back by itself.** After the lock, each person is asked "Have you left China?" at most once a day, and a button stays where AI would be. Only an explicit yes turns AI on; closing the question means "not yet". The question never appears while locked. Each person answers for themselves.
 - **D-43-5. Anyone can pause their own AI by hand**, for a visit Trippy cannot see. It is undone with the same button.
 - **D-43-6. While AI is off for someone, nothing else stops.** Stops are added with a photo found by name (the D-39-4 path), documents are stored and read later, Discovery shows what is stored.
+- **D-43-10. The pause adds nothing permanent to a trip screen.** Every paused state takes the place of the AI action it stands for, or sits on a sheet that has room; Plan, Today, Logistics and Map look the same locked as unlocked. The week-before reminder is a sheet shown once, not a line on the trip. The owner approves a mockup before the screens are built (W2).
 
 ### 2.2 Which dates are locked
 
@@ -147,15 +153,28 @@ The MCP path is not gated, because it makes no model call; a document uploaded o
 
 ### 2.6 The screens
 
-All of it in the existing design language: obsidian sheets, the three fonts, one gold per component, 16px field text, safe-area variables. Verified at 375px first.
+**The rule (D-43-10): nothing permanent is added to a trip screen** (F-43-19). A paused state takes the place of the AI action it stands for (F-43-21), or sits on a sheet that has room. All of it is in the existing design language: obsidian sheets, the three fonts, one gold per component, 16px field text, the safe-area variables. Designed and verified at 375px first; desktop is the same pieces wider.
 
-- **The question** (`components/ai/AiResumePrompt.jsx`, on `ModalShell`). Shown when the state is `paused` for `'region'`, at most once per calendar day per device (a `localStorage` date; it controls a reminder, never the lock). Headline "Have you left China?" with the window's place names. One line: "AI has been paused since 3 Feb. Turn it back on only once you are out of mainland China, Hong Kong and Macau." Buttons "I've left, turn AI on" and "Not yet". Never shown while `locked`.
-- **Co-pilot.** The composer gives way to one block. Locked: "AI is paused while you are in China. It can be turned back on from 9 Feb." and no button. Paused: the line and the "I've left" button. History and pending proposals stay readable; applying a pending proposal still works (its stops take the by-name photo).
-- **Import.** The capture window says the same line in place of Extract.
-- **Discovery.** Stored places as always; "Find more places" and a never-generated city show the paused notice instead of the curation manifest (D-35-2 is for a generation that is running). `TripPage`'s day-1 request is not sent when the state is not `on`.
+| Piece | Where it sits | New space |
+|---|---|---|
+| The question | Its own sheet, once a day | None |
+| Co-pilot, locked or paused | In place of the message box | About one line |
+| Co-pilot button | A small paused mark on the round button | None |
+| Import | In place of the paste box and Extract | None |
+| Discovery | The panel's notice slot | None |
+| A document waiting to be read | In place of "Reading…" | None |
+| Lock dates, and a missing country | One line in Edit trip | One line, in a sheet |
+| The week-before reminder | Its own sheet, once per window | None |
+| Status and the hand pause | The account sheet | Two lines |
+
+- **The question** (`components/ai/AiResumePrompt.jsx`, on `ModalShell`). Shown when the state is `paused` for `'region'`, at most once per calendar day per device (a `localStorage` date; it controls a reminder, never the lock). Headline "Have you left China?" with the window's place names. One line: "AI has been paused since 3 Feb. Turn it back on only once you are out of mainland China, Hong Kong and Macau." Buttons "I've left, turn AI on" and "Not yet". Closing it is "Not yet". Never shown while `locked`.
+- **Co-pilot.** The message box gives way to one block in the same place. Locked: "AI is paused while you are in China. It can be turned back on from 9 Feb." and no button. Paused: the line and the "I've left" button. History and pending proposals stay readable; applying a pending proposal still works (its stops take the by-name photo). The round co-pilot button (`CopilotFab`) carries a small paused mark while the state is not `on`, so the state is known before the sheet is opened.
+- **Import.** The sheet opens as always. The paste box and Extract give way to the same line and a button to "Enter manually".
+- **Discovery.** Stored places as always. "Find more places" and a never-generated city show the paused notice in the panel's existing notice slot, not the curation manifest (D-35-2 is for a generation that is running). `TripPage`'s day-1 request is not sent when the state is not `on`.
 - **Documents.** A held document reads "Will be read when AI is back on" where "Reading…" would be (D-37-15).
-- **Account window.** One "AI" row: the state in a sentence, each upcoming window ("Shanghai and Tokyo · AI pauses 3 – 8 Feb"), "Pause AI" or the resume button, and a line for each trip without a country: "Trippy can't tell which country this trip is in, so it can't pause AI for it."
-- **Before a trip.** From seven days before a window starts, its trip shows one line: "AI pauses on 3 Feb for your days in China. Import bookings and open Discovery before then."
+- **Edit trip.** One quiet line by the dates when the trip has a window: "AI pauses 3 – 8 Feb for your days in China." When no day of the trip resolves a country, the line by the destinations reads "Add a country so Trippy can pause AI on this trip." This is where dates and destinations are changed, so it is where the lock is checked.
+- **The week-before reminder** (the same sheet component as the question). From seven days before a window starts, shown once per window per device: "AI pauses 3 – 8 Feb for your days in China. Import bookings and open Discovery before then." One button, "OK". It replaces the line on the trip screen first drafted here, which the screen has no room for.
+- **Account sheet** (reached from Trips Home, F-43-20). Two lines under the name: the state in a sentence with any upcoming window ("AI is on. It pauses 3 – 8 Feb for Shanghai and Tokyo."), and "Pause AI" or the resume button. A trip without a country is named there too.
 
 ---
 
@@ -193,7 +212,7 @@ All of it in the existing design language: obsidian sheets, the three fonts, one
 **Orchestrator:** Opus 5.6 at high effort, because one model call that misses the gate defeats the plan and the per-person attribution of background work is easy to get wrong. One Sonnet 5.6 subagent writes the backend and its tests; the orchestrator itself traces every path in F-43-8 against the finished code. No frontend file changes.
 
 1. Confirm F-43-4 by script against the live policy page and write the list as `UNSUPPORTED_REGIONS` in `aiAccess.js`, with the page's effective date and the D-43 marker beside it.
-2. Establish how a leg's departure country is read (`origin_tz`, the flight's origin airport) and record it here as F-43-19 before building rule 4 (D-43-8).
+2. Establish how a leg's departure country is read (`origin_tz`, the flight's origin airport) and record it here as F-43-22 before building rule 4 (D-43-8).
 3. Migration 043 (`.js`): the four `users` columns and `booking_attachments.uploaded_by_user_id`; `ai_cleared_at` backfilled to the migration time. Proven on a copy of the production database first.
 4. `services/aiAccess.js`: the window derivation of §2.2 as a pure function over trips, days and bookings; `aiStateFor`; `assertAiAllowed`; the stamp; the boot and hourly sweep (an unref'd timer, cleared on shutdown through `shutdown.js`).
 5. The gate of §2.4: `getClient(actor)`, `actor` on the five functions, every caller in F-43-8, the uploader recorded by `writeAttachment` (manual and MCP), the held read.
@@ -203,21 +222,31 @@ All of it in the existing design language: obsidian sheets, the three fonts, one
 
 **Done when:** the backend suite passes; the boundary test fails when the gate is removed from any one of the five functions by hand; and, on the dev server with a second dev user owning a trip in Shanghai dated today, a co-pilot turn, an import, a Discovery open of a never-generated city, a stop add and a document upload by that user produce no line for an Anthropic request in the server log, while the first dev user's co-pilot answers normally.
 
-### W2 — The screens (frontend)
+### W2 — Mockup (no product code)
 
-**Orchestrator:** Opus 5.6 at high effort, for the wording and the design floor. Sonnet A: `services/aiApi.js`, the status provider and hook, the question window, the account row, the before-a-trip line. Sonnet B: the paused states in the co-pilot, import, Discovery and documents. They share no file; the orchestrator wires the provider into the authenticated shell and `TripPage`.
+**Orchestrator:** Opus 5.6 at high effort, for the design judgement and the wording. One Sonnet 5.6 subagent writes the HTML from §2.6. It touches no file W1 touches, so it may run beside W1.
 
-- Everything in §2.6. The status is fetched on sign-in, when the app returns to the foreground, and after any `ai_paused` refusal.
-- Screenshots of each state at 375px and desktop go to the owner before deploy.
+- `docs/superpowers/mockups/plan43-ai-pause.html`, in the language of `plan42-share-page.html`, linked from `mockups/index.html`.
+- Frames at 375px, each beside a screenshot of the same screen as it is today: the question; the co-pilot locked; the co-pilot paused; the round button with its paused mark on Plan; the import sheet; the Discovery notice; a document waiting; Edit trip with the lock line, and with the missing-country line; the week-before sheet; the account sheet on, with an upcoming window, and paused. One desktop frame of the co-pilot and of the question.
+- A Plan frame and a Today frame while locked, to show that nothing on them has moved (D-43-10).
+- Real wording throughout, in the product's voice; no placeholder text.
 
-**Done when:** frontend tests and build pass, and the acceptance scenario (§5) passes in a real browser at 375px and desktop against W1, by the orchestrator's own hands.
+**Done when:** the owner has approved the mockup, and anything he changes on seeing it is recorded as a further D-43-n here and in `docs/DECISIONS.md`.
 
-### W3 — Deploy and owner pass
+### W3 — The screens (frontend)
+
+**Orchestrator:** Opus 5.6 at high effort, for the design floor. Sonnet A: `services/aiApi.js`, the status provider and hook, the question and week-before sheets, the account lines, the Edit trip line. Sonnet B: the paused states in the co-pilot and its button, import, Discovery and documents. They share no file; the orchestrator wires the provider into the authenticated shell and `TripPage`. Needs W1 merged and W2 approved.
+
+- Everything in §2.6, as the approved mockup draws it. The status is fetched on sign-in, when the app returns to the foreground, and after any `ai_paused` refusal.
+
+**Done when:** frontend tests and build pass; the acceptance scenario (§5) passes in a real browser at 375px and desktop against W1, by the orchestrator's own hands; and Plan, Today, Logistics and Map measure the same locked as unlocked (no element added, no layout shift).
+
+### W4 — Deploy and owner pass
 
 **Orchestrator:** Sonnet 5.6 at medium effort; it is the deploy skill and a click-script.
 
 - Deploy through the `deploy` skill; confirm `043` in `_migrations`.
-- The owner's click-script: the account row shows AI on and any upcoming window; a throwaway trip dated today in Shanghai locks his AI and nobody else's; moving its dates to end yesterday brings the question; "Not yet" keeps AI off; "I've left" turns it on; the throwaway trip is deleted.
+- The owner's click-script: the account sheet shows AI on and any upcoming window; a throwaway trip dated today in Shanghai locks his AI and nobody else's; moving its dates to end yesterday brings the question; "Not yet" keeps AI off; "I've left" turns it on; the throwaway trip is deleted.
 
 **Done when:** the owner's pass is recorded here and the plan is closed.
 
@@ -227,16 +256,16 @@ All of it in the existing design language: obsidian sheets, the three fonts, one
 
 A dev user **A** owns "Shanghai and Tokyo", Shanghai hotel 3 – 8 Feb, Tokyo hotel 8 – 12 Feb. User **B** is on no trip of A's. The server clock is moved by changing the trip's dates around today.
 
-1. Before the window: A's account row reads "AI pauses 3 – 8 Feb". The co-pilot answers.
-2. Inside the window: A's co-pilot shows the locked line and no button, on this trip **and on another trip A owns**. Import shows the same line. No request to resume is offered anywhere; `POST /api/ai/resume` answers 409.
+1. Before the window: Edit trip and A's account sheet read "AI pauses 3 – 8 Feb". Within seven days of it the week-before sheet opens once and not again. The co-pilot answers.
+2. Inside the window: Plan, Today, Logistics and Map look as they did, but for the paused mark on the co-pilot button. A's co-pilot shows the locked line and no button, on this trip **and on another trip A owns**. Import shows the same line. No request to resume is offered anywhere; `POST /api/ai/resume` answers 409.
 3. Inside the window: A adds a stop. It is saved with a photo. A uploads a booking document. It is saved and reads "Will be read when AI is back on".
 4. Inside the window: B's co-pilot answers on B's own trip.
 5. A is added as a collaborator to B's Taiwan trip: B's co-pilot still answers there; A's does not.
 6. The day after the window: A opens Trippy and is asked "Have you left China?". "Not yet" closes it; the co-pilot shows the paused line with the button; reopening the app the same day does not ask again.
 7. A taps "I've left, turn AI on": the co-pilot answers, and the held document is read within a minute.
 8. Inside a window, A's trip is deleted: A is `paused` and asked, not `on` (D-43-9).
-9. A pauses by hand from the account row: the co-pilot shows the paused line; the button brings it back.
-10. A trip with no country anywhere: the account row names it as a trip Trippy cannot pause for.
+9. A pauses by hand from the account sheet: the co-pilot shows the paused line; the button brings it back.
+10. A trip with no country anywhere: Edit trip asks for a country, and the account sheet names the trip.
 11. Through all of it, the server log holds no Anthropic request made for A while A was not `on`.
 
 ## 6. Test strategy
@@ -248,7 +277,7 @@ A dev user **A** owns "Shanghai and Tokyo", Shanghai hotel 3 – 8 Feb, Tokyo ho
 - **Held work.** A document uploaded by a locked user is not read and spends no budget; it is read after resume; the boot pass skips it while held; a row with no uploader is read as the trip owner.
 - **Each job's paused behaviour**, as §2.4's table, including that a stop add succeeds.
 - **Migration.** Ordered application on a copy of the production database; row counts unchanged.
-- **Frontend.** The question shows once per day, never while locked, and treats close as "not yet"; each screen's locked and paused states; the day-1 Discovery request is not sent when not `on`.
+- **Frontend.** The question shows once per day, never while locked, and treats close as "not yet"; the week-before sheet shows once per window; each screen's locked and paused states; the day-1 Discovery request is not sent when not `on`.
 - **Browser.** The acceptance scenario at 375px and desktop. Green tests are not the proof.
 
 ## 7. Affected files (expected)
@@ -257,5 +286,6 @@ A dev user **A** owns "Shanghai and Tokyo", Shanghai hotel 3 – 8 Feb, Tokyo ho
 - `backend/src/services/claude.js`, `importer.js`, `stops.js`, `itineraryOps.js`, `bookings.js`, `attachments.js`, `mcp/uploads.js`, `documentFacts.js`, `discoveryGeneration.js`, `discoveryPrewarm.js`, `copilotGrounding.js`, `trips.js`
 - `backend/src/routes/copilot.js`, `discovery.js`, `imports.js`; `backend/src/index.js`, `shutdown.js`, `middleware/errorHandler.js`
 - New: `frontend/src/services/aiApi.js`, `frontend/src/hooks/useAiStatus.js`, `frontend/src/components/ai/*`
-- `frontend/src/components/copilot/CopilotPanel.jsx`, `components/import/CaptureFlow.jsx`, `components/discovery/DiscoveryPanel.jsx`, `components/logistics/BookingConditions.jsx`, `CardConditions.jsx`, `components/common/UserAccountButton.jsx`, `pages/TripPage.jsx`, `App.jsx`
+- `frontend/src/components/copilot/CopilotPanel.jsx`, `components/import/CaptureFlow.jsx`, `components/discovery/DiscoveryPanel.jsx`, `components/logistics/BookingConditions.jsx`, `CardConditions.jsx`, `components/copilot/CopilotFab.jsx`, `components/trips/EditTripModal.jsx`, `components/common/UserAccountButton.jsx`, `pages/TripPage.jsx`, `App.jsx`
+- `docs/superpowers/mockups/plan43-ai-pause.html`, `docs/superpowers/mockups/index.html`
 - `docs/ENGINEERING.md`, `docs/DECISIONS.md`
