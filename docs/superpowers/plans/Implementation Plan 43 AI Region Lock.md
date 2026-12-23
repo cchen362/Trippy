@@ -1,6 +1,6 @@
 # Implementation Plan 43 — AI Region Lock
 
-**Status:** 2026-12-24 — **WRITTEN AND RULED. The owner ruled Q-43-1 … Q-43-3 as recommended on 2026-12-24 (D-43-7 … D-43-9, §3). On the same day he approved where each piece sits on screen and a mockup before the screens are built (D-43-10, §2.6). W1 (the lock, backend) is COMPLETE and verified on 2026-12-24, deployed with W4. W2 (the mockup) is COMPLETE: the owner approved it the same day and ruled D-43-11 … D-43-14. The D-43-11 rule is built. W3 (the screens) is COMPLETE and verified on 2026-12-24. W4: DEPLOYED on 2026-12-24 at `94917ae`, migration 043 applied in production; the owner's pass is done but for one co-pilot message. W5 (the pause line in New trip and Edit trip, D-43-15) is COMPLETE and verified on 2026-12-24.** The rulings are in §2.1, §3 and `docs/DECISIONS.md`; those the backend carries out are marked in the code.
+**Status:** 2026-12-24 — **WRITTEN AND RULED. The owner ruled Q-43-1 … Q-43-3 as recommended on 2026-12-24 (D-43-7 … D-43-9, §3). On the same day he approved where each piece sits on screen and a mockup before the screens are built (D-43-10, §2.6). W1 (the lock, backend) is COMPLETE and verified on 2026-12-24, deployed with W4. W2 (the mockup) is COMPLETE: the owner approved it the same day and ruled D-43-11 … D-43-14. The D-43-11 rule is built. W3 (the screens) is COMPLETE and verified on 2026-12-24. W4: DEPLOYED on 2026-12-24 at `94917ae`, migration 043 applied in production; the owner's pass is done but for one co-pilot message. W5 (the pause line in New trip and Edit trip, D-43-15) is COMPLETE and deployed on 2026-12-24.** The rulings are in §2.1, §3 and `docs/DECISIONS.md`; those the backend carries out are marked in the code.
 
 **Origin.** Owner, 2026-12-24: "Anthropic has a strict policy about providing services to China... I certainly do not want to get banned just because I ask co-pilot for something while on the road in China." After the options were laid out he chose a switch over a second AI provider, and asked that it turn itself on for the trip and stay locked "so nobody can accidentally switch it off and risk the ban".
 
@@ -302,7 +302,7 @@ Not covered by this run: a real phone and the installed PWA (W4), Discovery gene
 
 ### W5 — The pause line in New trip and Edit trip (D-43-15)
 
-**Status:** COMPLETE 2026-12-24.
+**Status:** COMPLETE 2026-12-24, deployed the same day at `c22a5f8` (no migration; backup taken and checked, counts unchanged, the public address serves the tested bundle). The previous version is `94917ae`.
 
 - `previewLockWindows` (`services/aiAccess.js`, `POST /api/ai/preview`) makes the real save inside a transaction with `createTrip` or `updateTrip`, reads the windows with `deriveLockWindows`, and always rolls back. It stamps nobody, starts no Discovery generation and calls no provider. A test compares every row of every table before and after, and the answer with the status once the same trip is saved.
 - A new trip read from documents sends its extracted bookings too (`pendingBookings`), since they are saved just after the trip and can narrow the dates.
