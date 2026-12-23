@@ -3,7 +3,10 @@ import { describe, expect, it, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import EditTripModal from './EditTripModal.jsx';
+import { aiApi } from '../../services/aiApi.js';
 import { bookingsApi } from '../../services/bookingsApi.js';
+
+vi.mock('../../services/aiApi.js', () => ({ aiApi: { preview: vi.fn(async () => ({ windows: [] })) } }));
 
 let mockAiStatus = null;
 vi.mock('../../context/AiStatusContext.jsx', () => ({ useAiStatus: () => ({ status: mockAiStatus }) }));
@@ -288,7 +291,7 @@ describe('EditTripModal — ModalShell migration', () => {
   });
 });
 
-describe('EditTripModal — AI pause lines (D-43-12)', () => {
+describe('EditTripModal — AI pause lines (D-43-12, D-43-15)', () => {
   const NO_COUNTRY = 'Trippy can’t tell which country this trip is in. Add a city.';
   const renderModal = (trip) => render(
     <EditTripModal
@@ -310,6 +313,33 @@ describe('EditTripModal — AI pause lines (D-43-12)', () => {
     renderModal(baseTrip);
     expect(screen.getByText('AI pauses 8 – 17 Jun for your days in China.')).toBeInTheDocument();
     expect(screen.queryByText(NO_COUNTRY)).not.toBeInTheDocument();
+  });
+
+  it('follows an unsaved edit, and keeps the saved dates when the preview fails', async () => {
+    mockAiStatus = { upcoming: [{ ...window, startDate: '2026-08-01', endDate: '2026-08-10' }], tripsWithoutCountry: [] };
+    aiApi.preview.mockResolvedValue({ windows: [{ startDate: '2026-08-01', endDate: '2026-08-06', place: 'China' }] });
+    renderModal(baseTrip);
+    expect(screen.getByText('AI pauses 1 – 10 Aug for your days in China.')).toBeInTheDocument();
+    const end = screen.getByDisplayValue('2026-08-10');
+    fireEvent.change(end, { target: { value: '2026-08-06' } });
+    await screen.findByText('AI pauses 1 – 6 Aug for your days in China.');
+    expect(aiApi.preview).toHaveBeenLastCalledWith({
+      tripId: 1, startDate: '2026-08-01', endDate: '2026-08-06', destinations: [{ city: 'Shanghai', countryCode: 'CN', kind: null }],
+    });
+
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    aiApi.preview.mockRejectedValue(new Error('Cannot shorten trip'));
+    fireEvent.change(end, { target: { value: '2026-08-03' } });
+    await screen.findByText('AI pauses 1 – 10 Aug for your days in China.');
+  });
+
+  it('drops the line when an edit takes the trip out of the place', async () => {
+    mockAiStatus = { upcoming: [window], tripsWithoutCountry: [] };
+    aiApi.preview.mockResolvedValue({ windows: [] });
+    renderModal(baseTrip);
+    fireEvent.click(screen.getByText('Shanghai').closest('button'));
+    await waitFor(() => expect(screen.queryByText(/AI pauses/)).not.toBeInTheDocument());
+    expect(aiApi.preview).toHaveBeenLastCalledWith(expect.objectContaining({ tripId: 1, destinations: [] }));
   });
 
   it('asks for a city until a chip has a country', async () => {

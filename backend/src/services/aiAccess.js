@@ -1,7 +1,7 @@
 import { getDb } from '../db/database.js';
 import { airportCode } from './journeys.js';
 import { isKnownZone } from './factZone.js';
-import { getTripDetail } from './trips.js';
+import { createTrip, getTripDetail, updateTrip } from './trips.js';
 import { unsupportedAirportCountry } from '../utils/airports.js';
 import { countryCodeFromName, countryCodeFromZone, countryNameFromCode } from '../utils/countries.js';
 import { wallClockToUtcMinutes } from '../utils/wallClock.js';
@@ -328,6 +328,57 @@ export function aiStateFor(userId, now = new Date()) {
 
 export function aiStatusFor(userId, now = new Date()) {
   return statusOf(evaluate(userId, now), now);
+}
+
+// A date field reports half-typed years (0002-12-24), and a preview makes one day row per date.
+const MAX_PREVIEW_DAYS = 730;
+
+const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const badPreview = (message) => Object.assign(new Error(message), { status: 400 });
+
+function isRealDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const ms = Date.parse(`${value}T00:00:00Z`);
+  return !Number.isNaN(ms) && new Date(ms).toISOString().slice(0, 10) === value;
+}
+
+/**
+ * D-43-15 (Plan 43): the windows a trip will lock once it is saved, for a new trip or for edits to a saved one
+ * (`tripId`). It makes the real save inside a transaction, reads the windows and always rolls back, so it cannot
+ * disagree with the lock. `bookings` are a new trip's extracted bookings, which are saved just after the trip.
+ */
+export function previewLockWindows(userId, input, now = new Date()) {
+  const { tripId = null, startDate, endDate, destinations, bookings = [] } = isObject(input) ? input : {};
+  if (!isRealDate(startDate) || !isRealDate(endDate) || endDate < startDate) {
+    throw badPreview('startDate and endDate must be dates, in order');
+  }
+  if ((Date.parse(endDate) - Date.parse(startDate)) / DAY_MS >= MAX_PREVIEW_DAYS) {
+    throw badPreview(`A preview covers at most ${MAX_PREVIEW_DAYS} days`);
+  }
+  if (!Array.isArray(destinations) || !Array.isArray(bookings) || !bookings.every(isObject)) {
+    throw badPreview('destinations and bookings must be lists');
+  }
+  const pendingBookings = bookings.map((booking) => ({
+    ...booking, detailsJson: isObject(booking.detailsJson) ? booking.detailsJson : {},
+  }));
+
+  const rollback = new Error('preview only');
+  let windows = [];
+  try {
+    getDb().transaction(() => {
+      const saved = tripId
+        ? updateTrip(userId, tripId, { startDate, endDate, destinations }, { prewarmDiscovery: false })
+        : createTrip(userId, { title: 'Preview', startDate, endDate, destinations }, { prewarmDiscovery: false });
+      const { trip: { scopes }, days, bookings: counted } = getTripDetail(saved.trip.id, userId, { pendingBookings });
+      windows = deriveLockWindows({ days, bookings: counted, scopes });
+      throw rollback;
+    })();
+  } catch (error) {
+    if (error !== rollback) throw error;
+  }
+  return windows
+    .filter((w) => Date.parse(w.end) > now.getTime())
+    .map(({ startDate: from, endDate: to, place }) => ({ startDate: from, endDate: to, place }));
 }
 
 export function aiPausedMessage(status) {

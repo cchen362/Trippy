@@ -1,6 +1,6 @@
 # Implementation Plan 43 — AI Region Lock
 
-**Status:** 2026-12-24 — **WRITTEN AND RULED. The owner ruled Q-43-1 … Q-43-3 as recommended on 2026-12-24 (D-43-7 … D-43-9, §3). On the same day he approved where each piece sits on screen and a mockup before the screens are built (D-43-10, §2.6). W1 (the lock, backend) is COMPLETE and verified on 2026-12-24, deployed with W4. W2 (the mockup) is COMPLETE: the owner approved it the same day and ruled D-43-11 … D-43-14. The D-43-11 rule is built. W3 (the screens) is COMPLETE and verified on 2026-12-24. W4: DEPLOYED on 2026-12-24 at `94917ae`, migration 043 applied in production; the owner's pass on the live app is open.** The rulings are in §2.1, §3 and `docs/DECISIONS.md`; those the backend carries out are marked in the code.
+**Status:** 2026-12-24 — **WRITTEN AND RULED. The owner ruled Q-43-1 … Q-43-3 as recommended on 2026-12-24 (D-43-7 … D-43-9, §3). On the same day he approved where each piece sits on screen and a mockup before the screens are built (D-43-10, §2.6). W1 (the lock, backend) is COMPLETE and verified on 2026-12-24, deployed with W4. W2 (the mockup) is COMPLETE: the owner approved it the same day and ruled D-43-11 … D-43-14. The D-43-11 rule is built. W3 (the screens) is COMPLETE and verified on 2026-12-24. W4: DEPLOYED on 2026-12-24 at `94917ae`, migration 043 applied in production; the owner's pass is done but for one co-pilot message. W5 (the pause line in New trip and Edit trip, D-43-15) is COMPLETE and verified on 2026-12-24.** The rulings are in §2.1, §3 and `docs/DECISIONS.md`; those the backend carries out are marked in the code.
 
 **Origin.** Owner, 2026-12-24: "Anthropic has a strict policy about providing services to China... I certainly do not want to get banned just because I ask co-pilot for something while on the road in China." After the options were laid out he chose a switch over a second AI provider, and asked that it turn itself on for the trip and stay locked "so nobody can accidentally switch it off and risk the ban".
 
@@ -101,6 +101,7 @@ Read from the code at `17b3a4d` and from the public policy pages on 2026-12-24.
 - **D-43-12. Two lines of §2.6 are reworded.** Edit trip, when neither a day nor a destination of the trip has a country: "Trippy can't tell which country this trip is in. Add a city." It replaces "Add a country so Trippy can pause AI on this trip.", because the field offers cities and regions, never a country. The line goes once a destination has a country. The account sheet names the place, not the trip: "AI is on. It pauses 8 – 17 Jun for your days in China."
 - **D-43-13. A pause made by hand has its own wording:** "You paused AI." with the button "Turn AI on", in the co-pilot and in the account sheet. "I've left" is only for a pause that came from a trip.
 - **D-43-14. A co-pilot with no conversation hides its suggested questions while AI is not `on`.** Tapping one would send a message that is refused. They return with AI.
+- **D-43-15. New trip says when AI will pause, before the trip is made, and Edit trip's line follows unsaved edits.** Asked for by the owner on his live pass (2026-12-24). Once a destination and both dates are in: "AI pauses 24 – 26 Dec for your days in China." Nothing shows for a trip that does not pause. The dates come from the server's own rule, never from a second copy of it (W5).
 
 ### 2.2 Which dates are locked
 
@@ -287,7 +288,7 @@ Not covered by this run: a real phone and the installed PWA (W4), Discovery gene
 
 ### W4 — Deploy and owner pass
 
-**Status:** DEPLOYED 2026-12-24 at `94917ae`; the owner's pass is open. Before the push: backend 1,852 passed and 7 skipped (the paid live smoke), frontend 974 passed, build passes. On the server: backup taken and checked, checkout reset once to the rewritten `main`, 043 in `_migrations`, users, trips, bookings, stops and attachments counted the same before and after, no user paused, no error in the startup log, and the public address serves the same bundle as the tested build. The previous version is `311898c`; 043 only adds columns, so that version still runs on the migrated database.
+**Status:** DEPLOYED 2026-12-24 at `94917ae`; the owner's pass is done but for one co-pilot message (below). Before the push: backend 1,852 passed and 7 skipped (the paid live smoke), frontend 974 passed, build passes. On the server: backup taken and checked, checkout reset once to the rewritten `main`, 043 in `_migrations`, users, trips, bookings, stops and attachments counted the same before and after, no user paused, no error in the startup log, and the public address serves the same bundle as the tested build. The previous version is `311898c`; 043 only adds columns, so that version still runs on the migrated database.
 
 **Orchestrator:** Sonnet 5.6 at medium effort; it is the deploy skill and a click-script.
 
@@ -295,7 +296,19 @@ Not covered by this run: a real phone and the installed PWA (W4), Discovery gene
 - The owner's click-script: the account sheet shows AI on and any upcoming window; a throwaway trip dated today in Shanghai locks his AI and nobody else's; moving its dates to end yesterday brings the question; "Not yet" keeps AI off; "I've left" turns it on; the throwaway trip is deleted.
 - **Found in W3: a trip's start date cannot be changed in Edit trip**, so "moving its dates to end yesterday" cannot be done by hand. Deleting the locked trip also brings the question (D-43-9) and was checked in W3; use that step in the click-script.
 
+- **The owner's pass, 2026-12-24.** Every step passed on the live app but one he could not try: that the other person on no such trip stays unaffected. The server's records show it: only his own user row changed. Still open: one co-pilot message answered after AI came back on.
+
 **Done when:** the owner's pass is recorded here and the plan is closed.
+
+### W5 — The pause line in New trip and Edit trip (D-43-15)
+
+**Status:** COMPLETE 2026-12-24.
+
+- `previewLockWindows` (`services/aiAccess.js`, `POST /api/ai/preview`) makes the real save inside a transaction with `createTrip` or `updateTrip`, reads the windows with `deriveLockWindows`, and always rolls back. It stamps nobody, starts no Discovery generation and calls no provider. A test compares every row of every table before and after, and the answer with the status once the same trip is saved.
+- A new trip read from documents sends its extracted bookings too (`pendingBookings`), since they are saved just after the trip and can narrow the dates.
+- `useAiPausePreview` asks 300 ms after the form settles, never for a half-typed year, and the newest answer wins. Until it answers, or if it fails, Edit trip shows the saved trip's dates and New trip shows nothing.
+- A new trip to Shanghai and Tokyo shows its whole length. That is what the lock does (D-43-11 and Plan 9 D4: days start in the first destination) until bookings show which days are in Japan.
+- Checked in a real browser at 375 × 812 and 1280 × 900: a new trip with Tokyo, both, then Shanghai; the trip created; its end moved both ways and saved; Shanghai removed. The line matched the saved lock each time, and no model or place lookup was made. Backend 1,869 passed and 7 skipped, frontend 980 passed, build passes.
 
 ---
 

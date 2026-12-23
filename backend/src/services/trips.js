@@ -1060,7 +1060,8 @@ export function createTrip(userId, input, { prewarmDiscovery = true } = {}) {
 
 const SUMMARY_CURRENCY_RE = /^[A-Z]{3}$/;
 
-export function updateTrip(userId, tripId, input) {
+// prewarmDiscovery: as for createTrip above; false when the caller's own transaction may still roll back.
+export function updateTrip(userId, tripId, input, { prewarmDiscovery = true } = {}) {
   const db = getDb();
   const existingRow = assertTripAccess(userId, tripId);
 
@@ -1184,7 +1185,7 @@ export function updateTrip(userId, tripId, input) {
 
   // D-35-3: the scope-save path. Kicked once the reconcile has committed, and after the date edit so the
   // AI region lock reads the trip as saved; scopes already fresh or generating are skipped inside.
-  if (input.destinations !== undefined) {
+  if (prewarmDiscovery && input.destinations !== undefined) {
     prewarmTripScopes(db, listTripScopes(tripId), { tripId, actor: userId });
   }
 
@@ -1341,12 +1342,13 @@ export function getDayGeo(dayId, { pendingBookings = [] } = {}) {
   return geo;
 }
 
-export function getTripDetail(tripId, userId, { today = toIsoDate(new Date()) } = {}) {
+// `pendingBookings` (API shape) are bookings not yet written, counted as they will be once saved.
+export function getTripDetail(tripId, userId, { today = toIsoDate(new Date()), pendingBookings = [] } = {}) {
   const tripRow = assertTripAccess(userId, tripId);
   const db = getDb();
 
   // Load bookings first so deriveDayGeo can use them when building days
-  const bookings = listBookingsForTrip(tripId);
+  const bookings = withPendingBookings(listBookingsForTrip(tripId), pendingBookings);
 
   const days = listDaysForTrip(tripId, userId, bookings);
 

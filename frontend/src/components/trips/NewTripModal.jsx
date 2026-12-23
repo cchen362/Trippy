@@ -3,7 +3,9 @@ import InterestTagPicker from './InterestTagPicker';
 import DestinationChipPicker from './DestinationChipPicker';
 import CaptureInput from '../import/CaptureInput.jsx';
 import ImportPaused from '../import/ImportPaused.jsx';
+import AiPauseLine from '../ai/AiPauseLine.jsx';
 import { useAiStatus } from '../../context/AiStatusContext.jsx';
+import { useAiPausePreview } from '../../hooks/useAiPausePreview.js';
 import ModalShell from '../shell/ModalShell.jsx';
 import { importApi, fileToInput, textToInput, MAX_INPUTS } from '../../services/importApi.js';
 import { toBookingConfirmPayload } from '../../services/bookingPayload.js';
@@ -72,6 +74,15 @@ export default function NewTripModal({ open, onClose, onSubmit, saving, lookupCi
   const [extracting, setExtracting] = useState(false);
   const [emptySummary, setEmptySummary] = useState(null);
   const [captureResult, setCaptureResult] = useState(null); // { artifactId, bookings }
+
+  // D-43-15 (Plan 43): creating the trip can pause AI at once, so the form says so first.
+  const aiWindows = useAiPausePreview({
+    active: open && phase === 'details',
+    startDate: form.startDate,
+    endDate: form.endDate,
+    chips: destinationChips,
+    bookings: captureResult?.bookings,
+  });
 
   const canSubmit = useMemo(() => (
     form.title && form.startDate && form.endDate && destinationChips.length > 0
@@ -349,6 +360,7 @@ export default function NewTripModal({ open, onClose, onSubmit, saving, lookupCi
                 className="modal-input"
               />
             </label>
+            <AiPauseLine windows={aiWindows} />
 
             <InterestTagPicker
               selected={form.interestTags}

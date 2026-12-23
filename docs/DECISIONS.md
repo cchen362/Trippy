@@ -371,6 +371,7 @@ Anthropic's Supported Regions Policy (effective 2026-11-12) excludes use by anyo
 - **D-43-12: Edit trip says "Trippy can't tell which country this trip is in. Add a city."** when neither a day nor a destination has a country, because its field offers cities and regions, never a country. The account sheet says "for your days in China", never the trip's title, which can name a place that does not pause.
 - **D-43-13: a pause made by hand reads "You paused AI." with "Turn AI on".** "I've left" is only for a pause that came from a trip.
 - **D-43-14: a co-pilot with no conversation hides its suggested questions while AI is not on**, since tapping one would be refused.
+- **D-43-15: New trip says when AI will pause before the trip is made, and Edit trip's line follows unsaved edits.** The dates come from the server making the real save and rolling it back, so the line cannot disagree with the lock. Do not copy the country list or the date rule into the frontend.
 
 Settled while building W1 (2026-12-24):
 - **A trip's clock is trusted only when it is the locked place's own clock** (F-43-23). A Shanghai day can carry the previous country's time zone, which would start the lock up to 16 hours late. Any other zone locks the date for as long as it exists anywhere on Earth. The cost is up to a day more of pause at each end; do not trade it back for precision.

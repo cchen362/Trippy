@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import InterestTagPicker from './InterestTagPicker';
 import DestinationChipPicker from './DestinationChipPicker';
+import AiPauseLine from '../ai/AiPauseLine.jsx';
 import ModalShell from '../shell/ModalShell';
 import { dayDisplayLabel } from '../../utils/dayGeo.js';
 import { canonicalGeoKey } from '../../utils/geoIdentity.js';
 import { useAiStatus } from '../../context/AiStatusContext.jsx';
-import { tripWindows, windowsPhrase } from '../../utils/aiStatusText.js';
+import { useAiPausePreview } from '../../hooks/useAiPausePreview.js';
+import { tripWindows } from '../../utils/aiStatusText.js';
 
 // Pre-fill source for the destination chips: prefer trip.scopes — the durable,
 // position-ordered scope list Plan 9 introduced — since it's the source of truth for
@@ -68,8 +70,12 @@ export default function EditTripModal({ trip, days, open, onClose, onSubmit, sav
   const [error, setError] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   // D-43-12 (Plan 43): this trip's pause dates, and a nudge while its country is unknown.
+  // D-43-15 (Plan 43): the dates follow the form's unsaved edits; the saved trip's own dates stand until the preview answers.
   const { status } = useAiStatus();
-  const aiWindows = tripWindows(status, trip.id);
+  const preview = useAiPausePreview({
+    active: open, tripId: trip.id, startDate: trip.startDate, endDate: form.endDate, chips: destinationChips,
+  });
+  const aiWindows = preview ?? tripWindows(status, trip.id);
   const needsCountry = Boolean(status?.tripsWithoutCountry.some((t) => t.tripId === trip.id))
     && !destinationChips.some((chip) => chip.countryCode);
 
@@ -233,11 +239,7 @@ export default function EditTripModal({ trip, days, open, onClose, onSubmit, sav
               </span>
             )}
           </label>
-          {aiWindows.length > 0 && (
-            <p className="sm:col-span-2 -mt-2 font-mono text-[11px] tracking-[0.08em]" style={{ color: 'var(--cream-dim)' }}>
-              AI pauses {windowsPhrase(aiWindows)}.
-            </p>
-          )}
+          <AiPauseLine windows={aiWindows} />
 
           <label className="block">
             <span className="modal-label">Travellers</span>

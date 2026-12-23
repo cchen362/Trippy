@@ -38,7 +38,8 @@ import {
   __resetDocumentFactsForTests, documentReadsIdle, listTripFacts, requeueUnreadDocuments,
 } from '../src/services/documentFacts.js';
 import {
-  aiStateFor, aiStatusFor, assertAiAllowed, deriveLockWindows, isAiOn, legEndGeo, pauseAi, resumeAi, sweepAiLocks,
+  aiStateFor, aiStatusFor, assertAiAllowed, deriveLockWindows, isAiOn, legEndGeo, pauseAi, previewLockWindows,
+  resumeAi, sweepAiLocks,
 } from '../src/services/aiAccess.js';
 import aiRoutes from '../src/routes/ai.js';
 import discoveryRoutes from '../src/routes/discovery.js';
@@ -350,6 +351,103 @@ describe('the state', () => {
   });
 });
 
+describe('the preview of an unsaved trip (D-43-15)', () => {
+  const SHANGHAI = { city: 'Shanghai', countryCode: 'CN' };
+  const TOKYO = { city: 'Tokyo', countryCode: 'JP' };
+  const shown = (status) => status.upcoming.map(({ startDate, endDate, place }) => ({ startDate, endDate, place }));
+  const everyRow = () => Object.fromEntries(getDb().prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all()
+    .map(({ name }) => [name, getDb().prepare(`SELECT * FROM "${name}"`).all()]));
+  // The preview's answer, having checked that it left every row of every table as it was.
+  const preview = (userId, input) => {
+    const before = everyRow();
+    const windows = previewLockWindows(userId, input);
+    expect(everyRow()).toEqual(before);
+    expect(getDb().inTransaction).toBe(false);
+    return windows;
+  };
+
+  it.each([
+    ['a trip to China', [SHANGHAI]],
+    ['China first of two', [SHANGHAI, TOKYO]],
+    ['China second of two', [TOKYO, SHANGHAI]],
+    ['two locked places', [SHANGHAI, { city: 'Hong Kong', countryCode: 'HK' }]],
+    ['no locked place', [TOKYO]],
+    ['a place with no country', [{ city: 'Somewhere', countryCode: null }]],
+  ])('says what saving a new trip then does: %s', (_, destinations) => {
+    backdate();
+    clock('2027-01-10T04:00:00Z');
+    const input = { startDate: '2027-02-03', endDate: '2027-02-06', destinations };
+    const windows = preview(owner.id, input);
+    createTrip(owner.id, { title: 'Saved', ...input }, { prewarmDiscovery: false });
+    expect(windows).toEqual(shown(aiStatusFor(owner.id)));
+    expect(windows).toHaveLength(destinations.some((d) => ['CN', 'HK'].includes(d.countryCode)) ? 1 : 0);
+  });
+
+  it('counts the bookings read from a new trip\'s documents', async () => {
+    backdate();
+    clock('2027-01-10T04:00:00Z');
+    const bookings = [
+      { type: 'hotel', title: 'Shanghai Hotel', startDatetime: '2027-02-03T15:00', endDatetime: '2027-02-05T11:00', originTz: 'Asia/Shanghai', destinationTz: 'Asia/Shanghai', detailsJson: { city: 'Shanghai', countryCode: 'CN' } },
+      { type: 'hotel', title: 'Tokyo Hotel', startDatetime: '2027-02-05T15:00', endDatetime: '2027-02-09T11:00', originTz: 'Asia/Tokyo', destinationTz: 'Asia/Tokyo', detailsJson: { city: 'Tokyo', countryCode: 'JP' } },
+    ];
+    const input = { startDate: '2027-02-03', endDate: '2027-02-09', destinations: [SHANGHAI, TOKYO] };
+    const windows = preview(owner.id, { ...input, bookings });
+    expect(windows).toEqual([{ startDate: '2027-02-03', endDate: '2027-02-05', place: 'China' }]);
+    const saved = createTrip(owner.id, { title: 'Saved', ...input }, { prewarmDiscovery: false }).trip;
+    for (const booking of bookings) await createBooking(owner.id, saved.id, booking);
+    expect(windows).toEqual(shown(aiStatusFor(owner.id)));
+  });
+
+  it('says what saving an edit then does: a place added, the end moved, and both undone', async () => {
+    backdate();
+    clock('2027-01-10T04:00:00Z');
+    const t = trip(owner.id, { start: '2027-02-03', end: '2027-02-06', city: 'Tokyo', countryCode: 'JP' });
+    for (const edit of [
+      { endDate: '2027-02-06', destinations: [TOKYO] },
+      { endDate: '2027-02-06', destinations: [TOKYO, SHANGHAI] },
+      { endDate: '2027-02-09', destinations: [TOKYO, SHANGHAI] },
+      { endDate: '2027-02-04', destinations: [SHANGHAI] },
+      { endDate: '2027-02-06', destinations: [TOKYO] },
+    ]) {
+      const windows = preview(owner.id, { tripId: t.id, startDate: '2027-02-03', ...edit });
+      updateTrip(owner.id, t.id, edit, { prewarmDiscovery: false });
+      expect(windows).toEqual(shown(aiStatusFor(owner.id)));
+    }
+  });
+
+  it('stamps nobody, though the trip would lock today, and leaves AI on', () => {
+    backdate();
+    clock('2027-02-04T04:00:00Z');
+    expect(preview(owner.id, { startDate: '2027-02-04', endDate: '2027-02-05', destinations: [SHANGHAI] }))
+      .toEqual([{ startDate: '2027-02-04', endDate: '2027-02-05', place: 'China' }]);
+    expect(aiStateFor(owner.id).state).toBe('on');
+  });
+
+  it('says nothing for a trip that is already over', () => {
+    clock('2027-03-01T04:00:00Z');
+    expect(preview(owner.id, { startDate: '2027-02-04', endDate: '2027-02-05', destinations: [SHANGHAI] })).toEqual([]);
+  });
+
+  it("refuses another person's trip, and a save that would be refused", () => {
+    const t = trip(owner.id, { start: '2027-02-03', end: '2027-02-06', city: 'Shanghai', countryCode: 'CN' });
+    const edit = { tripId: t.id, startDate: '2027-02-03', endDate: '2027-02-04', destinations: [SHANGHAI] };
+    expect(() => preview(addUser('stranger'), edit)).toThrow(expect.objectContaining({ status: 404 }));
+    getDb().prepare("INSERT INTO stops (day_id, title, type) SELECT id, 'Bund', 'experience' FROM days WHERE trip_id = ? AND date = '2027-02-06'").run(t.id);
+    expect(() => preview(owner.id, edit)).toThrow(/Cannot shorten/);
+  });
+
+  it.each([
+    ['a half-typed year', { startDate: '0002-12-24' }],
+    ['a date that does not exist', { startDate: '2027-02-30' }],
+    ['dates out of order', { endDate: '2027-02-01' }],
+    ['no destinations list', { destinations: null }],
+    ['bookings that are not objects', { bookings: ['x'] }],
+  ])('refuses %s before touching the database', (_, change) => {
+    const input = { startDate: '2027-02-03', endDate: '2027-02-06', destinations: [SHANGHAI], ...change };
+    expect(() => preview(owner.id, input)).toThrow(expect.objectContaining({ status: 400 }));
+  });
+});
+
 describe('held document reads', () => {
   function documentOn(userId, tripId, name) {
     const bookingId = getDb().prepare(
@@ -455,6 +553,16 @@ describe('the routes', () => {
       expect(Object.keys(json)).toEqual(shape);
       expect(json.state).toBe(state);
     }
+  });
+
+  it('previews an unsaved trip, saves nothing, and answers 400 to a form that is not ready', async () => {
+    const year = new Date().getUTCFullYear() + 1;
+    const body = { startDate: `${year}-03-01`, endDate: `${year}-03-04`, destinations: [{ city: 'Shanghai', countryCode: 'CN' }] };
+    expect(await call('POST', '/api/ai/preview', body)).toMatchObject({
+      status: 200, json: { windows: [{ startDate: `${year}-03-01`, endDate: `${year}-03-04`, place: 'China' }] },
+    });
+    expect(getDb().prepare('SELECT COUNT(*) AS n FROM trips').get().n).toBe(0);
+    expect((await call('POST', '/api/ai/preview', { ...body, endDate: '' })).status).toBe(400);
   });
 
   it('needs a signed-in user', async () => {
