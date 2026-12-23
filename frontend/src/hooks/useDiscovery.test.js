@@ -281,3 +281,41 @@ describe('useDiscovery — progress (D-35-2, Plan 35 W2)', () => {
     expect(entry.startedAt).toBeNull();
   });
 });
+
+describe('useDiscovery — AI paused (D-43-10, Plan 43)', () => {
+  const ai = { state: 'locked' };
+
+  it('keeps stored places and reports the status on a done carrying the notice', async () => {
+    discoveryApi.discover.mockImplementation(async (tripId, destination, countryCode, interestTags, onChunk) => {
+      onChunk({ type: 'category', category: 'essentials', items: [{ id: 1, name: 'Stored' }] });
+      onChunk({ type: 'done', cached: true, notice: 'ai_paused', ai });
+    });
+    const onAiRefused = vi.fn();
+    const { result } = renderHook(() => useDiscovery('trip-1', { onAiRefused }));
+    await act(async () => { await result.current.discover('Testville', 'TV'); });
+
+    const entry = result.current.getDestination('Testville', 'TV');
+    expect(entry.notice).toBeNull();
+    expect(entry.error).toBeNull();
+    expect(entry.partialResults.essentials).toHaveLength(1);
+    expect(onAiRefused).toHaveBeenCalledWith({ code: 'ai_paused', ai });
+  });
+
+  it.each(['discover', 'showMore'])('makes an ai_paused error a notice in %s', async (method) => {
+    discoveryApi.discover.mockImplementation(async (tripId, destination, countryCode, interestTags, onChunk) => {
+      onChunk({ type: 'error', code: 'ai_paused', message: 'AI is paused.', ai });
+    });
+    const onAiRefused = vi.fn();
+    const { result, rerender } = renderHook(() => useDiscovery('trip-1', { onAiRefused }));
+    const first = result.current[method];
+    await act(async () => { await result.current[method]('Testville', 'TV'); });
+    rerender();
+
+    const entry = result.current.getDestination('Testville', 'TV');
+    expect(entry.error).toBeNull();
+    expect(entry.notice.code).toBe('ai_paused');
+    expect(entry.loading).toBe(false);
+    expect(onAiRefused).toHaveBeenCalledWith({ code: 'ai_paused', ai });
+    expect(result.current[method]).toBe(first);
+  });
+});

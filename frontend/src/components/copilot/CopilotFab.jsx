@@ -1,8 +1,8 @@
-export default function CopilotFab({ onClick }) {
+export default function CopilotFab({ onClick, paused = false }) {
   return (
     <button
       onClick={onClick}
-      aria-label="Open co-pilot"
+      aria-label={paused ? 'Open co-pilot. AI is paused.' : 'Open co-pilot'}
       style={{
         position: 'fixed',
         // 28px above the bottom nav (--nav-height plus its --nav-bottom-inset).
@@ -28,6 +28,9 @@ export default function CopilotFab({ onClick }) {
           strokeWidth="1.5"
           strokeLinejoin="round"
         />
+        {paused && (
+          <path d="M9 7.9v5.6M13 7.9v5.6" stroke="var(--gold)" strokeWidth="1.5" strokeLinecap="round" />
+        )}
       </svg>
     </button>
   );

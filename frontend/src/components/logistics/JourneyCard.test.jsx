@@ -119,3 +119,14 @@ describe('JourneyCard — a sparse low-cost journey (D-40-5)', () => {
     expect(container.querySelector('.logistics-conditions')).toBeNull();
   });
 });
+
+describe('JourneyCard — a held document (D-43-10, Plan 43)', () => {
+  it('shows held over slow, and reading over held', () => {
+    const { rerender } = render(
+      <JourneyCard journey={OUT_JOURNEY} legs={[EK355, EK007]} onOpen={() => {}} readingStatus={{ [EK355.id]: 'slow', [EK007.id]: 'held' }} />,
+    );
+    expect(screen.getByText('Waiting')).toBeInTheDocument();
+    rerender(<JourneyCard journey={OUT_JOURNEY} legs={[EK355, EK007]} onOpen={() => {}} readingStatus={{ [EK355.id]: 'reading', [EK007.id]: 'held' }} />);
+    expect(screen.getByText('Reading')).toBeInTheDocument();
+  });
+});

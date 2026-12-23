@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { factsApi } from '../services/factsApi.js';
 
 // Plan 37: the facts the reader found in a booking's documents, keyed by booking id.
@@ -14,6 +14,9 @@ import { factsApi } from '../services/factsApi.js';
 // without facts after the second becomes `'slow'`. It never polls and never re-arms.
 // `arrivedIds` names the bookings whose facts landed through such a reply, so the screen can
 // fade them in once; a plain load never sets it.
+//
+// A document stored but not read because its reader's AI is off (`readsHeld`, D-43-10, Plan 43) shows as `'held'`,
+// which outranks `'slow'` but not `'reading'`; `heldIds` names those bookings.
 //
 // Failure degrades quietly: facts are an addition to a booking, not part of it. A failed
 // load keeps the last good data, exposes no error state, and logs to the console, so
@@ -31,7 +34,10 @@ function groupFacts(result) {
   return next;
 }
 
+const NO_IDS = [];
+
 export function useDocumentFacts(tripId) {
+  const [heldIds, setHeldIds] = useState(NO_IDS);
   const [factsByBooking, setFactsByBooking] = useState({});
   const [readsPending, setReadsPending] = useState(0);
   const [loaded, setLoaded] = useState(false);
@@ -62,6 +68,8 @@ export function useDocumentFacts(tripId) {
     factsRef.current = next;
     setFactsByBooking(next);
     setReadsPending(result?.readsPending ?? 0);
+    const held = [...new Set((result?.readsHeld || []).flatMap((entry) => entry.bookingIds || []))];
+    setHeldIds((prev) => (prev.join() === held.join() ? prev : held));
     setLoaded(true);
     return next;
   }, []);
@@ -142,6 +150,7 @@ export function useDocumentFacts(tripId) {
     baselineRef.current = {};
     setFactsByBooking({});
     setReadsPending(0);
+    setHeldIds(NO_IDS);
     setLoaded(false);
     setReading({});
     setArrivedIds([]);
@@ -152,5 +161,14 @@ export function useDocumentFacts(tripId) {
     };
   }, [tripId, load, setReading]);
 
-  return { factsByBooking, readsPending, loaded, readingStatus, arrivedIds, refresh, awaitReads };
+  const shownStatus = useMemo(() => {
+    if (heldIds.length === 0) return readingStatus;
+    const next = { ...readingStatus };
+    for (const id of heldIds) {
+      if (next[id] !== 'reading') next[id] = 'held';
+    }
+    return next;
+  }, [readingStatus, heldIds]);
+
+  return { factsByBooking, readsPending, loaded, readingStatus: shownStatus, heldIds, arrivedIds, refresh, awaitReads };
 }

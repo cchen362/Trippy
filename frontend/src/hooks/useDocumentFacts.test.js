@@ -200,3 +200,37 @@ describe('useDocumentFacts — awaitReads (D-37-15)', () => {
     unmount();
   });
 });
+
+describe('useDocumentFacts — held documents (D-43-10, Plan 43)', () => {
+  const held = { bookings: [], readsPending: 0, readsHeld: [{ key: 'k1', bookingIds: ['b1'] }] };
+
+  it('marks a held booking and keeps heldIds stable', async () => {
+    factsApi.list.mockResolvedValue(held);
+    const { result } = renderHook(() => useDocumentFacts('trip-1'));
+    await act(async () => {});
+    expect(result.current.readingStatus).toEqual({ b1: 'held' });
+    const { heldIds } = result.current;
+    await act(async () => { await result.current.refresh(); });
+    expect(result.current.heldIds).toBe(heldIds);
+  });
+
+  it('shows reading over held, then held once the wait ends', async () => {
+    const wait = deferred();
+    factsApi.list.mockResolvedValueOnce(held).mockReturnValueOnce(wait.promise);
+    const { result } = renderHook(() => useDocumentFacts('trip-1'));
+    await act(async () => {});
+    act(() => { result.current.awaitReads(['b1']); });
+    expect(result.current.readingStatus.b1).toBe('reading');
+    await act(async () => { wait.resolve(held); });
+    expect(result.current.readingStatus.b1).toBe('held');
+    expect(factsApi.list).toHaveBeenCalledTimes(2);
+  });
+
+  it('outranks slow', async () => {
+    factsApi.list.mockResolvedValue({ ...held, readsPending: 1 });
+    const { result } = renderHook(() => useDocumentFacts('trip-1'));
+    await act(async () => {});
+    await act(async () => { await result.current.awaitReads(['b1', 'b2']); });
+    expect(result.current.readingStatus).toEqual({ b1: 'held', b2: 'slow' });
+  });
+});

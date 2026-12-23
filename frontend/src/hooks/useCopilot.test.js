@@ -483,3 +483,22 @@ describe('useCopilot proposal activity (D-30-9)', () => {
     expect(result.current.messages.at(-1)).toMatchObject({ role: 'assistant', content: 'Moved it to day 2.' });
   });
 });
+
+describe('useCopilot refused while AI is paused (D-43-10, Plan 43)', () => {
+  it('drops the optimistic row, sets no error, reports the refusal and resolves false', async () => {
+    const refusal = Object.assign(new Error('AI is paused'), { code: 'ai_paused', ai: { state: 'paused' } });
+    copilotApi.send.mockRejectedValue(refusal);
+    const onAiRefused = vi.fn();
+    const { result } = renderHook(() => useCopilot('trip-1', { onAiRefused }));
+    await waitFor(() => expect(result.current.messages).toHaveLength(1));
+
+    let sent;
+    await act(async () => { sent = await result.current.send('Plan tonight'); });
+
+    expect(sent).toBe(false);
+    expect(result.current.messages).toHaveLength(1);
+    expect(result.current.error).toBeNull();
+    expect(result.current.streaming).toBe(false);
+    expect(onAiRefused).toHaveBeenCalledWith(refusal);
+  });
+});

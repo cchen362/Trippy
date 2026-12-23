@@ -3,6 +3,9 @@ import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import { Search, Sparkles, X } from 'lucide-react';
 import SuggestionCard from './SuggestionCard.jsx';
 import DayPicker from './DayPicker.jsx';
+import AiResumeButton from '../ai/AiResumeButton.jsx';
+import { useAiStatus } from '../../context/AiStatusContext.jsx';
+import { aiPausedLine } from '../../utils/aiStatusText.js';
 import { bookingsApi } from '../../services/bookingsApi.js';
 import { discoveryApi } from '../../services/discoveryApi.js';
 import { canonicalGeoKey } from '../../utils/geoIdentity.js';
@@ -231,6 +234,17 @@ function CurationManifest({ city, progress, startedAt, completedCategories, part
   );
 }
 
+// D-43-10 (Plan 43): stands where Discovery would have asked AI for places.
+function PausedNotice() {
+  const { status, actionError } = useAiStatus();
+  return (
+    <div style={{ minHeight: 44, display: 'flex', flexWrap: 'wrap', alignItems: 'center', alignContent: 'center', justifyContent: 'center', gap: 10 }}>
+      <p className="discovery-register-notice" style={{ margin: 0 }}>{actionError ?? aiPausedLine(status)}</p>
+      <AiResumeButton />
+    </div>
+  );
+}
+
 // Compact row for a Google Places prediction under "On the map". Tapping "Add"
 // opens a DayPicker; picking a day resolves place details then adds the stop.
 function PlaceResultRow({ prediction, days, onAdd }) {
@@ -370,6 +384,7 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
   const changeButtonRef = useRef(null);
   const pendingChangeFocusRef = useRef(false);
 
+  const { off } = useAiStatus();
   const { discover, showMore, getDestination } = discovery;
   const { partialResults: rawPartialResults, completedCategories, loading, error, notice, progress, startedAt } = getDestination(committedDestination, committedCountry);
 
@@ -457,6 +472,15 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
       changeButtonRef.current?.focus();
     }
   }, [destinationEditing]);
+
+  // A city refused while AI was off loads once it is back; a no-op when results exist.
+  const wasOffRef = useRef(off);
+  useEffect(() => {
+    const resumed = wasOffRef.current && !off;
+    wasOffRef.current = off;
+    if (resumed && committedDestination.trim()) discover(committedDestination.trim(), committedCountry);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [off]);
 
   const surprisePendingRef = useRef(false);
   useEffect(() => {
@@ -693,7 +717,11 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedDetailKey, visibleDetailKeySignature]);
 
-  const showMoreTile = anyResults && !isSearching ? (
+  const neverStored = off && !anyResults && !loading && !isSearching && !error && notice?.code === 'ai_paused';
+
+  let showMoreTile = null;
+  if (anyResults && !isSearching) {
+    showMoreTile = off ? <PausedNotice /> : (
     <button
       type="button"
       onClick={handleShowMore}
@@ -709,13 +737,14 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
         </>
       ) : 'Show more'}
     </button>
-  ) : null;
+    );
+  }
 
   // W1.5: a decline (e.g. the catalogue has no headroom left, or today's
   // generation limit is spent) is the server honestly saying "not doing this
   // right now" — it reads calmly, next to the action it applies to, and never
   // replaces the results already on screen the way the red `error` line does.
-  const showMoreNotice = notice && anyResults && !isSearching ? (
+  const showMoreNotice = notice && notice.code !== 'ai_paused' && anyResults && !isSearching ? (
     <p className="discovery-register-notice">{notice.message}</p>
   ) : null;
 
@@ -850,7 +879,7 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
         <button
           type="button"
           onClick={handleSurpriseMe}
-          disabled={loading && !anyResults}
+          disabled={(loading || off) && !anyResults}
           aria-label="Surprise me"
           className="discovery-register-surprise"
         >
@@ -866,7 +895,7 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
           const tabCategories = categoriesForTabKey(key, moreCategories);
           const isActive = activeCategory === key;
           const isLoaded = tabCategories.length > 0 && tabCategories.every((cat) => completedCategories.has(cat));
-          const isLoading = loading && !isLoaded;
+          const isLoading = !off && loading && !isLoaded;
           const count = tabCategories.reduce((sum, cat) => sum + (partialResults[cat]?.length ?? 0), 0);
           return (
             <button
@@ -1083,7 +1112,7 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
         )}
 
         {/* D-35-2 (Plan 35 W2): the curation manifest replaces the old skeleton while the active tab is cold. */}
-        {!error && !isSearching && !categoryLoaded && loading && (
+        {!off && !error && !isSearching && !categoryLoaded && loading && (
           <CurationManifest
             city={committedDestination.trim() || defaultDestination}
             progress={progress}
@@ -1095,7 +1124,20 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
           />
         )}
 
-        {!error && !isSearching && categoryLoaded && activeItems.length === 0 && (
+        {neverStored && (
+          <>
+            <p style={{
+              fontFamily: "'Cormorant Garamond', serif",
+              fontSize: 20, color: 'var(--cream-mute)',
+              textAlign: 'center', margin: '80px 0 0', lineHeight: 1.7,
+            }}>
+              Nothing is stored for {committedDestination.trim() || defaultDestination} yet.
+            </p>
+            <PausedNotice />
+          </>
+        )}
+
+        {!error && !isSearching && (categoryLoaded || (off && anyResults && !loading)) && activeItems.length === 0 && (
           <p style={{
             fontFamily: "'Cormorant Garamond', serif",
             fontSize: 20, color: '#504438',
@@ -1103,6 +1145,10 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
           }}>
             Nothing curated for this category yet.
           </p>
+        )}
+
+        {off && !error && !isSearching && !loading && anyResults && activeItems.length === 0 && activeCategory !== MORE_TAB_KEY && (
+          <PausedNotice />
         )}
 
         {!error && !isSearching && activeItems.length > 0 && activeCategory !== MORE_TAB_KEY && (
@@ -1159,7 +1205,7 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
           </div>
         )}
 
-        {!error && !isSearching && !loading && !anyResults && !showCountryPrompt && (
+        {!error && !isSearching && !loading && !anyResults && !showCountryPrompt && !neverStored && (
           <p style={{
             fontFamily: "'Cormorant Garamond', serif",
             fontSize: 20, color: 'rgba(240,234,216,0.35)',

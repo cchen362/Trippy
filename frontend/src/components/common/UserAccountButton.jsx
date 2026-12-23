@@ -1,8 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { LogOut, KeyRound } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import ModalShell from '../shell/ModalShell.jsx';
 import IntegrationsPanel from '../integrations/IntegrationsPanel.jsx';
+import { useAiStatus } from '../../context/AiStatusContext.jsx';
+import { accountLine, noCountryLine } from '../../utils/aiStatusText.js';
+import AiResumeButton from '../ai/AiResumeButton.jsx';
+import AiTextButton from '../ai/AiTextButton.jsx';
 
 function getInitials(displayName) {
   if (!displayName) return '?';
@@ -15,11 +19,38 @@ function getInitials(displayName) {
     .toUpperCase();
 }
 
+const AI_TEXT = { fontFamily: "'Cormorant Garamond', serif", lineHeight: 1.35, color: 'var(--cream-dim)' };
+
+// The person's own AI state, with the one control it allows: none while locked (D-43-1, Plan 43).
+function AiAccountRow() {
+  const { status, busy, actionError, pause } = useAiStatus();
+  if (!status) return null;
+  const noCountry = status.tripsWithoutCountry;
+
+  return (
+    <>
+      <div className="flex items-center justify-between gap-4" style={{ marginBottom: noCountry.length > 0 ? 8 : 20 }}>
+        <p style={{ ...AI_TEXT, fontSize: 18, flex: 1, minWidth: 0, margin: 0 }}>{actionError ?? accountLine(status)}</p>
+        {status.state === 'on' && <AiTextButton onClick={pause} disabled={busy}>Pause AI</AiTextButton>}
+        <AiResumeButton />
+      </div>
+      {noCountry.length > 0 && (
+        <p style={{ ...AI_TEXT, fontSize: 16, margin: '0 0 20px' }}>{noCountryLine(noCountry)}</p>
+      )}
+    </>
+  );
+}
+
 export default function UserAccountButton() {
   const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [integrationsOpen, setIntegrationsOpen] = useState(false);
+  const { refresh } = useAiStatus();
+
+  useEffect(() => {
+    if (open) refresh();
+  }, [open, refresh]);
 
   if (!user) return null;
 
@@ -47,6 +78,7 @@ export default function UserAccountButton() {
             <p className="font-mono text-[10px] tracking-[0.18em] uppercase mb-5" style={{ color: 'var(--cream-mute)' }}>
               @{user.username}
             </p>
+            <AiAccountRow />
             <button
               type="button"
               onClick={() => setIntegrationsOpen(true)}

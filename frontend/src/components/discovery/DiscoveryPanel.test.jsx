@@ -12,6 +12,16 @@ import { bookingsApi } from '../../services/bookingsApi.js';
 // this file would pile up in the same jsdom document as the last.
 afterEach(cleanup);
 
+const { mockAi } = vi.hoisted(() => ({ mockAi: { value: null } }));
+vi.mock('../../context/AiStatusContext.jsx', () => ({ useAiStatus: () => mockAi.value }));
+
+const LOCKED = { state: 'locked', place: 'China', lockedUntilDate: '2026-06-18', upcoming: [] };
+const PAUSED = { state: 'paused', reason: 'region', place: 'China', upcoming: [] };
+const MANUAL = { state: 'paused', reason: 'manual', upcoming: [] };
+const aiValue = (status = null) => ({
+  status, off: Boolean(status), busy: false, actionError: null, reportRefusal: vi.fn(() => false), resume: vi.fn(),
+});
+
 vi.mock('../../services/discoveryApi.js', () => ({
   discoveryApi: {
     discover: vi.fn(),
@@ -54,6 +64,7 @@ function makeDiscovery({ partialResults = {}, completedCategories = new Set(), l
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockAi.value = aiValue();
 });
 
 describe('DiscoveryPanel co-pilot entry-point forwarding', () => {
@@ -1143,5 +1154,55 @@ describe('DiscoveryPanel — curation manifest (D-35-2, Plan 35 W2)', () => {
       progress: { phase: 'generating', categoriesDone: 1, writing: 'culture', first: false },
     });
     expect(second.container.querySelector('.discovery-manifest')).toBeNull();
+  });
+});
+
+describe('DiscoveryPanel while AI is off (D-43-10, Plan 43)', () => {
+  const stored = { essentials: [{ id: 1, name: 'Essential A', description: 'Core place' }] };
+  const panel = (discovery) => (
+    <DiscoveryPanel trip={TRIP} days={DAYS} activeDay={DAYS[0]} onAddStop={vi.fn()} onClose={vi.fn()} discovery={discovery} onOpenCopilot={vi.fn()} />
+  );
+
+  it('puts the paused line where Show more was, with no decline notice', () => {
+    mockAi.value = aiValue(PAUSED);
+    render(panel(makeDiscovery({ partialResults: stored, completedCategories: new Set(['essentials']), notice: { code: 'ai_paused', message: 'server words' } })));
+    expect(screen.getByText('AI is paused until you have left China.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'I’ve left' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Show more' })).not.toBeInTheDocument();
+    expect(screen.queryByText('server words')).not.toBeInTheDocument();
+  });
+
+  it('explains a category with nothing stored', () => {
+    mockAi.value = aiValue(LOCKED);
+    render(panel(makeDiscovery({ partialResults: stored, completedCategories: new Set(['essentials']) })));
+    fireEvent.click(screen.getByRole('button', { name: /^food/i }));
+    expect(screen.getByText('Nothing curated for this category yet.')).toBeInTheDocument();
+    expect(screen.getByText(/AI is paused while you are in China/)).toBeInTheDocument();
+  });
+
+  it('says a never-opened city holds nothing and disables Surprise me', () => {
+    mockAi.value = aiValue(LOCKED);
+    render(panel(makeDiscovery({ notice: { code: 'ai_paused' } })));
+    expect(screen.getByText('Nothing is stored for Testville yet.')).toBeInTheDocument();
+    expect(screen.getByText(/AI is paused while you are in China/)).toBeInTheDocument();
+    expect(screen.queryByText(/Enter a destination and tap Go/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Surprise me' })).toBeDisabled();
+  });
+
+  it('never shows the curation manifest', () => {
+    mockAi.value = aiValue(LOCKED);
+    render(panel(makeDiscovery({ loading: true })));
+    expect(screen.queryByText(/Curating/)).not.toBeInTheDocument();
+  });
+
+  it('loads the city once AI is back', () => {
+    mockAi.value = aiValue(PAUSED);
+    const discovery = makeDiscovery({ notice: { code: 'ai_paused' } });
+    const { rerender } = render(panel(discovery));
+    discovery.discover.mockClear();
+    mockAi.value = aiValue();
+    rerender(panel(discovery));
+    expect(discovery.discover).toHaveBeenCalledTimes(1);
+    expect(discovery.discover).toHaveBeenCalledWith('Testville', 'TV');
   });
 });

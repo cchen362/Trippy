@@ -37,6 +37,8 @@ const mockContext = {
 
 vi.mock('./TripPage.jsx', () => ({ useTripContext: () => mockContext }));
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ user: { id: 'user-1' } }) }));
+const mockAi = { value: { off: false } };
+vi.mock('../context/AiStatusContext.jsx', () => ({ useAiStatus: () => mockAi.value }));
 vi.mock('../hooks/useExpenses.js', () => ({
   useExpenses: () => ({ expenses: [], summaryCurrency: 'SGD', saving: false, refresh: vi.fn() }),
 }));
@@ -64,7 +66,12 @@ vi.mock('../components/logistics/HotelBookingCard.jsx', () => stubCard('hotel'))
 vi.mock('../components/logistics/FlightBookingCard.jsx', () => stubCard('flight'));
 vi.mock('../components/logistics/TrainBookingCard.jsx', () => stubCard('train'));
 vi.mock('../components/logistics/OtherBookingCard.jsx', () => stubCard('other'));
-vi.mock('../components/logistics/AddBookingModal.jsx', () => ({ default: () => null }));
+vi.mock('../components/logistics/AddBookingModal.jsx', () => ({
+  default: ({ open }) => {
+    globalThis.__addBookingOpen = open;
+    return null;
+  },
+}));
 vi.mock('../components/import/CaptureFlow.jsx', () => ({
   default: (props) => {
     globalThis.__captureProps = props;
@@ -106,6 +113,7 @@ const FACTS = {
 beforeEach(() => {
   vi.clearAllMocks();
   factsApi.list.mockResolvedValue(FACTS);
+  mockAi.value = { off: false };
 });
 
 afterEach(() => {
@@ -261,5 +269,38 @@ describe('LogisticsTab — the reading indicator after an attach (D-37-15)', () 
     await screen.findByText('Reading the document for its conditions…');
     await act(async () => { held.resolve({ bookings: [], readsPending: 0 }); });
     expect(screen.queryByText(/Reading the document/)).toBeNull();
+  });
+});
+
+describe('LogisticsTab — a document waiting for AI (Plan 43)', () => {
+  it('says the document waits, then reads it when AI is back, without a reload', async () => {
+    mockAi.value = { off: true };
+    factsApi.list.mockResolvedValue({ bookings: [], readsPending: 0, readsHeld: [{ key: 'attachment:9', bookingIds: ['b-flight'] }] });
+    const { rerender } = render(<MemoryRouter><LogisticsTab /></MemoryRouter>);
+    await waitFor(() => expect(factsApi.list).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByText('flight:SQ 12'));
+    await screen.findByText('Will be read when AI is back on');
+    expect(screen.getByText('The document is saved with your booking.')).toBeInTheDocument();
+
+    const held = deferred();
+    factsApi.list.mockReturnValueOnce(held.promise);
+    mockAi.value = { off: false };
+    rerender(<MemoryRouter><LogisticsTab /></MemoryRouter>);
+    await screen.findByText('Reading the document for its conditions…');
+    expect(factsApi.list).toHaveBeenLastCalledWith('trip-1', { wait: true });
+    await act(async () => {
+      held.resolve({ bookings: [{ bookingId: 'b-flight', facts: FACTS.bookings[0].facts }], readsPending: 0, readsHeld: [] });
+    });
+    expect(screen.getByText('Free cancellation until')).toBeInTheDocument();
+    expect(screen.queryByText('Will be read when AI is back on')).toBeNull();
+  });
+
+  it('opens the booking form from the paused import sheet', async () => {
+    renderTab();
+    await waitFor(() => expect(factsApi.list).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole('button', { name: 'Import confirmations' }));
+    globalThis.__addBookingOpen = false;
+    act(() => { globalThis.__captureProps.onEnterManually(); });
+    expect(globalThis.__addBookingOpen).toBe(true);
   });
 });

@@ -20,10 +20,14 @@ afterEach(cleanup);
 // mockDiscover are stable references across renders within a test, letting
 // individual tests override useTrip's return value and assert on discover()
 // calls — the previous inline-factory mocks couldn't do either.
-const { mockUseTrip, mockDiscover } = vi.hoisted(() => ({
+const { mockUseTrip, mockDiscover, mockAi, mockRemoveTrip } = vi.hoisted(() => ({
   mockUseTrip: vi.fn(),
   mockDiscover: vi.fn(),
+  mockAi: { value: null },
+  mockRemoveTrip: vi.fn(),
 }));
+
+const AI_ON = { status: { state: 'on', upcoming: [], tripsWithoutCountry: [] }, settled: true, off: false, busy: false, actionError: null, refresh: vi.fn(), reportRefusal: vi.fn(), pause: vi.fn(), resume: vi.fn() };
 
 const DEFAULT_TRIP_STATE = {
   detail: { trip: {}, days: [], bookings: [] },
@@ -47,11 +51,15 @@ const DEFAULT_TRIP_STATE = {
 beforeEach(() => {
   mockUseTrip.mockReturnValue(DEFAULT_TRIP_STATE);
   mockDiscover.mockClear();
+  AI_ON.refresh.mockClear();
+  mockAi.value = AI_ON;
 });
 
 vi.mock('../context/AuthContext.jsx', () => ({
   useAuth: () => ({ user: { id: 'u1', is_admin: false }, needsSetup: false, loading: false }),
 }));
+
+vi.mock('../context/AiStatusContext.jsx', () => ({ useAiStatus: () => mockAi.value }));
 
 vi.mock('../hooks/useTrip.js', () => ({
   useTrip: (...args) => mockUseTrip(...args),
@@ -88,7 +96,7 @@ vi.mock('../hooks/useDiscovery.js', () => ({
 }));
 
 vi.mock('../services/tripsApi.js', () => ({
-  tripsApi: { remove: vi.fn(), update: vi.fn(), detail: vi.fn() },
+  tripsApi: { remove: mockRemoveTrip, update: vi.fn(), detail: vi.fn() },
 }));
 
 vi.mock('../services/bookingsApi.js', () => ({
@@ -249,5 +257,64 @@ describe('TripPage — the shared banner words a failed save through friendlyErr
     fireEvent.click(await screen.findByRole('button', { name: 'Save offline' }));
     expect(await screen.findByText("Can't reach Trippy right now. Check your connection and try again.")).toBeInTheDocument();
     expect(screen.queryByText('Failed to fetch')).not.toBeInTheDocument();
+  });
+});
+
+describe('TripPage — a paused AI (Plan 43)', () => {
+  const DAY = { id: 'day-1', city: 'Taipei', resolvedCity: 'Taipei', resolvedCountry: 'TW', resolvedCountryEvidenceCity: 'Taipei' };
+  const page = () => (
+    <MemoryRouter initialEntries={['/trips/trip-1/plan']}>
+      <Routes>
+        <Route path="/" element={<div>Trips home stub</div>} />
+        <Route path="/trips/:tripId" element={<TripPage />}>
+          <Route path="plan" element={<div>Plan stub</div>} />
+        </Route>
+      </Routes>
+    </MemoryRouter>
+  );
+  const LOCKED = { ...AI_ON, off: true, status: { ...AI_ON.status, state: 'locked', reason: 'region', place: 'China', lockedUntilDate: '2027-02-09' } };
+
+  it('sends the day-1 Discovery request only once the status is known to be on', async () => {
+    mockUseTrip.mockReturnValue({ ...DEFAULT_TRIP_STATE, days: [DAY] });
+    mockAi.value = { ...AI_ON, status: null, settled: false };
+    const { rerender } = render(page());
+    await screen.findByText('Shanghai Loop');
+    expect(mockDiscover).not.toHaveBeenCalled();
+
+    mockAi.value = LOCKED;
+    rerender(page());
+    expect(mockDiscover).not.toHaveBeenCalled();
+
+    mockAi.value = AI_ON;
+    rerender(page());
+    await waitFor(() => expect(mockDiscover).toHaveBeenCalledTimes(1));
+  });
+
+  it('marks the co-pilot button while AI is off, and only then', async () => {
+    mockAi.value = LOCKED;
+    const { rerender } = render(page());
+    expect(await screen.findByRole('button', { name: 'Open co-pilot. AI is paused.' })).toBeInTheDocument();
+    mockAi.value = AI_ON;
+    rerender(page());
+    expect(screen.getByRole('button', { name: 'Open co-pilot' })).toBeInTheDocument();
+  });
+
+  it('asks for the status again when the trip is reloaded after a change, not on the first load', async () => {
+    const { rerender } = render(page());
+    await screen.findByText('Shanghai Loop');
+    expect(AI_ON.refresh).not.toHaveBeenCalled();
+    mockUseTrip.mockReturnValue({ ...DEFAULT_TRIP_STATE, detail: { trip: {}, days: [], bookings: [] } });
+    rerender(page());
+    expect(AI_ON.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for the status again after the trip is deleted (D-43-9)', async () => {
+    mockRemoveTrip.mockResolvedValue({});
+    render(page());
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit trip settings' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete trip' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
+    expect(await screen.findByText('Trips home stub')).toBeInTheDocument();
+    expect(AI_ON.refresh).toHaveBeenCalledTimes(1);
   });
 });

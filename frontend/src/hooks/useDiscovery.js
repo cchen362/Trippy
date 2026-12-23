@@ -16,7 +16,8 @@ const EMPTY_ENTRY = { partialResults: {}, completedCategories: new Set(), loadin
 // destination whose country isn't known — resolvable by the user picking one,
 // not a failure — so it routes here too, carrying `destination` and
 // `suggestedCountryCode` alongside the usual code/message.
-const DECLINE_CODES = new Set(['catalogue_full', 'generation_limit', 'country_required']);
+// 'ai_paused' (D-43-10, Plan 43): nothing is generated while the person's AI is off.
+const DECLINE_CODES = new Set(['catalogue_full', 'generation_limit', 'country_required', 'ai_paused']);
 
 // D-35-2 (Plan 35 W2): status/keep-alive chunks carrying a phase become the entry's progress.
 // A bare { type: 'thinking' } (no phase) says nothing about progress and leaves it untouched.
@@ -25,7 +26,18 @@ function progressFromChunk(chunk) {
   return { phase: chunk.phase, categoriesDone: chunk.categoriesDone ?? 0, writing: chunk.writing ?? null, first: chunk.first === true };
 }
 
-export function useDiscovery(tripId) {
+export function useDiscovery(tripId, { onAiRefused } = {}) {
+  // A ref, so the returned functions keep stable identities.
+  const onAiRefusedRef = useRef(onAiRefused);
+  onAiRefusedRef.current = onAiRefused;
+
+  // The stream says AI is off either way: stored places served ('done') or nothing to serve ('error').
+  const reportAiPaused = useCallback((chunk) => {
+    if (chunk.notice === 'ai_paused' || chunk.code === 'ai_paused') {
+      onAiRefusedRef.current?.({ code: 'ai_paused', ai: chunk.ai });
+    }
+  }, []);
+
   // cacheRef is the source of truth: { [normalizedDestination]: DiscoveryEntry }
   // Using a ref avoids stale closures inside async callbacks.
   const cacheRef = useRef({});
@@ -74,8 +86,10 @@ export function useDiscovery(tripId) {
             forceRender();
           }
         } else if (chunk.type === 'done') {
+          reportAiPaused(chunk);
           cacheRef.current[key] = { ...cacheRef.current[key], cached: chunk.cached ?? false, progress: null, startedAt: null };
         } else if (chunk.type === 'error') {
+          reportAiPaused(chunk);
           // W1.5: a decline (e.g. 'catalogue_full') is the server honestly
           // saying "not doing this right now" — it must not read as a
           // failure. Route it to `notice`, leaving `error` for the case with
@@ -97,7 +111,7 @@ export function useDiscovery(tripId) {
     } finally {
       if (abortRefs.current[key] === controller) delete abortRefs.current[key];
     }
-  }, [tripId]);
+  }, [tripId, reportAiPaused]);
 
   // Appends fresh picks that exclude everything already shown for this destination.
   // Sets loading on the existing entry WITHOUT clearing partialResults, so the grid
@@ -142,8 +156,10 @@ export function useDiscovery(tripId) {
             forceRender();
           }
         } else if (chunk.type === 'done') {
+          reportAiPaused(chunk);
           cacheRef.current[key] = { ...cacheRef.current[key], cached: chunk.cached ?? false, progress: null, startedAt: null };
         } else if (chunk.type === 'error') {
+          reportAiPaused(chunk);
           // See discover()'s identical handling above — a decline must not
           // clear the grid or read as a failure; this is what keeps the
           // "Show more" button from getting stuck mid-loading on a decline
@@ -165,7 +181,7 @@ export function useDiscovery(tripId) {
     } finally {
       if (abortRefs.current[key] === controller) delete abortRefs.current[key];
     }
-  }, [tripId]);
+  }, [tripId, reportAiPaused]);
 
   // Returns the discovery state for a specific destination (or an empty entry if not yet fetched)
   const getDestination = useCallback((destination, countryCode) => {

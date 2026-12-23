@@ -1,6 +1,8 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { AiStatusProvider } from './context/AiStatusContext.jsx';
 import { AuthProvider, useAuth } from './context/AuthContext.jsx';
+import AiPrompts from './components/ai/AiPrompts.jsx';
 import LoadingScreen from './components/common/LoadingScreen.jsx';
 import ChunkErrorBoundary from './components/common/ChunkErrorBoundary.jsx';
 import RouteScroll from './components/common/RouteScroll.jsx';
@@ -70,7 +72,16 @@ function SignedInRoutes() {
     );
   }
 
-  return <RouteBoundary resetKey={location.pathname}>{content}</RouteBoundary>;
+  const page = <RouteBoundary resetKey={location.pathname}>{content}</RouteBoundary>;
+  if (!user || needsSetup) return page;
+
+  // Keyed by the person: one person's AI state is never shown to the next one who signs in (D-43-2, Plan 43).
+  return (
+    <AiStatusProvider key={user.id}>
+      {page}
+      <AiPrompts userId={user.id} />
+    </AiStatusProvider>
+  );
 }
 
 function RouteBoundary({ resetKey, children }) {

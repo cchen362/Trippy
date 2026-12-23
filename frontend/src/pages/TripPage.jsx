@@ -1,4 +1,4 @@
-import { Suspense, useCallback, useEffect, useState } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { Outlet, useLocation, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import { AnimatePresence } from 'framer-motion';
 import { Edit2, Users, Wallet } from 'lucide-react';
@@ -14,6 +14,7 @@ import CopilotPanel from '../components/copilot/CopilotPanel.jsx';
 import { useAnySheetOpen } from '../components/shell/ModalShell.jsx';
 import TripShareModal from '../components/collaboration/TripShareModal.jsx';
 import EditTripModal from '../components/trips/EditTripModal.jsx';
+import { useAiStatus } from '../context/AiStatusContext.jsx';
 import { useBookings } from '../hooks/useBookings.js';
 import { useCopilot } from '../hooks/useCopilot.js';
 import { useDiscovery } from '../hooks/useDiscovery.js';
@@ -47,7 +48,8 @@ export default function TripPage() {
   // StopCard.handleNoteBlur, TransitStop.handleNoteBlur, TodayTab.handleTick.
   const stopActions = useStops({ onChanged: tripState.refresh, onError: reportError });
   const bookingActions = useBookings({ tripId, onChanged: tripState.refresh });
-  const copilotState = useCopilot(tripId);
+  const ai = useAiStatus();
+  const copilotState = useCopilot(tripId, { onAiRefused: ai.reportRefusal });
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [copilotContext, setCopilotContext] = useState(null);
   const anySheetOpen = useAnySheetOpen();
@@ -55,7 +57,7 @@ export default function TripPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [editSaving, setEditSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const discovery = useDiscovery(tripId);
+  const discovery = useDiscovery(tripId, { onAiRefused: ai.reportRefusal });
 
   useEffect(() => {
     if (tripId) window.localStorage.setItem('trippy:lastTripId', tripId);
@@ -67,14 +69,26 @@ export default function TripPage() {
     setPageError(null);
   }, [location.pathname]);
 
+  // The lock is worked out from the trip (D-43-1, Plan 43), so a change to it (dates, destinations, a booking) can
+  // start or end one. Every mutation reloads the trip, so a new `detail` after the first is the moment to ask again.
+  const { refresh: refreshAi } = ai;
+  const seenDetailRef = useRef(null);
+  useEffect(() => {
+    if (!tripState.detail) return;
+    if (seenDetailRef.current && seenDetailRef.current !== tripState.detail) refreshAi();
+    seenDetailRef.current = tripState.detail;
+  }, [tripState.detail, refreshAi]);
+
   const openCopilot = (context) => {
     setCopilotContext(context ? { ...context } : null);
     setCopilotOpen(true);
   };
 
   // Pre-warm discovery as soon as trip loads — state lives here so it survives tab navigation.
+  // Not sent while AI is paused, and sent when AI comes back (Plan 43 section 2.6), so it waits for the first status.
+  const aiReady = ai.settled && !ai.off;
   useEffect(() => {
-    if (!tripState.trip || tripState.loading) return;
+    if (!tripState.trip || tripState.loading || !aiReady) return;
     // City and country must come from the SAME source (mirrors the identical
     // fix in DiscoveryPanel.jsx's defaultDestination/defaultCountry). Only
     // fall through to the trip-level destination/country when day[0] has no
@@ -97,13 +111,15 @@ export default function TripPage() {
       ? discoveryCountryForDay(tripState.days[0])
       : (tripState.trip.destinationCountries?.[0] ?? null);
     discovery.discover(destination, countryCode);
-  }, [tripState.trip?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [tripState.trip?.id, aiReady]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleDelete = async () => {
     setDeleting(true);
     setPageError(null);
     try {
       await tripsApi.remove(tripId);
+      // Deleting the trip that holds a lock leads to the question, not to AI (D-43-9, Plan 43).
+      refreshAi();
       navigate('/');
     } catch (err) {
       reportError(err, 'Could not delete this trip.');
@@ -207,6 +223,7 @@ export default function TripPage() {
       {/* D-40-37 (Plan 40): the co-pilot button hides while any sheet is open; it has no use there. */}
       {!copilotOpen && !anySheetOpen && (
         <CopilotFab
+          paused={ai.off}
           onClick={() => {
             openCopilot(contextForRoute(location.pathname, tripState.activeDayId));
           }}

@@ -1,8 +1,19 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import CopilotPanel from './CopilotPanel.jsx';
+import CopilotFab from './CopilotFab.jsx';
+
+const { mockAi } = vi.hoisted(() => ({ mockAi: { value: null } }));
+vi.mock('../../context/AiStatusContext.jsx', () => ({ useAiStatus: () => mockAi.value }));
+
+const LOCKED = { state: 'locked', place: 'China', lockedUntilDate: '2026-06-18', upcoming: [] };
+const PAUSED = { state: 'paused', reason: 'region', place: 'China', upcoming: [] };
+const MANUAL = { state: 'paused', reason: 'manual', upcoming: [] };
+const aiValue = (status = null) => ({
+  status, off: Boolean(status), busy: false, actionError: null, reportRefusal: vi.fn(() => false), resume: vi.fn(),
+});
 
 const { mockUseMediaQuery, mockAuth } = vi.hoisted(() => ({
   mockUseMediaQuery: vi.fn(() => false),
@@ -23,6 +34,7 @@ beforeEach(() => {
   HTMLElement.prototype.scrollTo = vi.fn();
   mockUseMediaQuery.mockReturnValue(false);
   mockAuth.user = { id: 'owner-1' };
+  mockAi.value = aiValue();
 });
 
 function makeCopilot(overrides = {}) {
@@ -352,5 +364,49 @@ describe('CopilotPanel tool activity line', () => {
   it('renders no activity line when no tool is active', () => {
     renderPanel({ copilot: makeCopilot({ streaming: true }) });
     expect(screen.queryByText('Drafting the change…')).not.toBeInTheDocument();
+  });
+});
+
+describe('co-pilot while AI is off (D-43-10, Plan 43)', () => {
+  it('marks the button with two bars and says so', () => {
+    const { container, rerender } = render(<CopilotFab onClick={vi.fn()} />);
+    expect(screen.getByRole('button', { name: 'Open co-pilot' })).toBeInTheDocument();
+    expect(container.querySelectorAll('path')).toHaveLength(1);
+    rerender(<CopilotFab onClick={vi.fn()} paused />);
+    expect(screen.getByRole('button', { name: 'Open co-pilot. AI is paused.' })).toBeInTheDocument();
+    expect(container.querySelectorAll('path')).toHaveLength(2);
+  });
+
+  it.each([
+    ['locked', LOCKED, 'AI is paused while you are in China. It can be turned back on from 18 Jun.', null],
+    ['paused', PAUSED, 'AI is paused until you have left China.', 'I’ve left'],
+    ['paused by hand', MANUAL, 'You paused AI.', 'Turn AI on'],
+  ])('shows the bar in place of the composer when %s', (_name, status, sentence, button) => {
+    mockAi.value = aiValue(status);
+    renderPanel();
+    expect(screen.getByText(sentence)).toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send message' })).not.toBeInTheDocument();
+    if (button) {
+      fireEvent.click(screen.getByRole('button', { name: button }));
+      expect(mockAi.value.resume).toHaveBeenCalled();
+    } else {
+      expect(screen.queryByRole('button', { name: /turn ai on|left/i })).not.toBeInTheDocument();
+    }
+  });
+
+  it('offers no suggested questions while off (D-43-14)', () => {
+    mockAi.value = aiValue(LOCKED);
+    renderPanel();
+    expect(screen.queryByText('Start from your trip')).not.toBeInTheDocument();
+    expect(screen.queryByText(/or ask anything/)).not.toBeInTheDocument();
+  });
+
+  it('puts a refused message back in the box', async () => {
+    renderPanel({ copilot: makeCopilot({ send: vi.fn().mockResolvedValue(false) }) });
+    const input = screen.getByPlaceholderText('Message your co-pilot...');
+    fireEvent.change(input, { target: { value: 'Plan tonight' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() => expect(input).toHaveValue('Plan tonight'));
   });
 });

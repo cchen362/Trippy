@@ -8,6 +8,7 @@ import BottomNav from '../components/nav/BottomNav.jsx';
 import NewTripModal from '../components/trips/NewTripModal.jsx';
 import TripCard from '../components/trips/TripCard.jsx';
 import EmptyTripsState from '../components/trips/EmptyTripsState.jsx';
+import { useAiStatus } from '../context/AiStatusContext.jsx';
 import { tripsApi } from '../services/tripsApi.js';
 import { bookingsApi } from '../services/bookingsApi.js';
 import { importApi } from '../services/importApi.js';
@@ -32,6 +33,7 @@ export default function TripsHomePage() {
   const [error, setError] = useState(null);
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const { refresh: refreshAi } = useAiStatus();
   const navigate = useNavigate();
 
   const loadTrips = async () => {
@@ -98,6 +100,7 @@ export default function TripsHomePage() {
       }
     } finally {
       setSaving(false);
+      refreshAi(); // a new trip can start a lock (Plan 43)
     }
   };
 

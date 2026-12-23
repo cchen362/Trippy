@@ -2,6 +2,8 @@ import { useState, useRef, useEffect, useMemo } from 'react';
 import { motion, useDragControls, useReducedMotion } from 'framer-motion';
 import CopilotMessage from './CopilotMessage.jsx';
 import MutationPreview from './MutationPreview.jsx';
+import CopilotPausedBar from './CopilotPausedBar.jsx';
+import { useAiStatus } from '../../context/AiStatusContext.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import useMediaQuery from '../../hooks/useMediaQuery.js';
 import { deriveCopilotSeeds } from '../../utils/copilotSeeds.js';
@@ -85,6 +87,7 @@ export default function CopilotPanel({ copilot, context, trip, days, bookings, a
   } = copilot;
 
   const { user } = useAuth();
+  const { off } = useAiStatus();
   const isOwner = user?.id === ownerId;
 
   const [inputText, setInputText] = useState('');
@@ -180,7 +183,10 @@ export default function CopilotPanel({ copilot, context, trip, days, bookings, a
     const text = inputText.trim();
     if (!text || streaming) return;
     setInputText('');
-    send(text, context);
+    // D-43-10 (Plan 43): a refused message goes back in the box, so it is there when AI returns.
+    Promise.resolve(send(text, context)).then((sent) => {
+      if (sent === false) setInputText((current) => current || text);
+    });
   };
 
   const handleKeyDown = (e) => {
@@ -493,7 +499,8 @@ export default function CopilotPanel({ copilot, context, trip, days, bookings, a
             padding: isDesktop ? '24px 24px' : '20px 16px',
           }}
         >
-          {isEmpty && (
+          {/* D-43-14 (Plan 43): nothing invites a question while AI is off. */}
+          {isEmpty && !off && (
             <div
               style={{
                 padding: '10px 0 0',
@@ -717,66 +724,70 @@ export default function CopilotPanel({ copilot, context, trip, days, bookings, a
           )}
         </div>
 
-        {/* Input area */}
-        <div
-          style={{
-            background: '#1c1a17',
-            borderTop: '1px solid var(--ink-border)',
-            padding: '12px 16px',
-            // The open keyboard covers the home indicator; with it closed, the composer
-            // stays above it.
-            paddingBottom: kbInset > 0 ? 12 : 'calc(12px + var(--safe-bottom))',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            flexShrink: 0,
-          }}
-        >
-          <input
-            ref={inputRef}
-            type="text"
-            className="copilot-input"
-            value={inputText}
-            onChange={e => setInputText(e.target.value)}
-            onKeyDown={handleKeyDown}
-            disabled={streaming}
-            placeholder="Message your co-pilot..."
+        {/* Input area. D-43-10 (Plan 43): the paused bar stands in its place. */}
+        {off ? (
+          <CopilotPausedBar isDesktop={isDesktop} />
+        ) : (
+          <div
             style={{
-              flex: 1,
-              background: 'transparent',
-              border: 'none',
-              fontFamily: "'Cormorant Garamond', serif",
-              fontSize: isDesktop ? 18 : 16,
-              color: '#f0ead8',
-              padding: '4px 0',
-              opacity: streaming ? 0.5 : 1,
-            }}
-          />
-          <button
-            onClick={handleSend}
-            disabled={streaming || !inputText.trim()}
-            style={{
-              background: streaming || !inputText.trim()
-                ? 'transparent'
-                : 'rgba(201,168,76,0.12)',
-              border: '1px solid rgba(201,168,76,0.4)',
-              borderRadius: '50%',
-              width: 36,
-              height: 36,
+              background: '#1c1a17',
+              borderTop: '1px solid var(--ink-border)',
+              padding: '12px 16px',
+              // The open keyboard covers the home indicator; with it closed, the composer
+              // stays above it.
+              paddingBottom: kbInset > 0 ? 12 : 'calc(12px + var(--safe-bottom))',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center',
-              cursor: streaming || !inputText.trim() ? 'not-allowed' : 'pointer',
-              color: streaming || !inputText.trim() ? 'rgba(201,168,76,0.3)' : '#c9a84c',
-              fontSize: 18,
+              gap: 10,
               flexShrink: 0,
-              transition: 'background 0.15s, color 0.15s',
             }}
-            aria-label="Send message"
           >
-            ↑
-          </button>
-        </div>
+            <input
+              ref={inputRef}
+              type="text"
+              className="copilot-input"
+              value={inputText}
+              onChange={e => setInputText(e.target.value)}
+              onKeyDown={handleKeyDown}
+              disabled={streaming}
+              placeholder="Message your co-pilot..."
+              style={{
+                flex: 1,
+                background: 'transparent',
+                border: 'none',
+                fontFamily: "'Cormorant Garamond', serif",
+                fontSize: isDesktop ? 18 : 16,
+                color: '#f0ead8',
+                padding: '4px 0',
+                opacity: streaming ? 0.5 : 1,
+              }}
+            />
+            <button
+              onClick={handleSend}
+              disabled={streaming || !inputText.trim()}
+              style={{
+                background: streaming || !inputText.trim()
+                  ? 'transparent'
+                  : 'rgba(201,168,76,0.12)',
+                border: '1px solid rgba(201,168,76,0.4)',
+                borderRadius: '50%',
+                width: 36,
+                height: 36,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                cursor: streaming || !inputText.trim() ? 'not-allowed' : 'pointer',
+                color: streaming || !inputText.trim() ? 'rgba(201,168,76,0.3)' : '#c9a84c',
+                fontSize: 18,
+                flexShrink: 0,
+                transition: 'background 0.15s, color 0.15s',
+              }}
+              aria-label="Send message"
+            >
+              ↑
+            </button>
+          </div>
+        )}
         </motion.div>
       </motion.div>
     </>

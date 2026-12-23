@@ -4,6 +4,8 @@ import DestinationChipPicker from './DestinationChipPicker';
 import ModalShell from '../shell/ModalShell';
 import { dayDisplayLabel } from '../../utils/dayGeo.js';
 import { canonicalGeoKey } from '../../utils/geoIdentity.js';
+import { useAiStatus } from '../../context/AiStatusContext.jsx';
+import { tripWindows, windowsPhrase } from '../../utils/aiStatusText.js';
 
 // Pre-fill source for the destination chips: prefer trip.scopes — the durable,
 // position-ordered scope list Plan 9 introduced — since it's the source of truth for
@@ -65,6 +67,11 @@ export default function EditTripModal({ trip, days, open, onClose, onSubmit, sav
   const [removalNote, setRemovalNote] = useState(null);
   const [error, setError] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // D-43-12 (Plan 43): this trip's pause dates, and a nudge while its country is unknown.
+  const { status } = useAiStatus();
+  const aiWindows = tripWindows(status, trip.id);
+  const needsCountry = Boolean(status?.tripsWithoutCountry.some((t) => t.tripId === trip.id))
+    && !destinationChips.some((chip) => chip.countryCode);
 
   // ModalShell keeps the parent mounted while closed (unlike the old early-return-null
   // panel, which unmounted and therefore always remounted with fresh state). Re-seed the
@@ -192,6 +199,11 @@ export default function EditTripModal({ trip, days, open, onClose, onSubmit, sav
               {removalNote}
             </p>
           )}
+          {needsCountry && (
+            <p className="sm:col-span-2 -mt-2 font-mono text-[11px] tracking-[0.08em]" style={{ color: 'var(--cream-dim)' }}>
+              Trippy can’t tell which country this trip is in. Add a city.
+            </p>
+          )}
 
           <label className="block">
             <span className="modal-label">Start Date</span>
@@ -221,6 +233,11 @@ export default function EditTripModal({ trip, days, open, onClose, onSubmit, sav
               </span>
             )}
           </label>
+          {aiWindows.length > 0 && (
+            <p className="sm:col-span-2 -mt-2 font-mono text-[11px] tracking-[0.08em]" style={{ color: 'var(--cream-dim)' }}>
+              AI pauses {windowsPhrase(aiWindows)}.
+            </p>
+          )}
 
           <label className="block">
             <span className="modal-label">Travellers</span>

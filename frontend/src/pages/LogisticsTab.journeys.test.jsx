@@ -25,6 +25,7 @@ const mockContext = {
 
 vi.mock('./TripPage.jsx', () => ({ useTripContext: () => mockContext }));
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ user: { id: 'user-1' } }) }));
+vi.mock('../context/AiStatusContext.jsx', () => ({ useAiStatus: () => ({ off: false }) }));
 vi.mock('../hooks/useExpenses.js', () => ({
   useExpenses: () => ({ expenses: [], summaryCurrency: 'SGD', saving: false, refresh: vi.fn() }),
 }));

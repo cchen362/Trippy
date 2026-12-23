@@ -1,6 +1,6 @@
 # Implementation Plan 43 — AI Region Lock
 
-**Status:** 2026-12-24 — **WRITTEN AND RULED. The owner ruled Q-43-1 … Q-43-3 as recommended on 2026-12-24 (D-43-7 … D-43-9, §3). On the same day he approved where each piece sits on screen and a mockup before the screens are built (D-43-10, §2.6). W1 (the lock, backend) is COMPLETE and verified on 2026-12-24, merged to `main` locally, not pushed and not deployed. W2 (the mockup) is COMPLETE: the owner approved it the same day and ruled D-43-11 … D-43-14. The D-43-11 rule is built. W3 (the screens) is next. Migration 043 is applied on the dev database only.** The rulings are in §2.1, §3 and `docs/DECISIONS.md`; those the backend carries out are marked in the code.
+**Status:** 2026-12-24 — **WRITTEN AND RULED. The owner ruled Q-43-1 … Q-43-3 as recommended on 2026-12-24 (D-43-7 … D-43-9, §3). On the same day he approved where each piece sits on screen and a mockup before the screens are built (D-43-10, §2.6). W1 (the lock, backend) is COMPLETE and verified on 2026-12-24, merged to `main` locally, not pushed and not deployed. W2 (the mockup) is COMPLETE: the owner approved it the same day and ruled D-43-11 … D-43-14. The D-43-11 rule is built. W3 (the screens) is COMPLETE and verified on 2026-12-24, on `main` locally, not pushed and not deployed. W4 (deploy and the owner's pass) is next. Migration 043 is applied on the dev database only.** The rulings are in §2.1, §3 and `docs/DECISIONS.md`; those the backend carries out are marked in the code.
 
 **Origin.** Owner, 2026-12-24: "Anthropic has a strict policy about providing services to China... I certainly do not want to get banned just because I ask co-pilot for something while on the road in China." After the options were laid out he chose a switch over a second AI provider, and asked that it turn itself on for the trip and stay locked "so nobody can accidentally switch it off and risk the ban".
 
@@ -265,6 +265,22 @@ The MCP path is not gated, because it makes no model call; a document uploaded o
 
 **Orchestrator:** Opus 5.6 at high effort, for the design floor. Sonnet A: `services/aiApi.js`, the status provider and hook, the question and week-before sheets, the account lines, the Edit trip line. Sonnet B: the paused states in the co-pilot and its button, import, Discovery and documents. They share no file; the orchestrator wires the provider into the authenticated shell and `TripPage`. Needs W1 merged and W2 approved.
 
+**Status:** COMPLETE 2026-12-24. On `main` locally, not pushed, not deployed.
+
+What was built, beyond the mockup's own markup:
+
+- One status per signed-in person, in `context/AiStatusContext.jsx` (`useAiStatus()`), mounted in `App.jsx` inside the signed-in part only, so login and the shared page make no status call. All wording is in `utils/aiStatusText.js`. An unknown status (first load, offline) counts as "not off": the server is the lock, the screens explain it.
+- **The status is read at more moments than the bullet below names.** It is also read after a trip is created, changed or deleted, and when the account sheet opens. Without that, changing a trip's dates or deleting it (D-43-9) showed the old state until the app went to the background.
+- **New trip has the same paused block as Import.** Its first step holds the same paste box and Extract button and was missing from §7's list; D-43-10 covers it. "Skip — start from scratch" stays.
+- **One additive backend field, `pausedSinceDate`** (`services/aiAccess.js`): the calendar date a pause began when it began with a trip's window, else `null`. `pausedSince` is an instant, and printed on a phone in another zone it named the wrong day in the question.
+- When AI comes back, the open screen carries on by itself (`hooks/useWhenAiReturns.js`): held documents show "Reading…" and then their conditions, and an open Discovery loads. A co-pilot message refused while the screen still thought AI was on leaves no row in the thread, and its words go back in the box.
+
+Tests: frontend 974 passed, backend 1,852 passed and 7 skipped, frontend build passes.
+
+**The §5 scenario, run by the orchestrator in a real browser (Chromium through Playwright, dev servers, `qa_second` as A, a throwaway B), all eleven steps passed.** The full run was at 375 × 812; at 1280 × 800 the week-before sheet, the question, the account sheet, Edit trip, the paused co-pilot, Import, Discovery and a held document were each opened and looked at. Plan, Today, Logistics and Map, locked against unlocked with the same data at both widths: every element in the same place with the same size, one added (the two bars inside the co-pilot button); apart from Today's clock turning a minute and the anti-aliasing of one line of text on Plan, the pixels differ only in those bars. The held document read "Reading" 2 seconds after "I've left, turn AI on" and showed its condition by 13 seconds. A tap on the server's outgoing requests held no Anthropic request while A was locked other than B's own.
+
+Not covered by this run: a real phone and the installed PWA (W4), Discovery generation after AI returns (blocked in the tap to protect the Google quota; the request was seen to start), and Google Places, blocked for the same reason.
+
 - Everything in §2.6, as the approved mockup draws it. The status is fetched on sign-in, when the app returns to the foreground, and after any `ai_paused` refusal.
 
 **Done when:** frontend tests and build pass; the acceptance scenario (§5) passes in a real browser at 375px and desktop against W1, by the orchestrator's own hands; and Plan, Today, Logistics and Map measure the same locked as unlocked (no element added, no layout shift).
@@ -275,6 +291,7 @@ The MCP path is not gated, because it makes no model call; a document uploaded o
 
 - Deploy through the `deploy` skill; confirm `043` in `_migrations`.
 - The owner's click-script: the account sheet shows AI on and any upcoming window; a throwaway trip dated today in Shanghai locks his AI and nobody else's; moving its dates to end yesterday brings the question; "Not yet" keeps AI off; "I've left" turns it on; the throwaway trip is deleted.
+- **Found in W3: a trip's start date cannot be changed in Edit trip**, so "moving its dates to end yesterday" cannot be done by hand. Deleting the locked trip also brings the question (D-43-9) and was checked in W3; use that step in the click-script.
 
 **Done when:** the owner's pass is recorded here and the plan is closed.
 

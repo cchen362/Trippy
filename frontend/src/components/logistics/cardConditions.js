@@ -36,5 +36,6 @@ export function conditionsAriaSuffix(lines) {
 
 // Spoken while a document is being read, so the card's aria-label matches what it shows.
 export function readingAriaSuffix(reading) {
+  if (reading === 'held') return ' Its document will be read when AI is back on.';
   return reading === 'reading' ? ' Reading its document.' : '';
 }

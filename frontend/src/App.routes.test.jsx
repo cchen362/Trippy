@@ -18,6 +18,10 @@ vi.mock('./context/AuthContext.jsx', () => ({
   AuthProvider: ({ children }) => { mockAuthReads += 1; return children; },
 }));
 
+// Plan 43: the signed-in shell reads the person's AI status; the shared page and the login page must not.
+const mockAiStatus = vi.fn(() => Promise.resolve({ state: 'on', reason: null, upcoming: [], tripsWithoutCountry: [] }));
+vi.mock('./services/aiApi.js', () => ({ aiApi: { status: () => mockAiStatus(), pause: vi.fn(), resume: vi.fn() } }));
+
 // Trivial stand-ins for every lazily-loaded page so the route-graph test exercises
 // routing/lazy-resolution only, never the pages' own heavy dependencies (leaflet,
 // framer-motion chains, API calls on mount, etc).
@@ -48,6 +52,7 @@ describe('AppRoutes — route graph resolves the right lazy page per path', () =
   beforeEach(() => {
     mockAuthState = { user: null, needsSetup: false, loading: false };
     mockAuthReads = 0;
+    mockAiStatus.mockClear();
   });
 
   it('renders ShareViewPage for /share/:token regardless of auth state', async () => {
@@ -60,6 +65,7 @@ describe('AppRoutes — route graph resolves the right lazy page per path', () =
     renderAt('/share/tok-123');
     expect(await screen.findByTestId('page-share')).toBeInTheDocument();
     expect(mockAuthReads).toBe(0);
+    expect(mockAiStatus).not.toHaveBeenCalled();
     expect(screen.queryByText('Opening Trippy...')).not.toBeInTheDocument();
   });
 
@@ -79,6 +85,7 @@ describe('AppRoutes — route graph resolves the right lazy page per path', () =
     mockAuthState = { user: null, needsSetup: false, loading: false };
     renderAt('/trips');
     expect(await screen.findByTestId('page-login')).toBeInTheDocument();
+    expect(mockAiStatus).not.toHaveBeenCalled();
   });
 
   it('renders TripsHomePage for /trips when authenticated, and gates the login page', async () => {
@@ -86,6 +93,7 @@ describe('AppRoutes — route graph resolves the right lazy page per path', () =
     renderAt('/trips');
     expect(await screen.findByTestId('page-trips-home')).toBeInTheDocument();
     expect(screen.queryByTestId('page-login')).not.toBeInTheDocument();
+    expect(mockAiStatus).toHaveBeenCalledTimes(1);
   });
 
   it('renders the TripPage shell for /trips/:tripId when authenticated', async () => {

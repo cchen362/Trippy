@@ -3,6 +3,7 @@ import { Navigate } from 'react-router-dom';
 import { useTripContext } from './TripPage.jsx';
 import { useMapConfig } from '../hooks/useMapConfig.js';
 import { useDocumentFacts } from '../hooks/useDocumentFacts.js';
+import { useWhenAiReturns } from '../hooks/useWhenAiReturns.js';
 import { computeToday } from '../utils/todayModel.js';
 import { todayNow } from '../utils/todayClock.js';
 import NowBlock from '../components/today/NowBlock.jsx';
@@ -28,6 +29,7 @@ function TodayScreen() {
   const { mapConfig, mapConfigByDay } = useMapConfig(trip.id);
   // D-41-6: conditions and Due come from the documents' facts; Today never shows their "Reading…" state (section 3.6).
   const documentFacts = useDocumentFacts(trip.id);
+  useWhenAiReturns(() => documentFacts.awaitReads(documentFacts.heldIds));
   // D-41-2: the model keeps the trip's clock; todayNow() is the real time (a dev-only override in development).
   const [now, setNow] = useState(() => todayNow());
   const [openBooking, setOpenBooking] = useState(null);

@@ -304,17 +304,17 @@ describe('the state', () => {
     clock('2027-02-05T00:00:00Z');
     expect(aiStateFor(owner.id)).toMatchObject({
       state: 'locked', reason: 'region', place: 'China', lockedUntil: '2027-02-08T16:00:00.000Z',
-      lockedUntilDate: '2027-02-09', pausedSince: '2027-02-02T16:00:00.000Z',
+      lockedUntilDate: '2027-02-09', pausedSince: '2027-02-02T16:00:00.000Z', pausedSinceDate: '2027-02-03',
     });
     expect(() => resumeAi(owner.id)).toThrow(expect.objectContaining({ status: 409, code: 'ai_locked' }));
     expect(() => assertAiAllowed(owner.id)).toThrow('AI is paused while you are in China.');
     expect(pauseAi(owner.id).state).toBe('locked');
 
     vi.setSystemTime(new Date('2027-03-20T00:00:00Z'));
-    expect(aiStateFor(owner.id)).toMatchObject({ state: 'paused', reason: 'region', place: 'China', pausedSince: '2027-02-02T16:00:00.000Z' });
+    expect(aiStateFor(owner.id)).toMatchObject({ state: 'paused', reason: 'region', place: 'China', pausedSince: '2027-02-02T16:00:00.000Z', pausedSinceDate: '2027-02-03' });
     expect(() => assertAiAllowed(owner.id)).toThrow('AI is paused until you confirm you have left China.');
 
-    expect(resumeAi(owner.id)).toMatchObject({ state: 'on', reason: null, pausedSince: null });
+    expect(resumeAi(owner.id)).toMatchObject({ state: 'on', reason: null, pausedSince: null, pausedSinceDate: null });
     expect(aiStateFor(owner.id).state).toBe('on');
   });
 
@@ -328,7 +328,7 @@ describe('the state', () => {
     clock('2027-02-05T00:00:00Z');
     sweepAiLocks();
     deleteTrip(owner.id, t.id);
-    expect(aiStateFor(owner.id)).toMatchObject({ state: 'paused', reason: 'region', place: 'China', pausedSince: '2027-02-05T00:00:00.000Z' });
+    expect(aiStateFor(owner.id)).toMatchObject({ state: 'paused', reason: 'region', place: 'China', pausedSince: '2027-02-05T00:00:00.000Z', pausedSinceDate: null });
   });
 
   it('pauses by hand and comes back with the same person', () => {
@@ -448,7 +448,7 @@ describe('the routes', () => {
   };
 
   it('status, pause and resume all answer the status object', async () => {
-    const shape = ['state', 'reason', 'place', 'lockedUntil', 'lockedUntilDate', 'pausedSince', 'upcoming', 'tripsWithoutCountry'];
+    const shape = ['state', 'reason', 'place', 'lockedUntil', 'lockedUntilDate', 'pausedSince', 'pausedSinceDate', 'upcoming', 'tripsWithoutCountry'];
     for (const [method, path, state] of [['GET', '/api/ai/status', 'on'], ['POST', '/api/ai/pause', 'paused'], ['POST', '/api/ai/resume', 'on']]) {
       const { status, json } = await call(method, path);
       expect(status).toBe(200);

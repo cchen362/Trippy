@@ -31,6 +31,7 @@ function legMeta(leg, minutes) {
 function combinedReading(legIds, readingStatus) {
   const states = legIds.map((id) => readingStatus[id]);
   if (states.includes('reading')) return 'reading';
+  if (states.includes('held')) return 'held';
   if (states.includes('slow')) return 'slow';
   return undefined;
 }

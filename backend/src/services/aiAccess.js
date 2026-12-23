@@ -239,9 +239,14 @@ function personTrips(userId, sinceMs) {
     });
 }
 
-const ON = Object.freeze({ state: 'on', reason: null, place: null, lockedUntil: null, lockedUntilDate: null, pausedSince: null });
+const ON = Object.freeze({ state: 'on', reason: null, place: null, lockedUntil: null, lockedUntilDate: null, pausedSince: null, pausedSinceDate: null });
 
-const earliest = (instants) => new Date(Math.min(...instants.map((value) => Date.parse(value)))).toISOString();
+// When the pause began. A window's start also has a date, on its own place's clock; a stamp is only an instant, so
+// its date is null and the screen reads the instant on the phone's own clock.
+function pausedFrom(starts) {
+  const first = starts.reduce((a, b) => (Date.parse(b.at) < Date.parse(a.at) ? b : a));
+  return { pausedSince: new Date(first.at).toISOString(), pausedSinceDate: first.date };
+}
 
 // The person's state and the trips it was worked out from. Stamps a lock the first time it is seen.
 function evaluate(userId, now) {
@@ -253,7 +258,10 @@ function evaluate(userId, now) {
 
   const current = windows.find((w) => Date.parse(w.start) <= nowMs && nowMs < Date.parse(w.end));
   const ended = windows.filter((w) => Date.parse(w.end) > clearedMs && Date.parse(w.end) <= nowMs);
-  const unresolvedStarts = [...ended.map((w) => w.start), ...(user.ai_paused_at ? [user.ai_paused_at] : [])];
+  const unresolvedStarts = [
+    ...ended.map((w) => ({ at: w.start, date: w.startDate })),
+    ...(user.ai_paused_at ? [{ at: user.ai_paused_at, date: null }] : []),
+  ];
 
   if (current) {
     // D-43-9 (Plan 43): a lock that was seen is remembered, so deleting or moving the trip cannot turn AI on.
@@ -272,7 +280,7 @@ function evaluate(userId, now) {
         place: current.place,
         lockedUntil: current.end,
         lockedUntilDate: addDays(current.endDate, 1),
-        pausedSince: earliest([current.start, ...unresolvedStarts]),
+        ...pausedFrom([{ at: current.start, date: current.startDate }, ...unresolvedStarts]),
       },
     };
   }
@@ -290,7 +298,7 @@ function evaluate(userId, now) {
       state: 'paused',
       reason: ended.length > 0 || stamped ? 'region' : 'manual',
       place: useWindowPlace ? latest.place : user.ai_pause_place,
-      pausedSince: earliest(unresolvedStarts),
+      ...pausedFrom(unresolvedStarts),
     },
   };
 }

@@ -5,9 +5,13 @@ import '@testing-library/jest-dom/vitest';
 import EditTripModal from './EditTripModal.jsx';
 import { bookingsApi } from '../../services/bookingsApi.js';
 
+let mockAiStatus = null;
+vi.mock('../../context/AiStatusContext.jsx', () => ({ useAiStatus: () => ({ status: mockAiStatus }) }));
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
+  mockAiStatus = null;
 });
 
 const baseTrip = {
@@ -281,5 +285,58 @@ describe('EditTripModal — ModalShell migration', () => {
     expect(
       screen.getByText('1 day still show Shanghai — days keep their identity; edit day headers or bookings to change them')
     ).toBeInTheDocument();
+  });
+});
+
+describe('EditTripModal — AI pause lines (D-43-12)', () => {
+  const NO_COUNTRY = 'Trippy can’t tell which country this trip is in. Add a city.';
+  const renderModal = (trip) => render(
+    <EditTripModal
+      trip={trip}
+      days={[]}
+      open
+      onClose={noop}
+      onSubmit={noop}
+      saving={false}
+      onDelete={noop}
+      deleting={false}
+      lookupCities={lookupCities}
+    />
+  );
+  const window = { tripId: 1, startDate: '2027-06-08', endDate: '2027-06-17', place: 'China' };
+
+  it('says when AI pauses for this trip only', () => {
+    mockAiStatus = { upcoming: [window, { ...window, tripId: 2, place: 'Cuba' }], tripsWithoutCountry: [] };
+    renderModal(baseTrip);
+    expect(screen.getByText('AI pauses 8 – 17 Jun for your days in China.')).toBeInTheDocument();
+    expect(screen.queryByText(NO_COUNTRY)).not.toBeInTheDocument();
+  });
+
+  it('asks for a city until a chip has a country', async () => {
+    mockAiStatus = { upcoming: [], tripsWithoutCountry: [{ tripId: 1, tripTitle: 'China Trip' }] };
+    vi.spyOn(bookingsApi, 'lookupDestinationBounds').mockResolvedValue({ placeId: 'p', bounds: null });
+    render(
+      <EditTripModal
+        trip={{ ...baseTrip, destinationCountries: [] }}
+        days={[]}
+        open
+        onClose={noop}
+        onSubmit={noop}
+        saving={false}
+        onDelete={noop}
+        deleting={false}
+        lookupCities={async () => ({ suggestions: [{ label: 'Suzhou', countryCode: 'CN', kind: 'city', placeId: 'p' }] })}
+      />
+    );
+    expect(screen.getByText(NO_COUNTRY)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Destinations'), { target: { value: 'Suzhou' } });
+    fireEvent.click(await waitFor(() => screen.getByText('Suzhou').closest('button')));
+    await waitFor(() => expect(screen.queryByText(NO_COUNTRY)).not.toBeInTheDocument());
+  });
+
+  it('says nothing for another trip or an unknown status', () => {
+    renderModal({ ...baseTrip, destinationCountries: [] });
+    expect(screen.queryByText(NO_COUNTRY)).not.toBeInTheDocument();
+    expect(screen.queryByText(/AI pauses/)).not.toBeInTheDocument();
   });
 });

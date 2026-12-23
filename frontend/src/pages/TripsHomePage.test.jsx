@@ -9,6 +9,9 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+vi.mock('../context/AiStatusContext.jsx', () => ({
+  useAiStatus: () => ({ refresh: vi.fn() }),
+}));
 vi.mock('../services/tripsApi.js', () => ({
   tripsApi: { list: vi.fn(), create: vi.fn() },
 }));

@@ -1,3 +1,11 @@
+// An error answer as an Error. An AI refusal (Plan 43) also carries its `code` and the person's `ai` status object.
+function refusal(res, body) {
+  const err = Object.assign(new Error(body.error || 'Request failed'), { status: res.status });
+  if (body.code) err.code = body.code;
+  if (body.ai) err.ai = body.ai;
+  return err;
+}
+
 // All fetch calls go through here. Throws on non-2xx.
 export async function request(path, options = {}) {
   const { silent401 = false, headers: extraHeaders, body, timeoutMs, ...restOptions } = options;
@@ -32,7 +40,7 @@ export async function request(path, options = {}) {
 
     if (!res.ok) {
       const err = await res.json().catch(() => ({ error: res.statusText }));
-      throw Object.assign(new Error(err.error || 'Request failed'), { status: res.status });
+      throw refusal(res, err);
     }
 
     return res.json();
@@ -62,7 +70,7 @@ export async function requestStream(path, body, onChunk, signal) {
 
   if (!res.ok) {
     const err = await res.json().catch(() => ({ error: res.statusText }));
-    throw Object.assign(new Error(err.error || 'Request failed'), { status: res.status });
+    throw refusal(res, err);
   }
 
   if (!res.body) {

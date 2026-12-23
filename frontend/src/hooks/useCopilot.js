@@ -31,8 +31,10 @@ function normalizeMessage(message) {
   };
 }
 
-export function useCopilot(tripId) {
+export function useCopilot(tripId, { onAiRefused } = {}) {
   const { user } = useAuth();
+  const onAiRefusedRef = useRef(onAiRefused);
+  onAiRefusedRef.current = onAiRefused;
   const [messages, setMessages] = useState([]);
   const [streaming, setStreaming] = useState(false);
   const [streamingText, setStreamingText] = useState('');
@@ -58,6 +60,7 @@ export function useCopilot(tripId) {
     setProposals(prev => prev.map(p => (p.id === id ? { ...p, status, statusReason } : p)));
   }, []);
 
+  // Resolves false when the server refused the message because AI is paused (nothing was saved), else true or undefined.
   const send = useCallback(async (text, context = null) => {
     if (streaming) return;
 
@@ -142,6 +145,12 @@ export function useCopilot(tripId) {
         }
       }, controller.signal);
     } catch (err) {
+      if (err.code === 'ai_paused') {
+        // D-43-10 (Plan 43): the server wrote no row, so the thread keeps none either.
+        setMessages(prev => prev.filter(m => m.id !== userMsg.id));
+        onAiRefusedRef.current?.(err);
+        return false;
+      }
       if (err.name !== 'AbortError') {
         setError(err);
       } else if (!terminated) {
@@ -164,6 +173,7 @@ export function useCopilot(tripId) {
       setActiveTool(null);
       abortRef.current = null;
     }
+    return true;
   }, [tripId, streaming, user]);
 
   const applyProposal = useCallback(async (proposalId) => {

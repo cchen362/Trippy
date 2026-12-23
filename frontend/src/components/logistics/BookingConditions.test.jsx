@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from 'vitest';
-import { render, cleanup } from '@testing-library/react';
+import { render, screen, cleanup } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import BookingConditions from './BookingConditions.jsx';
+import CardConditions from './CardConditions.jsx';
+import { readingAriaSuffix } from './cardConditions.js';
 
 afterEach(cleanup);
 
@@ -44,5 +46,22 @@ describe('BookingConditions ordering', () => {
       fact('instr2', 'instruction', '2026-11-05'),
       fact('in', 'window', '2026-11-09T16:00'),
     ])).toEqual(['L-in', 'L-instr2', 'L-instr', 'L-contact']);
+  });
+});
+
+describe('a document held while AI is off (D-43-10, Plan 43)', () => {
+  it('says Waiting on the card, with no pulse', () => {
+    const { container } = render(<CardConditions lines={[]} reading="held" />);
+    expect(screen.getByText('Waiting')).toBeInTheDocument();
+    expect(screen.getByText('Will be read when AI is back on')).toBeInTheDocument();
+    expect(container.querySelector('.facts-reading-dot')).toBeNull();
+    expect(readingAriaSuffix('held')).toBe(' Its document will be read when AI is back on.');
+  });
+
+  it('says the document is saved in the sheet', () => {
+    const { container } = render(<BookingConditions facts={[]} reading="held" />);
+    expect(screen.getByText('Will be read when AI is back on')).toBeInTheDocument();
+    expect(screen.getByText('The document is saved with your booking.')).toBeInTheDocument();
+    expect(container.querySelector('.facts-reading-dot')).toBeNull();
   });
 });

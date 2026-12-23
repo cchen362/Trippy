@@ -16,6 +16,7 @@ vi.mock('../utils/todayClock.js', () => ({ todayNow: () => clock }));
 const mockContext = {};
 vi.mock('./TripPage.jsx', () => ({ useTripContext: () => mockContext }));
 vi.mock('../context/AuthContext.jsx', () => ({ useAuth: () => ({ user: { id: 'user-1' } }) }));
+vi.mock('../context/AiStatusContext.jsx', () => ({ useAiStatus: () => ({ off: false }) }));
 
 const HOTEL_FACTS = [{
   id: 'fact-cancel', kind: 'deadline', label: 'Free cancellation until', value: '24 Jan 00:00',

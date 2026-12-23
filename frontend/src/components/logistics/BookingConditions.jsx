@@ -131,6 +131,19 @@ function FactList({ facts, withName, documents, onOpenSource }) {
 
 // D-37-15 (Plan 37): the wait is shown, with an honest expectation; "slow" says when the conditions will appear.
 function ReadingRow({ reading, name, hasFacts }) {
+  // D-43-10 (Plan 43): a held document is waiting, not being read, so no pulse.
+  if (reading === 'held') {
+    return (
+      <div className={`facts-reading ${hasFacts ? 'mb-4' : ''}`}>
+        <p className="font-mono text-[10px] tracking-[0.22em] uppercase" style={{ color: 'var(--cream-mute)' }}>
+          Will be read when AI is back on
+        </p>
+        <p className="font-body italic text-base" style={{ color: 'var(--cream-dim)' }}>
+          The document is saved with your booking.
+        </p>
+      </div>
+    );
+  }
   const slow = reading === 'slow';
   const line = slow
     ? 'Still reading'

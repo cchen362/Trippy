@@ -3,6 +3,8 @@ import ModalShell from '../shell/ModalShell.jsx';
 import AddBookingModal from '../logistics/AddBookingModal.jsx';
 import CaptureInput from './CaptureInput.jsx';
 import ExtractionReview from './ExtractionReview.jsx';
+import ImportPaused from './ImportPaused.jsx';
+import { useAiStatus } from '../../context/AiStatusContext.jsx';
 import { importApi, fileToInput, textToInput, MAX_INPUTS } from '../../services/importApi.js';
 import { tripsApi } from '../../services/tripsApi.js';
 import { toBookingConfirmPayload } from '../../services/bookingPayload.js';
@@ -26,7 +28,9 @@ export default function CaptureFlow({
   lookupHotelDetails,
   lookupFlight,
   lookupCities,
+  onEnterManually,
 }) {
+  const { off, reportRefusal } = useAiStatus();
   const [phase, setPhase] = useState('input'); // 'input' | 'extracting' | 'review'
   const [inputs, setInputs] = useState([]);
   const [pastedText, setPastedText] = useState('');
@@ -114,7 +118,7 @@ export default function CaptureFlow({
       setDraftBookings(buildDraftBookings(result.extraction.bookings, result.warnings));
       setPhase('review');
     } catch (err) {
-      setInputError(err.message);
+      if (!reportRefusal(err)) setInputError(err.message);
       setPhase('input');
     }
   };
@@ -193,8 +197,21 @@ export default function CaptureFlow({
   const includedCount = draftBookings.filter((d) => d.included).length;
   const reviewHasBookings = isReview && extraction && extraction.isTravelRelated && extraction.bookings.length > 0;
   const loadingDots = <span className="modal-loading-dots"><span /><span /><span /></span>;
+  // D-43-10 (Plan 43): the paused state takes the input's place; the added files and text stay in state.
+  const paused = off && phase === 'input';
   let footer = null;
-  if (phase === 'input' || extracting) {
+  if (paused) {
+    footer = (
+      <button
+        type="button"
+        onClick={onEnterManually}
+        className="w-full sm:w-auto px-5 py-4 rounded-xl font-mono text-xs tracking-[0.28em] uppercase inline-flex items-center justify-center gap-2 border"
+        style={{ background: 'transparent', borderColor: 'var(--ink-border-strong)', color: 'var(--cream)' }}
+      >
+        Enter manually
+      </button>
+    );
+  } else if (phase === 'input' || extracting) {
     footer = (
       <button
         type="button"
@@ -233,7 +250,7 @@ export default function CaptureFlow({
         open={open}
         onRequestClose={handleRequestClose}
         eyebrow={isReview ? 'Review' : 'Import'}
-        headline={isReview ? "Here's what we found." : 'Dump your travel chaos here.'}
+        headline={isReview ? "Here's what we found." : paused ? 'Imports are paused.' : 'Dump your travel chaos here.'}
         maxWidth="3xl"
         footer={footer}
       >
@@ -263,7 +280,8 @@ export default function CaptureFlow({
             </div>
           )}
 
-          {(phase === 'input' || phase === 'extracting') && (
+          {paused && <ImportPaused />}
+          {!paused && (phase === 'input' || phase === 'extracting') && (
             <CaptureInput
               inputs={inputs}
               pastedText={pastedText}

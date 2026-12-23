@@ -14,6 +14,7 @@ import DueStrip from '../components/logistics/DueStrip.jsx';
 import { currencyForCountry } from '../utils/currency.js';
 import { useExpenses } from '../hooks/useExpenses.js';
 import { useDocumentFacts } from '../hooks/useDocumentFacts.js';
+import { useWhenAiReturns } from '../hooks/useWhenAiReturns.js';
 import { useTripContext } from './TripPage.jsx';
 
 const CARD_BY_TYPE = {
@@ -56,6 +57,7 @@ export default function LogisticsTab() {
 
   const expensesState = useExpenses(trip.id);
   const documentFacts = useDocumentFacts(trip.id);
+  useWhenAiReturns(() => documentFacts.awaitReads(documentFacts.heldIds));
 
   const [addOpen, setAddOpen] = useState(false);
   const [captureOpen, setCaptureOpen] = useState(false);
@@ -214,6 +216,7 @@ export default function LogisticsTab() {
         <CaptureFlow
           open={captureOpen}
           onClose={() => setCaptureOpen(false)}
+          onEnterManually={() => { setCaptureOpen(false); setAddOpen(true); }}
           tripId={trip.id}
           tripDates={{ startDate: trip.startDate, endDate: trip.endDate }}
           onConfirmed={async (createdBookings) => {

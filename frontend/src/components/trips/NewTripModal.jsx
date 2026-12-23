@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import InterestTagPicker from './InterestTagPicker';
 import DestinationChipPicker from './DestinationChipPicker';
 import CaptureInput from '../import/CaptureInput.jsx';
+import ImportPaused from '../import/ImportPaused.jsx';
+import { useAiStatus } from '../../context/AiStatusContext.jsx';
 import ModalShell from '../shell/ModalShell.jsx';
 import { importApi, fileToInput, textToInput, MAX_INPUTS } from '../../services/importApi.js';
 import { toBookingConfirmPayload } from '../../services/bookingPayload.js';
@@ -58,6 +60,7 @@ function deriveTripPrefill(extraction) {
 }
 
 export default function NewTripModal({ open, onClose, onSubmit, saving, lookupCities }) {
+  const { off, reportRefusal } = useAiStatus();
   const [phase, setPhase] = useState('capture'); // 'capture' | 'details'
   const [form, setForm] = useState(EMPTY_FORM);
   const [destinationChips, setDestinationChips] = useState([]);
@@ -179,7 +182,7 @@ export default function NewTripModal({ open, onClose, onSubmit, saving, lookupCi
       setCaptureResult({ artifactId: artifact.id, bookings: extraction.bookings });
       setPhase('details');
     } catch (err) {
-      setInputError(err.message);
+      if (!reportRefusal(err)) setInputError(err.message);
     } finally {
       setExtracting(false);
     }
@@ -211,6 +214,8 @@ export default function NewTripModal({ open, onClose, onSubmit, saving, lookupCi
   };
 
   const isDetails = phase === 'details';
+  // D-43-10 (Plan 43): no paste box and no Extract while AI is off.
+  const paused = off && !isDetails;
 
   const footer = isDetails ? (
     <div className="flex items-center justify-between gap-3">
@@ -252,22 +257,24 @@ export default function NewTripModal({ open, onClose, onSubmit, saving, lookupCi
       >
         Skip — start from scratch
       </button>
-      <button
-        type="button"
-        onClick={handleExtract}
-        disabled={totalInputCount === 0 || extracting}
-        className="px-5 py-3 rounded-xl font-mono text-xs tracking-[0.22em] uppercase inline-flex items-center justify-center gap-2"
-        style={{ background: 'var(--gold)', color: 'var(--ink-deep)', opacity: totalInputCount === 0 || extracting ? 0.6 : 1 }}
-      >
-        {extracting && (
-          <span className="modal-loading-dots">
-            <span />
-            <span />
-            <span />
-          </span>
-        )}
-        {extracting ? 'Reading...' : 'Extract'}
-      </button>
+      {!paused && (
+        <button
+          type="button"
+          onClick={handleExtract}
+          disabled={totalInputCount === 0 || extracting}
+          className="px-5 py-3 rounded-xl font-mono text-xs tracking-[0.22em] uppercase inline-flex items-center justify-center gap-2"
+          style={{ background: 'var(--gold)', color: 'var(--ink-deep)', opacity: totalInputCount === 0 || extracting ? 0.6 : 1 }}
+        >
+          {extracting && (
+            <span className="modal-loading-dots">
+              <span />
+              <span />
+              <span />
+            </span>
+          )}
+          {extracting ? 'Reading...' : 'Extract'}
+        </button>
+      )}
     </div>
   );
 
@@ -276,11 +283,17 @@ export default function NewTripModal({ open, onClose, onSubmit, saving, lookupCi
       open={open}
       onRequestClose={handleClose}
       eyebrow="New Trip"
-      headline={isDetails ? 'Sketch the journey.' : 'Dump your travel chaos here.'}
+      headline={isDetails ? 'Sketch the journey.' : paused ? 'Imports are paused.' : 'Dump your travel chaos here.'}
       maxWidth="2xl"
       footer={footer}
     >
-      {!isDetails && (
+      {paused && (
+        <div className="pb-5 sm:pb-7">
+          <ImportPaused />
+        </div>
+      )}
+
+      {!isDetails && !paused && (
         <div className="pb-5 sm:pb-7">
           <CaptureInput
             inputs={inputs}
