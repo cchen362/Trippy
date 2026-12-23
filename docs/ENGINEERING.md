@@ -63,8 +63,15 @@ Never swallow errors silently. `console.error` at minimum; throw where appropria
 **Secrets never enter git.**
 Keys live only in the ignored `.env` files (production: the server's `~/Trippy/.env`). Every clone runs the gitleaks pre-commit hook — enable it once with `git config core.hooksPath .githooks` (needs `gitleaks` installed). Never bypass it with `--no-verify`; a false positive on a fixed test fake is fixed by narrowing the allowlist in `.gitleaks.toml`, never by skipping the scan. Google keys and their restrictions: `docs/ops/google-cloud.md`.
 
-**Real booking details never enter git. (Set 2026-12-24.)**
-This repository is public. A real confirmation reference, agent reference, ticket or frequent-flyer number, traveller name or live share link never goes into a plan, a mockup, a test, a fixture or a screenshot, even when the finding came from production. Write an invented value (`DEMO01`) instead, and before committing a screenshot or captured page of a real trip, look at it for a reference and remove it. gitleaks does not catch these: a booking reference looks like any six characters. The case that set this rule: the references of an upcoming trip reached the public repository through Plans 40 to 42.
+**Real booking details and personal information never enter git. (Owner rule, set 2026-12-24.)**
+This repository is public, and a pushed commit cannot be taken back: after a history rewrite GitHub still opens the old commits by id until its support team removes them. The rule covers every file, commit message, branch name, pull request and issue, on every branch, pushed or not.
+- **Never commit:** a real confirmation, agent or ticket reference; a frequent-flyer, passport or payment number; a traveller's or collaborator's name; an email address, phone number, home address or date of birth; a live share link; a real booking document, or a database copy or export. The owner's own details count.
+- **Invent the value, never copy and alter it.** Use `DEMO01` for a reference, `name@example.com` for an email, `176 0000 000 000` for a ticket. This holds for plans, mockups, tests and fixtures, and also when the finding came from production: describe what was wrong with the booking, not which booking it was.
+- **Take screenshots and captured pages from an invented trip.** If only a real trip shows the problem, open the image and cover these details before staging it.
+- **Read the staged diff for these before every commit** (`git diff --cached`). The gitleaks hook does not catch them: a booking reference looks like any six characters.
+- **If one gets in,** stop and tell the owner before pushing. If it is only local, take it out of the commits themselves, because a later commit that deletes it leaves it in the history. If it was pushed, treat the detail as exposed: have it reissued where that is possible, then plan the clean-up with the owner.
+
+The case that set this rule: the references of an upcoming trip reached the public repository through Plans 40 to 42, and removing them took a rewrite of `main` and a GitHub Support request.
 
 **SQLite discipline.**
 Always use parameterised queries (never string interpolation). Run migrations in order. Never modify existing migration files — add new ones.
