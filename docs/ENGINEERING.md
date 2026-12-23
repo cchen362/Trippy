@@ -63,6 +63,9 @@ Never swallow errors silently. `console.error` at minimum; throw where appropria
 **Secrets never enter git.**
 Keys live only in the ignored `.env` files (production: the server's `~/Trippy/.env`). Every clone runs the gitleaks pre-commit hook — enable it once with `git config core.hooksPath .githooks` (needs `gitleaks` installed). Never bypass it with `--no-verify`; a false positive on a fixed test fake is fixed by narrowing the allowlist in `.gitleaks.toml`, never by skipping the scan. Google keys and their restrictions: `docs/ops/google-cloud.md`.
 
+**Real booking details never enter git. (Set 2026-12-24.)**
+This repository is public. A real confirmation reference, agent reference, ticket or frequent-flyer number, traveller name or live share link never goes into a plan, a mockup, a test, a fixture or a screenshot, even when the finding came from production. Write an invented value (`DEMO01`) instead, and before committing a screenshot or captured page of a real trip, look at it for a reference and remove it. gitleaks does not catch these: a booking reference looks like any six characters. The case that set this rule: the references of an upcoming trip reached the public repository through Plans 40 to 42.
+
 **SQLite discipline.**
 Always use parameterised queries (never string interpolation). Run migrations in order. Never modify existing migration files — add new ones.
 
