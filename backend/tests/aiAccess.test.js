@@ -28,7 +28,7 @@ import { initDb, getDb } from '../src/db/database.js';
 import { runMigrations } from '../src/db/migrations.js';
 import { up as migration043 } from '../src/db/migrations/043_ai_region_lock.js';
 import * as authService from '../src/services/auth.js';
-import { createTrip, deleteTrip } from '../src/services/trips.js';
+import { createTrip, deleteTrip, getTripDetail, updateTrip } from '../src/services/trips.js';
 import { createBooking } from '../src/services/bookings.js';
 import { inviteCollaborator } from '../src/services/collaboration.js';
 import { addAttachment } from '../src/services/attachments.js';
@@ -202,6 +202,59 @@ describe('the windows a trip locks', () => {
     expect(span(run('America/Los_Angeles'))).toEqual(['2027-02-28T10:00:00.000Z', '2027-03-02T16:00:00.000Z']);
   });
 
+  it('a listed place no day is in locks every date, on the widest span, until a day resolves there (D-43-11)', () => {
+    const tokyo = [day('2027-03-01', 'JP', 'Asia/Tokyo'), day('2027-03-02', 'JP', 'Asia/Tokyo'), day('2027-03-03', 'JP', 'Asia/Tokyo')];
+    const scopes = [{ countryCode: 'JP' }, { countryCode: 'CN' }];
+    const [w, ...rest] = deriveLockWindows({ days: tokyo, scopes });
+    expect(rest).toEqual([]);
+    expect(span(w)).toEqual(['2027-02-28T10:00:00.000Z', '2027-03-04T12:00:00.000Z']);
+    expect([w.startDate, w.endDate, w.place]).toEqual(['2027-03-01', '2027-03-03', 'China']);
+
+    const settled = deriveLockWindows({ days: [tokyo[0], tokyo[1], day('2027-03-03', 'CN', 'Asia/Shanghai')], scopes });
+    expect(settled.map((x) => [x.startDate, x.endDate])).toEqual([['2027-03-03', '2027-03-03']]);
+  });
+
+  it('asks for a day in each listed place, and ignores places Anthropic serves', () => {
+    const days = [day('2027-03-01', 'HK', 'Asia/Hong_Kong'), day('2027-03-02', 'JP', 'Asia/Tokyo'), day('2027-03-03', 'JP', 'Asia/Tokyo'), day('2027-03-04', 'JP', 'Asia/Tokyo')];
+    const [both] = deriveLockWindows({ days, scopes: [{ countryCode: 'HK' }, { countryCode: 'CN' }] });
+    expect([both.startDate, both.endDate, [...both.codes].sort()]).toEqual(['2027-03-01', '2027-03-04', ['CN', 'HK']]);
+    const [one] = deriveLockWindows({ days, scopes: [{ countryCode: 'HK' }, { countryCode: 'JP' }, { countryCode: 'TW' }, { countryCode: null }] });
+    expect([one.startDate, one.endDate]).toEqual(['2027-03-01', '2027-03-02']);
+  });
+
+  it('Shanghai added to a saved trip locks it at once, and a Shanghai hotel narrows it to those days', async () => {
+    backdate();
+    const t = trip(owner.id, { title: 'Two cities', start: '2027-03-01', end: '2027-03-06', city: 'Tokyo', countryCode: 'JP' });
+    const now = new Date('2027-03-01T12:00:00Z');
+    expect(aiStateFor(owner.id, now).state).toBe('on');
+
+    updateTrip(owner.id, t.id, {
+      destinations: [{ city: 'Tokyo', countryCode: 'JP' }, { city: 'Shanghai', countryCode: 'CN' }],
+    });
+    expect(window1(aiStatusFor(owner.id, new Date('2027-01-01T00:00:00Z')))).toMatchObject({ startDate: '2027-03-01', endDate: '2027-03-06', place: 'China' });
+    expect(aiStateFor(owner.id, now)).toMatchObject({ state: 'locked', place: 'China', lockedUntilDate: '2027-03-07' });
+
+    await createBooking(owner.id, t.id, {
+      type: 'hotel', title: 'Shanghai Hotel', startDatetime: '2027-03-04T15:00', endDatetime: '2027-03-06T11:00',
+      originTz: 'Asia/Shanghai', destinationTz: 'Asia/Shanghai', detailsJson: { city: 'Shanghai', countryCode: 'CN' },
+    });
+    expect(window1(aiStatusFor(owner.id, now))).toMatchObject({ startDate: '2027-03-04', endDate: '2027-03-06' });
+    // Seen locked, so it ends with the question, never straight back on (D-43-9).
+    expect(aiStateFor(owner.id, now).state).toBe('paused');
+  });
+
+  it('does not name a trip whose destination has a country though none of its days do (D-43-12)', () => {
+    backdate();
+    const t = createTrip(owner.id, { title: 'Bare', startDate: '2027-03-01', endDate: '2027-03-03', destinations: [] }, { prewarmDiscovery: false }).trip;
+    const now = new Date('2027-01-01T00:00:00Z');
+    expect(aiStatusFor(owner.id, now).tripsWithoutCountry).toHaveLength(1);
+    updateTrip(owner.id, t.id, { destinations: [{ city: 'Shanghai', countryCode: 'CN' }] });
+    expect(getTripDetail(t.id, owner.id).days.map((d) => d.resolvedCountry ?? null)).toEqual([null, null, null]);
+    const status = aiStatusFor(owner.id, now);
+    expect(status.tripsWithoutCountry).toEqual([]);
+    expect(window1(status)).toMatchObject({ startDate: '2027-03-01', endDate: '2027-03-03', place: 'China' });
+  });
+
   it('gives no window for a trip with no country, and names it', () => {
     backdate();
     createTrip(owner.id, { title: 'Somewhere', startDate: '2027-03-01', endDate: '2027-03-03', destinations: ['Somewhere'] }, { prewarmDiscovery: false });
@@ -280,7 +333,7 @@ describe('the state', () => {
 
   it('pauses by hand and comes back with the same person', () => {
     expect(pauseAi(owner.id)).toMatchObject({ state: 'paused', reason: 'manual', place: null });
-    expect(() => assertAiAllowed(owner.id)).toThrow('You have paused AI.');
+    expect(() => assertAiAllowed(owner.id)).toThrow('You paused AI.');
     expect(resumeAi(owner.id).state).toBe('on');
   });
 
@@ -435,7 +488,7 @@ describe('the routes', () => {
     expect(stored.events[1]).toMatchObject({ cached: true, notice: 'ai_paused', ai: { state: 'paused', reason: 'manual' } });
 
     const more = await call('POST', `/api/trips/${t.id}/discover`, { destination: 'Kyoto', more: true });
-    expect(more.events).toEqual([expect.objectContaining({ type: 'error', code: 'ai_paused', message: 'You have paused AI.' })]);
+    expect(more.events).toEqual([expect.objectContaining({ type: 'error', code: 'ai_paused', message: 'You paused AI.' })]);
 
     vi.mocked(resolvePlace).mockClear();
     const unknown = await call('POST', `/api/trips/${t.id}/discover`, { destination: 'Nowhereville' });

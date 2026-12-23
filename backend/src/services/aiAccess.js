@@ -135,10 +135,10 @@ export function mergeLockWindows(windows) {
 }
 
 /**
- * D-43-1 (Plan 43): the windows one trip locks, worked out from its days ({ date, resolvedCountry, timeZone })
- * and bookings on every read and never stored. Pure.
+ * D-43-1 (Plan 43): the windows one trip locks, worked out from its days ({ date, resolvedCountry, timeZone }),
+ * bookings and destinations ({ countryCode }) on every read and never stored. Pure.
  */
-export function deriveLockWindows({ days = [], bookings = [] }) {
+export function deriveLockWindows({ days = [], bookings = [], scopes = [] }) {
   const locked = [];
   const lock = (date, code, zone) => locked.push({ date, code, zone });
   const sorted = [...days].sort((a, b) => a.date.localeCompare(b.date));
@@ -183,6 +183,14 @@ export function deriveLockWindows({ days = [], bookings = [] }) {
     for (const day of run) lock(day.date, touching.code, placeZone(day.timeZone, touching.code));
   }
 
+  // D-43-11 (Plan 43): a listed place that no day is in yet could be any day of the trip, so every date locks, on an
+  // unknown clock, until a day resolves there. Editing destinations never rewrites days, so the days alone miss it.
+  const dayCodes = new Set(sorted.map((day) => normalizeCode(day.resolvedCountry)));
+  for (const code of new Set(scopes.map((scope) => normalizeCode(scope.countryCode)))) {
+    if (!UNSUPPORTED.has(code) || dayCodes.has(code)) continue;
+    for (const day of sorted) lock(day.date, code, null);
+  }
+
   return mergeSpans(locked.map(({ date, code, zone }) => ({
     ...dateSpan(date, zone), startDate: date, endDate: date, codes: [code],
   })));
@@ -219,13 +227,14 @@ function personTrips(userId, sinceMs) {
   return rows
     .filter((row) => row.end_date >= cutoff || (row.last_booking ?? '').slice(0, 10) >= cutoff)
     .map((row) => {
-      const { days, bookings } = getTripDetail(row.id, userId);
+      const { trip: { scopes }, days, bookings } = getTripDetail(row.id, userId);
       return {
         id: row.id,
         title: row.title,
         endDate: row.end_date,
-        hasCountry: days.some((day) => day.resolvedCountry),
-        windows: deriveLockWindows({ days, bookings }),
+        // D-43-12 (Plan 43): a trip is "without a country" only when neither a day nor a destination has one.
+        hasCountry: days.some((day) => day.resolvedCountry) || scopes.some((scope) => scope.countryCode),
+        windows: deriveLockWindows({ days, bookings, scopes }),
       };
     });
 }
@@ -316,7 +325,7 @@ export function aiStatusFor(userId, now = new Date()) {
 export function aiPausedMessage(status) {
   if (status.state === 'locked') return `AI is paused while you are in ${status.place}.`;
   if (status.reason === 'region') return `AI is paused until you confirm you have left ${status.place}.`;
-  return 'You have paused AI.';
+  return 'You paused AI.'; // D-43-13 (Plan 43)
 }
 
 export function isAiOn(actor) {
