@@ -1,0 +1,15 @@
+#!/bin/sh
+# Blocks a commit whose message holds a secret, an email address or a booking
+# reference. Same rules as pre-commit: .gitleaks.toml.
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "commit-msg: gitleaks is not installed, so this message cannot be scanned." >&2
+  exit 1
+fi
+
+git stripspace --strip-comments < "$1" | gitleaks stdin --redact --verbose --no-banner --log-level warn \
+  --config "$(git rev-parse --show-toplevel)/.gitleaks.toml" && exit 0
+
+echo "commit-msg: commit blocked. The message holds a secret, an email address or a booking reference." >&2
+echo "commit-msg: see docs/ENGINEERING.md, 'Real booking details and personal information never enter git'." >&2
+exit 1

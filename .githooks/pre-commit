@@ -1,9 +1,10 @@
 #!/bin/sh
-# Blocks a commit that stages a secret. Enable once per clone:
+# Blocks a commit that stages a secret, an email address or a booking reference.
+# Enable once per clone:
 #   git config core.hooksPath .githooks
 # Install gitleaks: winget install Gitleaks.Gitleaks (Windows) or see
 # https://github.com/gitleaks/gitleaks#installing
-# Rules and test-fixture allowlist: .gitleaks.toml
+# Rules and allowlists: .gitleaks.toml. The commit message is checked by commit-msg.
 
 if ! command -v gitleaks >/dev/null 2>&1; then
   echo "pre-commit: gitleaks is not installed, so this commit cannot be scanned for secrets." >&2
@@ -11,5 +12,10 @@ if ! command -v gitleaks >/dev/null 2>&1; then
   exit 1
 fi
 
-exec gitleaks git --pre-commit --staged --redact --no-banner \
-  --config "$(git rev-parse --show-toplevel)/.gitleaks.toml"
+gitleaks git --pre-commit --staged --redact --verbose --no-banner \
+  --config "$(git rev-parse --show-toplevel)/.gitleaks.toml" && exit 0
+
+echo "pre-commit: commit blocked. Each finding above names its rule, file and line." >&2
+echo "pre-commit: replace a real value with an invented one (DEMO01, name@example.com)." >&2
+echo "pre-commit: see docs/ENGINEERING.md, 'Real booking details and personal information never enter git'." >&2
+exit 1

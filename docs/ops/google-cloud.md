@@ -65,5 +65,5 @@ Until December 2026 Trippy's Google key ("Trippy", created 2026-04-24) lived in 
 ## Repo guardrails added
 
 - `.gitignore` covers `.env.*` (except `.env.example`), `credentials/`, `*credentials*.json`, `*service-account*.json`, `*.pem`, `*.p12` — including the `.env.credentials` name that leaked in the other repo.
-- `.githooks/pre-commit` runs gitleaks on staged changes with `.gitleaks.toml`. Enable it once per clone: `git config core.hooksPath .githooks`. It fails, loudly, if gitleaks is not installed.
+- `.githooks/pre-commit` runs gitleaks on staged changes, and `.githooks/commit-msg` on the commit message, with `.gitleaks.toml`. Enable them once per clone: `git config core.hooksPath .githooks`. They fail, loudly, if gitleaks is not installed. Until 2026-12-24 the config skipped test files by mistake; a rescan of all of `main` with that fixed found no secret.
 - Trippy uses **no service-account JSON keys** and should not start to: an API key with API + IP restrictions is sufficient for a server calling Places.

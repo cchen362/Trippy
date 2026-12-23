@@ -1,15 +1,85 @@
-# Gitleaks configuration for Trippy — used by .githooks/pre-commit.
-# Extends the built-in rule set; the only additions are allowlists for
-# fixed fake values in test files. A hit is allowed only when BOTH the path is
-# a test file AND the secret is one of these exact fakes, so a real key pasted
-# into a test is still blocked.
+# Gitleaks configuration for Trippy, used by .githooks/pre-commit and
+# .githooks/commit-msg. It extends the built-in secret rules with rules for
+# personal information, and with allowlists for fixed invented values.
+#
+# Every top-level allowlist must name its targetRules. Without them gitleaks
+# 8.30 ignores condition = "AND" and skips every file whose path matches: until
+# 2026-12-24 that left all test files unscanned.
 
 [extend]
 useDefault = true
 
 [[allowlists]]
-description = "Fixed fake MCP token prefixes and draft idempotency keys in tests"
+description = "Fixed fake MCP token prefixes and draft idempotency keys, in test files only"
+targetRules = ["generic-api-key"]
 condition = "AND"
 regexTarget = "secret"
 paths = ['''(^|/)tests/''', '''\.test\.jsx?$''']
 regexes = ['''^trp_ab12cd34$''', '''^newtrip-[a-z]+-[0-9]+$''']
+
+# Personal information (docs/ENGINEERING.md, "Real booking details and personal
+# information never enter git"). These rules catch an email address and a
+# code written next to a word such as "confirmation". They cannot catch a
+# reference with no such word beside it, or one inside an image.
+
+[[rules]]
+id = "personal-email"
+description = "An email address. Use name@example.com instead."
+regex = '''(?i)\b[a-z0-9][a-z0-9._%+-]*@(?:[a-z0-9-]+\.)+[a-z]{2,}\b'''
+keywords = ["@"]
+
+[[rules.allowlists]]
+description = "Reserved example domains, no-reply and git addresses, and image names such as icon@2x.png"
+regexTarget = "secret"
+regexes = [
+  '''(?i)@(?:[a-z0-9-]+\.)*example\.(?:com|org|net)$''',
+  '''(?i)\.(?:example|invalid|test|localhost)$''',
+  '''(?i)^your@email\.com$''',
+  '''(?i)^no-?reply@''',
+  '''(?i)^git@''',
+  '''(?i)@[0-9]+x\.[a-z]+$''',
+]
+
+[[rules]]
+id = "booking-reference"
+description = "A booking reference, ticket or frequent-flyer number. Use DEMO01 instead."
+regex = '''(?i:\b(?:confirmation(?:[ _-]?(?:ref(?:erence)?|number|no|code|id))?|(?:booking|agent|agency|airline|hotel|reservation)[ _-]?(?:ref(?:erence)?|number|no|code|id|locator)|reservation|pnr|record[ _-]?locator|e?-?ticket[ _-]?(?:number|no)|frequent[ _-]?flyer(?:[ _-]?(?:number|no))?|ref(?:erence)?))\b\.?["'`*]{0,3}\s{0,3}(?:</?[a-zA-Z][^>]{0,80}>\s{0,3}){0,4}(?:[:=#,|(]|(?i:is|was))?\s{0,3}["'`*]{0,3}([A-Z0-9]{2,3} ?[0-9]{3,4} [0-9]{3} [0-9]{3}|[A-Z0-9]{5,14})\b'''
+secretGroup = 1
+keywords = ["confirmation", "booking", "agent", "agency", "airline", "hotel", "reservation", "pnr", "locator", "ticket", "flyer", "ref"]
+
+[[rules]]
+id = "booking-reference-on-a-card"
+description = "A booking reference as Trippy shows it, after the dot in 'SIN - DXB - code'. Use DEMO01 instead."
+regex = '''(?:[\x{00B7}\x{2022}]|\\u2022|\\u00b7|&middot;|&bull;)\s{0,2}["'`*]{0,3}([A-Z0-9]{6})\b'''
+secretGroup = 1
+
+[[allowlists]]
+targetRules = ["booking-reference", "booking-reference-on-a-card"]
+description = "Placeholders for new work: DEMO01, AGENT1, ABC123 and all-zero numbers"
+regexTarget = "secret"
+regexes = [
+  '''^DEMO[0-9]{2,}$''',
+  '''^AGENT[0-9]$''',
+  '''^ABC123$''',
+  '''^(?:[A-Z0-9]{2,3} ?)?[0 ]{9,}$''',
+  '''^0+SH0+$''',
+]
+
+[[allowlists]]
+targetRules = ["booking-reference", "booking-reference-on-a-card"]
+description = "Capitalised words, mostly SQL, that follow a label such as confirmation_ref"
+regexTarget = "secret"
+regexes = ['''^(?:CANCEL|COUNT|WHERE|ORDER|DEFAULT|INTEGER|REFERENCES|COLLATE|UNIQUE)$''']
+
+[[allowlists]]
+targetRules = ["booking-reference", "booking-reference-on-a-card"]
+description = "Invented codes already in the tests, sample documents and mockups on 2026-12-24. Do not extend: new work uses DEMO01."
+regexTarget = "secret"
+regexes = [
+  '''^(?:74051174|PLAN25|K9RT2L|4402917|5530918274|6XKQ2M|7731845026|7GH2KP|9RB4TX|AFTER|BEFORE)$''',
+  '''^(?:CI2R6V|CI8M3T|CITADINES|COLLAB1|CONF123|E382915477|E3K9X2|EA71234567)$''',
+  '''^(?:HOTEL|HOTEL1|HOTEL2|HTL789|HYATT001|J4KQ8P|K7M2QX|K8M2QXW)$''',
+  '''^(?:K8W4QZ|KQ7M2D|MAIKOYA|MU4X7Q|MU9B2K|PX2K6C|QW7R3N|R4T8WN)$''',
+  '''^(?:R7T4PL|REF789|T5HN8V|TICKET456|TR789|WN3XQ9|WQ3N8H|XB7M3D)$''',
+  '''^(?:Z8PL4W|ZK4P9Q|ZZ9999)$''',
+]
