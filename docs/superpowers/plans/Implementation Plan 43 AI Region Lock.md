@@ -1,6 +1,6 @@
 # Implementation Plan 43 — AI Region Lock
 
-**Status:** 2026-12-24 — **WRITTEN AND RULED. The owner ruled Q-43-1 … Q-43-3 as recommended on 2026-12-24 (D-43-7 … D-43-9, §3). On the same day he approved where each piece sits on screen and a mockup before the screens are built (D-43-10, §2.6). W1 (the lock, backend) is COMPLETE and verified on 2026-12-24, merged to `main` locally, not pushed and not deployed. W2 (the mockup) is COMPLETE: the owner approved it the same day and ruled D-43-11 … D-43-14. The D-43-11 rule is built. W3 (the screens) is COMPLETE and verified on 2026-12-24, on `main` locally, not pushed and not deployed. W4 (deploy and the owner's pass) is next. Migration 043 is applied on the dev database only.** The rulings are in §2.1, §3 and `docs/DECISIONS.md`; those the backend carries out are marked in the code.
+**Status:** 2026-12-24 — **WRITTEN AND RULED. The owner ruled Q-43-1 … Q-43-3 as recommended on 2026-12-24 (D-43-7 … D-43-9, §3). On the same day he approved where each piece sits on screen and a mockup before the screens are built (D-43-10, §2.6). W1 (the lock, backend) is COMPLETE and verified on 2026-12-24, deployed with W4. W2 (the mockup) is COMPLETE: the owner approved it the same day and ruled D-43-11 … D-43-14. The D-43-11 rule is built. W3 (the screens) is COMPLETE and verified on 2026-12-24. W4: DEPLOYED on 2026-12-24 at `94917ae`, migration 043 applied in production; the owner's pass on the live app is open.** The rulings are in §2.1, §3 and `docs/DECISIONS.md`; those the backend carries out are marked in the code.
 
 **Origin.** Owner, 2026-12-24: "Anthropic has a strict policy about providing services to China... I certainly do not want to get banned just because I ask co-pilot for something while on the road in China." After the options were laid out he chose a switch over a second AI provider, and asked that it turn itself on for the trip and stay locked "so nobody can accidentally switch it off and risk the ban".
 
@@ -216,7 +216,7 @@ The MCP path is not gated, because it makes no model call; a document uploaded o
 
 ### W1 — The lock (backend)
 
-**Status:** COMPLETE 2026-12-24. Merged to `main` locally, not pushed, not deployed.
+**Status:** COMPLETE 2026-12-24. Deployed the same day (W4).
 
 - **Suite:** 73 files, 1,848 tests passed; the 7 paid live tests are skipped unless asked for.
 - **The gate, by hand:** with the gate taken out of one function at a time, `tests/aiRegionLock.test.js` failed each time on that function's own test and on the one-client test; restored, 37 of 37 pass.
@@ -265,7 +265,7 @@ The MCP path is not gated, because it makes no model call; a document uploaded o
 
 **Orchestrator:** Opus 5.6 at high effort, for the design floor. Sonnet A: `services/aiApi.js`, the status provider and hook, the question and week-before sheets, the account lines, the Edit trip line. Sonnet B: the paused states in the co-pilot and its button, import, Discovery and documents. They share no file; the orchestrator wires the provider into the authenticated shell and `TripPage`. Needs W1 merged and W2 approved.
 
-**Status:** COMPLETE 2026-12-24. On `main` locally, not pushed, not deployed.
+**Status:** COMPLETE 2026-12-24. Deployed the same day (W4).
 
 What was built, beyond the mockup's own markup:
 
@@ -286,6 +286,8 @@ Not covered by this run: a real phone and the installed PWA (W4), Discovery gene
 **Done when:** frontend tests and build pass; the acceptance scenario (§5) passes in a real browser at 375px and desktop against W1, by the orchestrator's own hands; and Plan, Today, Logistics and Map measure the same locked as unlocked (no element added, no layout shift).
 
 ### W4 — Deploy and owner pass
+
+**Status:** DEPLOYED 2026-12-24 at `94917ae`; the owner's pass is open. Before the push: backend 1,852 passed and 7 skipped (the paid live smoke), frontend 974 passed, build passes. On the server: backup taken and checked, checkout reset once to the rewritten `main`, 043 in `_migrations`, users, trips, bookings, stops and attachments counted the same before and after, no user paused, no error in the startup log, and the public address serves the same bundle as the tested build. The previous version is `311898c`; 043 only adds columns, so that version still runs on the migrated database.
 
 **Orchestrator:** Sonnet 5.6 at medium effort; it is the deploy skill and a click-script.
 

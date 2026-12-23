@@ -38,7 +38,6 @@ sqlite3 -readonly ~/Trippy/data/trippy.db "SELECT filename FROM _migrations ORDE
 ## Watch out for
 
 - **The history of `main` was rewritten on 2026-12-24** to take real booking references out of the public repository. Every commit from 2026-12-21 on has a new id; authors, dates and messages are unchanged.
-  - The first deploy after that date can't `git pull`. On the server, once: `git fetch origin`, then `git reset --hard origin/main`. `data/` and `backups/` are untracked, so the reset doesn't touch them. Delete this sub-point when it is done.
   - Never merge or push a branch that was cut from the old history: it would publish the references again. A branch with work from 2026-12-21 or later is safe only when `git merge-base --is-ancestor 1bf35b9 <branch>` succeeds. If it doesn't, rebase its own commits onto `main`. Don't write an old commit id in this repository: GitHub may still open it.
 - Port 3001 on the server is a different app (medical-companion). Its "Authentication required" answer looks like Trippy and isn't.
 - The app port is bound to `127.0.0.1` only (D-41-10), so the health check works on the server and not from another machine.
