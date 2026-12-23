@@ -352,3 +352,19 @@ The cause: `SIN` was searched in London and pinned to a tattoo shop in Bromley, 
 **Bookings that arrive together see each other.** A hotel or `other` booking is searched with its day's geography, and in an MCP apply to an existing trip or an import confirm the rest of the batch is not stored yet. `getDayGeo(dayId, { pendingBookings })` counts those bookings as it will once they are saved, so a dinner listed before its flight is searched in the city the flight lands in. Only server code supplies `pendingBookings`, never a request body. Bookings added separately are not covered: a later flight does not move the pin of a dinner already saved. Nor is a day trip: the night's hotel outranks that day's arrival in the geography ladder (D-26-2), so a dinner in Paris on a night slept in London is searched in London. Both are left as they are. Deployed 2026-12-22 (`311898c`); not yet tried from a real assistant connection.
 
 `backend/scripts/arrivalPinRepair.js` corrects the two stored pins. Rehearsed on a production copy on 2026-12-22: two stops changed, every other row identical, second run a no-op. Applied in production on 2026-12-22 after the deploy of `018aad3`: the same two stops changed, and no other stop differed from the backup. The project `.env` overrides a `DB_PATH` set in the shell, so to rehearse on a copy, run it from a folder whose own `.env` names the copy.
+
+### AI region lock — owner rulings (2026-12-24, Plan 43, pre-implementation)
+
+Anthropic's Supported Regions Policy (effective 2026-11-12) excludes use by anyone physically in a place it does not list, and names no exception for a visitor. The owner will not risk the account over a co-pilot question asked on a trip. Switching provider was considered and set aside: OpenAI and Google's Gemini API leave out mainland China, Hong Kong and Macau under the same kind of rule, and a Qwen co-pilot is a project of its own for trips he rarely makes. **Not built yet.** Design and waves: `docs/superpowers/plans/Implementation Plan 43 AI Region Lock.md`.
+
+- **D-43-1: the pause starts by itself and has no off switch while it lasts.** It is worked out from the trip's days, never from a setting.
+- **D-43-2: it follows people.** Everyone on the trip (owner and every collaborator) is locked across all their trips; a user who is not on that trip is not affected. Trippy cannot tell who travels, so it assumes everyone on a trip does.
+- **D-43-3: it covers the days in the place and the day of leaving, not the whole trip.**
+- **D-43-4: AI never comes back by itself.** Each person is asked whether they have left, at most once a day, with a standing button; only an explicit yes turns it on, and the question never shows while locked.
+- **D-43-5: anyone can pause their own AI by hand.**
+- **D-43-6: while AI is off for someone, nothing else stops.** Stops take a photo found by name (the D-39-4 path), documents are stored and read later, Discovery shows what is stored.
+- **D-43-7: every place Anthropic does not list locks, not only China.** Thirteen by country code as of the 2026-11-12 policy: AF, BY, CN, CU, HK, IR, KP, MM, MO, RU, SY, VE, YE. The list is a dated copy, updated by hand when Anthropic's page changes. Do not narrow it to China.
+- **D-43-8: a booked leg that departs from or arrives in such a place locks that date**, so a layover is covered without anyone remembering to pause.
+- **D-43-9: a lock that has started always ends with the question**, including when the trip is deleted, its dates are moved or a country is corrected. No edit turns AI straight back on.
+
+The lock covers Trippy's own model calls only. An MCP client, Claude Code or the Claude app run from the owner's device is his own use and outside it.

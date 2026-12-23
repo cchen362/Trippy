@@ -1,6 +1,6 @@
 # Implementation Plan 43 — AI Region Lock
 
-**Status:** 2026-12-24 — **WRITTEN. Awaiting the owner's approval and his rulings on Q-43-1 … Q-43-3 (§3). No code, no migration, nothing deployed.** D-43-1 … D-43-6 were ruled by the owner in the planning conversation on 2026-12-24 and are recorded in §2.1; they are not yet in `docs/DECISIONS.md` (W1 adds them with the code markers).
+**Status:** 2026-12-24 — **WRITTEN AND RULED. The owner ruled Q-43-1 … Q-43-3 as recommended on 2026-12-24 (D-43-7 … D-43-9, §3). W1 is next. No code, no migration, nothing deployed.** D-43-1 … D-43-9 are in §2.1, §3 and `docs/DECISIONS.md`; W1 stamps the code markers.
 
 **Origin.** Owner, 2026-12-24: "Anthropic has a strict policy about providing services to China... I certainly do not want to get banned just because I ask co-pilot for something while on the road in China." After the options were laid out he chose a switch over a second AI provider, and asked that it turn itself on for the trip and stay locked "so nobody can accidentally switch it off and risk the ban".
 
@@ -92,12 +92,12 @@ Read from the code at `17b3a4d` and from the public policy pages on 2026-12-24.
 
 ### 2.2 Which dates are locked
 
-For one person, over every trip they own or collaborate on, a date of a trip is **locked** when any of these holds. `UNSUPPORTED` is the list ruled in Q-43-1.
+For one person, over every trip they own or collaborate on, a date of a trip is **locked** when any of these holds. `UNSUPPORTED` is the thirteen places of F-43-4 (D-43-7).
 
 1. **A day there.** The day's resolved country is in `UNSUPPORTED`.
 2. **The day of leaving.** The date after a rule-1 day, when it is still inside the trip. (Shanghai until the 7th locks the 8th.)
 3. **An uncertain neighbour.** A run of days with no resolved country that touches a locked date is locked with it.
-4. **A leg that touches the place** (only if Q-43-2 is ruled yes). A transport booking departs from or arrives in an `UNSUPPORTED` place on that date.
+4. **A leg that touches the place** (D-43-8). A transport booking departs from or arrives in an `UNSUPPORTED` place on that date.
 
 A locked date runs from 00:00 to 24:00 **on that place's clock**: the day's own zone (D-41-2) for rules 1 and 3, the previous day's zone for rule 2, the leg's own zone at that end for rule 4. A date whose zone is unknown is locked for as long as that date exists anywhere on Earth (UTC+14 to UTC−12). Touching and overlapping dates merge into **windows**, each with a start, an end, the trip, and the place names for the wording.
 
@@ -117,7 +117,7 @@ Stored per user by migration 043 (a `.js` migration, timestamps as ISO 8601 UTC 
 - `users.ai_cleared_at`: when the person last turned AI on. Set to the migration's own time for every existing user, so past trips do not put anyone in `paused` at deploy. A `null` (a user made later) reads as the account's `created_at`.
 - `users.ai_paused_at`, `users.ai_pause_reason` (`'region'` or `'manual'`), `users.ai_pause_place`: stamped by a hand pause, and stamped `'region'` the first time a person is found `locked` in a window.
 
-The `'region'` stamp is what makes a lock that was seen stick (Q-43-3): if the trip is deleted or its dates moved while someone is locked, they drop to `paused` and are asked, never straight to `on`. It is written when the gate or the status route evaluates a locked person, and by a sweep over all users at boot and once an hour, so a person who never opened Trippy during the lock is covered to within the hour.
+The `'region'` stamp is what makes a lock that was seen stick (D-43-9): if the trip is deleted or its dates moved while someone is locked, they drop to `paused` and are asked, never straight to `on`. It is written when the gate or the status route evaluates a locked person, and by a sweep over all users at boot and once an hour, so a person who never opened Trippy during the lock is covered to within the hour.
 
 ### 2.4 The gate
 
@@ -161,6 +161,8 @@ All of it in the existing design language: obsidian sheets, the three fonts, one
 
 ## 3. Owner questions
 
+**Ruled 2026-12-24: the owner took every recommendation below.** Q-43-1 is settled as D-43-7, Q-43-2 as D-43-8, Q-43-3 as D-43-9; the recommendation line of each question is the ruling. His words: on Q-43-1, "follow the same rule of course, doesn't make sense if we only lock for China and not the rest"; on Q-43-2, "it's safer and doesn't feel like a loophole"; on Q-43-3, "OK".
+
 ### Q-43-1 — Which places lock AI?
 
 - **Plain language.** We have talked about China, Hong Kong and Macau. Anthropic leaves out ten more countries under the same rule. Trippy can lock for the three, or for all thirteen.
@@ -180,7 +182,7 @@ All of it in the existing design language: obsidian sheets, the three fonts, one
 - **Plain language.** The lock comes from the trip. If someone deletes the trip or moves its dates while you are in Shanghai, the lock has nothing to stand on. I first suggested a warning before such an edit. A stricter choice is that a lock which has started always ends with the question.
 - **Example.** On 5 Feb a collaborator shortens the trip to end on the 4th. With the warning, they tap through it and AI is on for everyone, in Shanghai. With the stricter rule, each of you drops to "paused" and is asked "Have you left China?".
 - **Implication.** One extra tap after a real cancellation. It also means fixing a country you set wrongly costs that tap. In return there is no edit that silently turns AI on.
-- **Recommendation: the question, always.** It is the rule you already chose for the normal end of a trip (D-43-4), applied to every end. §2.3 is written this way; if you rule for the warning, the stamp and the sweep come out and the trip-edit screens gain a warning.
+- **Recommendation: the question, always.** It is the rule you already chose for the normal end of a trip (D-43-4), applied to every end. §2.3 is written this way.
 
 ---
 
@@ -191,13 +193,13 @@ All of it in the existing design language: obsidian sheets, the three fonts, one
 **Orchestrator:** Opus 5.6 at high effort, because one model call that misses the gate defeats the plan and the per-person attribution of background work is easy to get wrong. One Sonnet 5.6 subagent writes the backend and its tests; the orchestrator itself traces every path in F-43-8 against the finished code. No frontend file changes.
 
 1. Confirm F-43-4 by script against the live policy page and write the list as `UNSUPPORTED_REGIONS` in `aiAccess.js`, with the page's effective date and the D-43 marker beside it.
-2. If Q-43-2 is yes: establish how a leg's departure country is read (`origin_tz`, the flight's origin airport) and record it here as F-43-19 before building rule 4.
+2. Establish how a leg's departure country is read (`origin_tz`, the flight's origin airport) and record it here as F-43-19 before building rule 4 (D-43-8).
 3. Migration 043 (`.js`): the four `users` columns and `booking_attachments.uploaded_by_user_id`; `ai_cleared_at` backfilled to the migration time. Proven on a copy of the production database first.
 4. `services/aiAccess.js`: the window derivation of §2.2 as a pure function over trips, days and bookings; `aiStateFor`; `assertAiAllowed`; the stamp; the boot and hourly sweep (an unref'd timer, cleared on shutdown through `shutdown.js`).
 5. The gate of §2.4: `getClient(actor)`, `actor` on the five functions, every caller in F-43-8, the uploader recorded by `writeAttachment` (manual and MCP), the held read.
 6. The behaviours of §2.4's table and the three routes of §2.5; `code` passed through the error handler for this error.
 7. Tests as §6.
-8. `docs/ENGINEERING.md` (a short "AI region lock" section, next migration 044) and `docs/DECISIONS.md` (D-43-1 … D-43-6 and the rulings on Q-43-1 … Q-43-3), in the same commit as the code they describe.
+8. `docs/ENGINEERING.md` (a short "AI region lock" section, next migration 044) and `docs/DECISIONS.md` (the D-43 section already there gains what the build settles), in the same commit as the code they describe. Each D-43-n marker is stamped in the code it governs.
 
 **Done when:** the backend suite passes; the boundary test fails when the gate is removed from any one of the five functions by hand; and, on the dev server with a second dev user owning a trip in Shanghai dated today, a co-pilot turn, an import, a Discovery open of a never-generated city, a stop add and a document upload by that user produce no line for an Anthropic request in the server log, while the first dev user's co-pilot answers normally.
 
@@ -232,7 +234,7 @@ A dev user **A** owns "Shanghai and Tokyo", Shanghai hotel 3 – 8 Feb, Tokyo ho
 5. A is added as a collaborator to B's Taiwan trip: B's co-pilot still answers there; A's does not.
 6. The day after the window: A opens Trippy and is asked "Have you left China?". "Not yet" closes it; the co-pilot shows the paused line with the button; reopening the app the same day does not ask again.
 7. A taps "I've left, turn AI on": the co-pilot answers, and the held document is read within a minute.
-8. Inside a window, A's trip is deleted: A is `paused` and asked, not `on` (Q-43-3 as recommended).
+8. Inside a window, A's trip is deleted: A is `paused` and asked, not `on` (D-43-9).
 9. A pauses by hand from the account row: the co-pilot shows the paused line; the button brings it back.
 10. A trip with no country anywhere: the account row names it as a trip Trippy cannot pause for.
 11. Through all of it, the server log holds no Anthropic request made for A while A was not `on`.
@@ -240,7 +242,7 @@ A dev user **A** owns "Shanghai and Tokyo", Shanghai hotel 3 – 8 Feb, Tokyo ho
 ## 6. Test strategy
 
 - **The boundary.** A new `backend/tests/aiRegionLock.test.js`, on the pattern of `mcpCostBoundary.test.js`: with a locked user, drive each job of F-43-8 through its real route or service with the SDK recorded, and assert zero requests. `getClient` with no actor throws. The same drive with an `on` user reaches the SDK, so the test cannot pass by breaking the feature.
-- **Windows.** Pure-function tests: the Shanghai-then-Tokyo trip gives 3 – 8 Feb on Shanghai's clock; a China-only trip locks through its last day; the leaving day; an uncertain neighbour; a Russia day with no zone takes the widest span; a layover (if ruled); two trips whose windows touch merge; a trip with no country gives no window and is named.
+- **Windows.** Pure-function tests: the Shanghai-then-Tokyo trip gives 3 – 8 Feb on Shanghai's clock; a China-only trip locks through its last day; the leaving day; an uncertain neighbour; a Russia day with no zone takes the widest span; a layover in Hong Kong locks its date on Hong Kong's clock; two trips whose windows touch merge; a trip with no country gives no window and is named.
 - **People.** Owner and collaborator are both locked by the trip; a third user is not; a locked person is locked on a trip that has no unsupported day.
 - **State.** `on` → `locked` → `paused` → `on`; resume refused while locked; the stamp on a seen lock survives the trip's deletion; a hand pause and its undo; existing users are `on` straight after the migration though past China trips exist.
 - **Held work.** A document uploaded by a locked user is not read and spends no budget; it is read after resume; the boot pass skips it while held; a row with no uploader is read as the trip owner.
