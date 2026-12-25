@@ -62,8 +62,11 @@ function MapBounds({ stops, boundsKey }) {
   return null;
 }
 
-function MapCenterReporter({ enabled, onChange }) {
+function MapCenterReporter({ enabled, onChange, onPanStart }) {
   const map = useMapEvents({
+    dragstart: () => {
+      if (enabled) onPanStart?.();
+    },
     moveend: () => {
       if (!enabled || !onChange) return;
       const center = map.getCenter();
@@ -71,6 +74,7 @@ function MapCenterReporter({ enabled, onChange }) {
     },
     click: (event) => {
       if (!enabled) return;
+      onPanStart?.();
       map.panTo(event.latlng);
     },
   });
@@ -84,9 +88,23 @@ function MapCenterReporter({ enabled, onChange }) {
   return null;
 }
 
-function CorrectionTargetPan({ stop }) {
+// Leaflet only notices the window changing size, not its own box (the header above it can grow).
+function MapSizeKeeper() {
   const map = useMap();
   useEffect(() => {
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(() => map.invalidateSize());
+    observer.observe(map.getContainer());
+    return () => observer.disconnect();
+  }, [map]);
+  return null;
+}
+
+function CorrectionTargetPan({ stop }) {
+  const map = useMap();
+  // The popup whose button started this would cover the spot being chosen.
+  useEffect(() => {
+    map.closePopup();
     if (!hasDisplayCoordinates(stop)) return;
     map.panTo([stop.displayLat, stop.displayLng]);
   }, [stop?.id, map]);
@@ -203,6 +221,7 @@ export default function TripMap({
   focusedSegmentId = 'all',
   correctionStop = null,
   onMapCenterChange,
+  onCorrectionPanStart,
   onStartCorrection,
 }) {
   const pinnedStops = stops.filter(hasDisplayCoordinates);
@@ -231,8 +250,9 @@ export default function TripMap({
         subdomains={mapConfig.tileSubdomains}
         attribution={mapConfig.tileAttribution}
       />
+      <MapSizeKeeper />
       <MapBounds stops={boundsStops} boundsKey={boundsKey} />
-      <MapCenterReporter enabled={correctionMode} onChange={onMapCenterChange} />
+      <MapCenterReporter enabled={correctionMode} onChange={onMapCenterChange} onPanStart={onCorrectionPanStart} />
       {correctionMode && <CorrectionTargetPan stop={correctionStop} />}
       {connectors.filter((c) => !c.dashed).map((connector) => (
         <Polyline

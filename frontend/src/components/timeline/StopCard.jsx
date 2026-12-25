@@ -463,6 +463,7 @@ Hides it from the plan. The booking stays in Logistics.
                           type="text"
                           aria-label="Photo search"
                           enterKeyHint="search"
+                          className="field-well"
                           value={photoDraft}
                           disabled={applyingPhotoId !== null}
                           onChange={(e) => setPhotoDraft(e.target.value)}
@@ -475,8 +476,6 @@ Hides it from the plan. The booking stays in Logistics.
                             fontFamily: "'DM Mono', monospace",
                             fontSize: '16px',
                             color: 'var(--cream)',
-                            background: 'var(--ink-mid)',
-                            border: '1px solid var(--ink-border)',
                             borderRadius: '10px',
                           }}
                         />

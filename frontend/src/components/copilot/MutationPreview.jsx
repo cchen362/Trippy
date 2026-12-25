@@ -149,8 +149,9 @@ function OperationRow({ op, days, muted }) {
     return (
       <div
         style={{
-          background: 'rgba(201,168,76,0.10)',
-          borderLeft: '2px solid rgba(201,168,76,0.5)',
+          // No tint: gold over this black reads as grey (owner decision 2026-12-26).
+          border: '1px solid var(--obsidian-border)',
+          borderLeft: '2px solid var(--gold)',
           borderRadius: 6,
           padding: '8px 10px',
           marginBottom: 6,
@@ -173,8 +174,9 @@ function OperationRow({ op, days, muted }) {
     return (
       <div
         style={{
-          background: 'rgba(201,168,76,0.10)',
-          borderLeft: '2px solid rgba(201,168,76,0.5)',
+          // No tint: gold over this black reads as grey (owner decision 2026-12-26).
+          border: '1px solid var(--obsidian-border)',
+          borderLeft: '2px solid var(--gold)',
           borderRadius: 6,
           padding: '8px 10px',
           marginBottom: 6,

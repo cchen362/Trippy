@@ -6,7 +6,6 @@
 
 :root {
   --ink-deep:    #0d0b09;
-  --ink-mid:     #1c1a17;
   --ink-border:  rgba(240,234,216,0.09);
   --gold:        #c9a84c;
   --gold-soft:   rgba(201,168,76,0.10);
@@ -15,14 +14,18 @@
   --cream-dim:   rgba(240,234,216,0.66);
   --cream-mute:  rgba(240,234,216,0.34);
 
+  --obsidian-lit: #191510;                          /* the material's lightest solid tone */
+
   /* Obsidian material (booking cards) — Direction 3, re-based on --gold #c9a84c */
   --obsidian-surface: radial-gradient(circle at 18% 8%, rgba(79,65,45,0.16), transparent 31%),
-                      linear-gradient(163deg, #191510, #100e0c 65%, #181410);
+                      linear-gradient(163deg, var(--obsidian-lit), #100e0c 65%, #181410);
   --obsidian-border: rgba(145,115,60,0.34);
-  --obsidian-keyline: rgba(201,168,76,0.09);        /* inset 7px, radius 4px */
-  --obsidian-keyline-active: rgba(201,168,76,0.16);
+  /* A booking card's edge: light from the top left, falling away. The lit one is its hover. */
+  --obsidian-edge: linear-gradient(152deg, rgba(201,168,76,0.46), rgba(145,115,60,0.26) 34%, rgba(145,115,60,0.20) 68%, rgba(201,168,76,0.32));
+  --obsidian-edge-lit: linear-gradient(152deg, rgba(201,168,76,0.66), rgba(201,168,76,0.36) 34%, rgba(201,168,76,0.30) 68%, rgba(201,168,76,0.48));
+  --obsidian-cut: rgba(180,146,68,0.34);            /* the edge where it rounds a ticket cut */
   --obsidian-divider: rgba(201,168,76,0.13);
-  --obsidian-shadow: 0 15px 42px rgba(0,0,0,0.35), inset 3px 0 rgba(120,92,43,0.13);
+  --obsidian-shadow: 0 15px 42px rgba(0,0,0,0.35);
   --foil: linear-gradient(90deg, #6f592c 0%, #aa8b49 14%, #d0b774 31%, #8c7138 46%,
                                  #c4a25b 69%, #78602f 86%, #b0904b 100%);
 
@@ -114,13 +117,37 @@ a {
   min-width: 0;
   padding: 0.8rem 1rem;
   border-radius: 0.75rem;
-  border: 1px solid var(--ink-border);
-  background: var(--ink-mid);
   color: var(--cream);
   font-family: 'DM Mono', monospace;
   font-size: 16px;
   line-height: 1.25;
 }
+
+/* Every form field is carved into the obsidian, not raised on it (owner decision 2026-12-26, which
+   replaces D-40-20's raised grey field): the page's own black, shaded under the top lip, with the
+   material's edge. color-scheme keeps the browser's calendar icon and lists light on dark. */
+.modal-input,
+.field-well {
+  border: 1px solid var(--obsidian-border);
+  background: var(--ink-deep);
+  box-shadow: inset 0 2px 5px rgba(0,0,0,0.55);
+  color-scheme: dark;
+  transition: border-color 160ms;
+}
+.modal-input::placeholder,
+.field-well::placeholder { color: var(--cream-mute); opacity: 1; }
+.modal-input:focus,
+.field-well:focus { border-color: var(--gold); outline: none; }
+/* The browser's own arrow sits against the edge; this one is the app's chevron, at --cream's tone. */
+select.modal-input,
+select.field-well {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 2.5rem;
+  background: var(--ink-deep) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%23f0ead8' stroke-opacity='0.66' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1.5l5 5 5-5'/%3E%3C/svg%3E") no-repeat right 1rem center;
+}
+.modal-input:disabled,
+.field-well:disabled { border-color: var(--obsidian-divider); box-shadow: none; }
 
 /* Date and time fields fit their container (docs/ENGINEERING.md, Mobile-First): iOS
    draws date, time and datetime-local fields as native controls with their own intrinsic
@@ -848,17 +875,10 @@ select {
   width: 100%;
   min-height: 44px;
   padding: 10px 14px;
-  background: rgba(26, 20, 16, 0.7);
-  border: 1px solid var(--ink-border);
   border-radius: 4px;
   color: var(--cream);
   font-family: 'Cormorant Garamond', serif;
   font-size: 16px;
-  outline: none;
-}
-
-.discovery-country-confirm-select:focus-visible {
-  border-color: var(--gold-line);
 }
 
 .discovery-country-confirm-select:disabled {
@@ -928,7 +948,6 @@ select {
 .discovery-register-controls button:focus-visible,
 .discovery-register-controls input:focus-visible,
 .discovery-register-show-more:focus-visible,
-.discovery-country-confirm-select:focus-visible,
 .discovery-country-confirm-button:focus-visible {
   outline: 1px solid var(--gold);
   outline-offset: 2px;
@@ -1002,9 +1021,7 @@ select {
     width: 100%;
     min-width: 0;
     padding: 9px 12px;
-    border: 1px solid rgba(240, 234, 216, 0.1);
     border-radius: 3px;
-    background: rgba(28, 26, 23, 0.5);
     color: var(--cream);
     font-family: 'Cormorant Garamond', serif;
     font-size: 16px;
@@ -1196,30 +1213,68 @@ select {
 }
 
 
-/* Refined logistics card system — Obsidian material (Plan 16). */
+/* Refined logistics card system — Obsidian material (Plan 16), one lit edge and real ticket cuts
+   (owner decision 2026-12-26). The surface and its edge are painted on ::before, so the mask that cuts
+   a ticket's sides leaves the text alone. The shadow is a filter because a box-shadow would be a plain
+   rectangle that ignores the cuts. */
 .logistics-card {
+  --card-edge: var(--obsidian-edge);
+  --card-pad: 18px;
   position: relative;
+  isolation: isolate;
   display: block;
   overflow: hidden;
   width: 100%;
-  border: 1px solid var(--obsidian-border);
   border-radius: 10px;
-  background: var(--obsidian-surface);
-  box-shadow: var(--obsidian-shadow);
-  transition: border-color 160ms, box-shadow 160ms, transform 160ms;
+  filter: drop-shadow(0 15px 21px rgba(0,0,0,0.35));
+  transition: filter 160ms, transform 160ms;
+}
+
+.logistics-card::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border: 1px solid transparent;
+  border-radius: inherit;
+  background-image: var(--obsidian-surface), var(--card-edge);
+  background-origin: padding-box, padding-box, border-box;
+  background-clip: padding-box, padding-box, border-box;
+  pointer-events: none;
+}
+
+/* --cut-y is the tear line's height on the card (useTicketCut). Each half of the mask cuts its own side;
+   the two rings on ::after carry the edge around the cuts. */
+.logistics-ticket {
+  --cut-r: 7px;
+  --cut-y: -40px;
+}
+.logistics-ticket::before {
+  -webkit-mask:
+    radial-gradient(circle at 0 var(--cut-y), transparent calc(var(--cut-r) - 0.5px), #000 var(--cut-r)) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle at 100% var(--cut-y), transparent calc(var(--cut-r) - 0.5px), #000 var(--cut-r)) 100% 0 / 51% 100% no-repeat;
+  mask:
+    radial-gradient(circle at 0 var(--cut-y), transparent calc(var(--cut-r) - 0.5px), #000 var(--cut-r)) 0 0 / 51% 100% no-repeat,
+    radial-gradient(circle at 100% var(--cut-y), transparent calc(var(--cut-r) - 0.5px), #000 var(--cut-r)) 100% 0 / 51% 100% no-repeat;
+}
+.logistics-ticket::after {
+  --ring: transparent calc(var(--cut-r) - 0.5px), var(--obsidian-cut) var(--cut-r), var(--obsidian-cut) calc(var(--cut-r) + 0.75px), transparent calc(var(--cut-r) + 1.25px);
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    radial-gradient(circle at 0 var(--cut-y), var(--ring)) 0 0 / 50% 100% no-repeat,
+    radial-gradient(circle at 100% var(--cut-y), var(--ring)) 100% 0 / 50% 100% no-repeat;
+  pointer-events: none;
 }
 
 /* Plan 40: the journey card is an <article>, not a button, so only buttons lift. */
 button.logistics-card:hover,
 button.logistics-card:focus-visible {
-  border-color: rgba(201,168,76,0.30);
-  box-shadow: 0 18px 46px rgba(0,0,0,0.4), inset 3px 0 rgba(120,92,43,0.13);
+  --card-edge: var(--obsidian-edge-lit);
+  filter: drop-shadow(0 18px 23px rgba(0,0,0,0.4));
   transform: translateY(-1px);
-}
-
-button.logistics-card:hover .logistics-keyline,
-button.logistics-card:focus-visible .logistics-keyline {
-  border-color: var(--obsidian-keyline-active);
 }
 
 button.logistics-card:hover .logistics-card-affordance,
@@ -1229,16 +1284,6 @@ button.logistics-card:focus-visible .logistics-card-affordance {
 
 button.logistics-card:active {
   transform: translateY(0);
-}
-
-.logistics-keyline {
-  position: absolute;
-  z-index: 2;
-  inset: 7px;
-  border: 1px solid var(--obsidian-keyline);
-  border-radius: 4px;
-  pointer-events: none;
-  transition: border-color 160ms;
 }
 
 .logistics-card-affordance {
@@ -1262,7 +1307,6 @@ button.logistics-card:active {
 
 @media (prefers-reduced-motion: reduce) {
   .logistics-card,
-  .logistics-keyline,
   .logistics-card-affordance {
     transition: none;
   }
@@ -1406,8 +1450,7 @@ button.logistics-card:active {
 
 /* Hotel / other: sits after the rows as the card's last element, so it clears the bottom-right affordance. */
 .logistics-conditions-dossier {
-  padding: 12px 28px 14px 18px;
-  border-top: 1px solid var(--obsidian-divider);
+  padding: 13px 28px 14px 18px;
 }
 
 /* Flight / train: inside the ticket body, which supplies the horizontal padding. */
@@ -1483,7 +1526,9 @@ button.logistics-card:active {
   word-break: normal;
 }
 
+/* Its own column by name: with no flight or train number between them it slid into the middle. */
 .logistics-route-code-right {
+  grid-column: 3;
   text-align: right;
 }
 
@@ -1513,32 +1558,13 @@ button.logistics-card:active {
 
 .logistics-transit-body {
   padding: 20px 18px 15px;
-  border-top: 1px solid var(--obsidian-divider);
 }
 
-/* Die-cut notches straddle the perforation line; anchored to the line itself so
-   they stay aligned regardless of card height, and vanish on footerless cards.
-   Offset = body horizontal padding + card border + half the notch width. */
-.logistics-footer-line {
-  --notch-offset: -24px;
+/* The line between a card's sections keeps to the text's width, so nothing but a cut touches the edge. */
+.logistics-transit-body,
+.logistics-conditions-dossier {
+  background: linear-gradient(var(--obsidian-divider), var(--obsidian-divider)) var(--card-pad) 0 / calc(100% - 2 * var(--card-pad)) 1px no-repeat;
 }
-
-.logistics-footer-line::before,
-.logistics-footer-line::after {
-  content: '';
-  position: absolute;
-  z-index: 3;
-  top: -5px;
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
-  transform: rotate(45deg);
-  background: var(--ink-deep);
-  border: 1px solid var(--obsidian-border);
-}
-
-.logistics-footer-line::before { left: var(--notch-offset); }
-.logistics-footer-line::after { right: var(--notch-offset); }
 
 .logistics-time-grid {
   display: grid;
@@ -1580,10 +1606,10 @@ button.logistics-card:active {
 }
 
 .logistics-footer-line {
-  position: relative;
+  /* The tear line: dashed, from cut to cut. */
   height: 1px;
-  margin-bottom: 12px;
-  background: linear-gradient(90deg, transparent, rgba(201,168,76,0.24) 16%, rgba(201,168,76,0.24) 84%, transparent);
+  margin: 0 calc(13px - var(--card-pad)) 14px;
+  background: repeating-linear-gradient(90deg, rgba(201,168,76,0.30) 0 4px, transparent 4px 9px);
 }
 
 .logistics-footer-row {
@@ -1658,8 +1684,8 @@ button.logistics-card:active {
     font-size: 26px;
   }
 
-  .logistics-footer-line {
-    --notch-offset: -26px;
+  .logistics-card {
+    --card-pad: 20px;
   }
 }
 
@@ -1769,7 +1795,8 @@ button.logistics-card:active {
   .logistics-journey-times { flex: 1; padding-bottom: 20px; }
   .logistics-journey-legs {
     grid-area: legs; display: flex; flex-direction: column; justify-content: center;
-    padding: 22px 24px 14px; border-left: 1px solid var(--obsidian-divider);
+    padding: 22px 24px 14px;
+    background: linear-gradient(var(--obsidian-divider), var(--obsidian-divider)) 0 20px / 1px calc(100% - 40px) no-repeat;
   }
   .logistics-leg:first-child { border-top: 0; }
   .logistics-journey-foot { grid-area: foot; padding-top: 0; }

@@ -36,7 +36,6 @@ export default function OtherBookingCard({ booking, facts, reading, arrived, onO
       aria-label={`${typeLabel} booking: ${booking.title}.${conditionsAriaSuffix(conditionLines)}${readingAriaSuffix(reading)} Opens details.`}
       className="logistics-card w-full text-left focus-visible:ring-2 focus-visible:ring-[var(--gold-line)]"
     >
-      <span className="logistics-keyline" aria-hidden="true" />
       <span className="logistics-card-affordance" aria-hidden="true">&rsaquo;</span>
       <div className="logistics-card-top flex items-start justify-between gap-2">
         <div>

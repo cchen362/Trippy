@@ -62,6 +62,7 @@ export default function StopTimeEditor({ time, onSave, onCancel }) {
       <input
         type="time"
         aria-label="Time"
+        className="field-well"
         autoFocus
         value={value}
         disabled={saving}
@@ -75,10 +76,7 @@ export default function StopTimeEditor({ time, onSave, onCancel }) {
           fontFamily: "'DM Mono', monospace",
           fontSize: '16px',
           color: 'var(--cream)',
-          background: 'var(--ink-mid)',
-          border: '1px solid var(--ink-border)',
           borderRadius: '10px',
-          colorScheme: 'dark',
         }}
       />
       <button

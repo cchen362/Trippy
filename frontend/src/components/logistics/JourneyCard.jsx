@@ -7,6 +7,7 @@ import {
 } from './bookingDisplay.js';
 import CardConditions from './CardConditions.jsx';
 import { cardConditionLines, conditionsAriaSuffix, readingAriaSuffix } from './cardConditions.js';
+import { useTicketCut } from './useTicketCut.js';
 
 // A journey of two or more legs (D-40-1, D-40-21, D-40-22): one card, not one button. The header
 // opens nothing, because no single booking stands behind it; each leg row opens that leg's sheet.
@@ -37,6 +38,7 @@ function combinedReading(legIds, readingStatus) {
 }
 
 export default function JourneyCard({ journey, legs, factsByBooking = {}, readingStatus = {}, arrivedIds = [], onOpen }) {
+  const { cardRef, lineRef } = useTicketCut();
   const first = legs[0];
   const last = legs[legs.length - 1];
   const flight = journey.type === 'flight';
@@ -118,8 +120,7 @@ export default function JourneyCard({ journey, legs, factsByBooking = {}, readin
   });
 
   return (
-    <article className="logistics-card logistics-journey-card" aria-label={ariaLabel}>
-      <span className="logistics-keyline" aria-hidden="true" />
+    <article ref={cardRef} className="logistics-card logistics-ticket logistics-journey-card" aria-label={ariaLabel}>
       {hasDocuments && (
         <Paperclip size={16} className="logistics-card-clip" aria-label="Documents attached" />
       )}
@@ -173,7 +174,7 @@ export default function JourneyCard({ journey, legs, factsByBooking = {}, readin
 
       <div className="logistics-journey-foot">
         <CardConditions lines={conditionLines} variant="journey" reading={reading} arrived={arrived} />
-        <div className="logistics-footer-line" />
+        <div ref={lineRef} className="logistics-footer-line" />
         {ref && (
           <div className="logistics-footer-row">
             <span className="logistics-footer-label">BOOKING REF</span>

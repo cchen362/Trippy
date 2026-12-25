@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { render } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import TripMap, { applyCoincidentOffsets } from './TripMap.jsx';
 
 // Trivial linear projection: exact round-trip, easy-to-verify pixel math.
@@ -181,5 +181,20 @@ describe('TripMap coincident pin rendering', () => {
     // plain left/top instead of translate3d — read those instead of style.transform.
     const positions = icons.map((el) => `${el.style.left}:${el.style.top}`);
     expect(new Set(positions).size).toBe(3);
+  });
+});
+
+describe('TripMap while a pin is being moved', () => {
+  it('closes the stop\'s popup, which would cover the spot being chosen', async () => {
+    const stop = {
+      id: 'stop-1', title: 'Demo Gallery', routeNumber: 1, type: 'sight', canRenderMarker: true, displayLat: 51.5, displayLng: -0.1,
+    };
+    const props = { stops: [stop], mapConfig: OSM_CONFIG, onStartCorrection: () => {}, onMapCenterChange: () => {} };
+    const { container, rerender } = render(<TripMap {...props} />);
+    fireEvent.click(container.querySelector('.leaflet-marker-icon'));
+    await screen.findByRole('button', { name: 'Move pin' });
+
+    rerender(<TripMap {...props} correctionStop={stop} />);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Move pin' })).toBeNull());
   });
 });

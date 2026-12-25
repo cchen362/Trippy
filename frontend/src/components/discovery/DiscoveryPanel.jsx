@@ -324,7 +324,6 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
   const [committedDestination, setCommittedDestination] = useState(defaultDestination);
   const [committedCountry, setCommittedCountry] = useState(defaultCountry);
   const [destinationEditing, setDestinationEditing] = useState(!defaultDestination);
-  const [inputFocused, setInputFocused] = useState(false);
   const [surprisePick, setSurprisePick] = useState(null);
   const [reportedIds, setReportedIds] = useState(() => new Set());
   const [selectedDetailKey, setSelectedDetailKey] = useState(null);
@@ -756,23 +755,17 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
                 handleCancelEdit();
               }
             }}
-            onFocus={() => setInputFocused(true)}
-            onBlur={() => setInputFocused(false)}
             placeholder="Destination"
             aria-label="Destination"
+            className="field-well"
             style={{
               flex: 1,
               minWidth: 0,
-              background: 'rgba(26,20,16,0.7)',
-              border: `1px solid ${inputFocused ? 'rgba(201,160,80,0.45)' : 'rgba(201,160,80,0.12)'}`,
               borderRadius: 4,
               padding: '11px 18px',
               fontFamily: "'Cormorant Garamond', serif",
               fontSize: 20, fontWeight: 400,
               color: '#f0ebe3', letterSpacing: '0.01em',
-              outline: 'none',
-              transition: 'border-color 200ms',
-              boxShadow: inputFocused ? '0 0 0 1px rgba(201,160,80,0.06)' : 'none',
             }}
           />
           <button
@@ -920,17 +913,15 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
             placeholder="Find a place…"
             aria-label="Find a place"
             autoFocus
+            className="field-well"
             style={{
               width: '100%',
               minWidth: 0,
-              background: 'rgba(26,20,16,0.5)',
-              border: '1px solid rgba(240,235,227,0.1)',
               borderRadius: 4,
               padding: '10px 16px',
               fontFamily: "'Cormorant Garamond', serif",
               fontSize: 17, fontWeight: 400,
               color: '#f0ebe3', letterSpacing: '0.01em',
-              outline: 'none',
             }}
           />
             <button type="button" aria-label="Clear search" onClick={clearSearch}>
@@ -947,6 +938,7 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
               onChange={handleSearchQueryChange}
               placeholder="Find a place…"
               aria-label="Search places"
+              className="field-well"
             />
             {searchQuery && !mobileSearchExpanded && (
               <button type="button" aria-label="Clear desktop search" onClick={clearSearch}>
@@ -993,7 +985,7 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
               ) : (
                 <select
                   id="discovery-country-select"
-                  className="discovery-country-confirm-select"
+                  className="field-well discovery-country-confirm-select"
                   value={selectedCountryCode}
                   onChange={(e) => setSelectedCountryCode(e.target.value)}
                   disabled={!countryOptions}

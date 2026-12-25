@@ -53,6 +53,7 @@ export default function TripPage() {
   const [copilotOpen, setCopilotOpen] = useState(false);
   const [copilotContext, setCopilotContext] = useState(null);
   const anySheetOpen = useAnySheetOpen();
+  const [copilotButtonHidden, setCopilotButtonHidden] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [editSaving, setEditSaving] = useState(false);
@@ -216,12 +217,13 @@ export default function TripPage() {
         <ErrorBanner message={pageError} onDismiss={() => setPageError(null)} className="mb-6" />
         <ChunkErrorBoundary variant="inline" resetKey={location.pathname}>
           <Suspense fallback={<TabLoadingFallback />}>
-            <Outlet context={{ ...tripState, stopActions, bookingActions, discovery, live: isLive, reportError, openCopilot }} />
+            <Outlet context={{ ...tripState, stopActions, bookingActions, discovery, live: isLive, reportError, openCopilot, setCopilotButtonHidden }} />
           </Suspense>
         </ChunkErrorBoundary>
       </main>
-      {/* D-40-37 (Plan 40): the co-pilot button hides while any sheet is open; it has no use there. */}
-      {!copilotOpen && !anySheetOpen && (
+      {/* D-40-37 (Plan 40): the co-pilot button hides while any sheet is open; it has no use there.
+          The map hides it too while a pin is being moved. */}
+      {!copilotOpen && !anySheetOpen && !copilotButtonHidden && (
         <CopilotFab
           paused={ai.off}
           onClick={() => {

@@ -34,8 +34,7 @@ export default function SetupPage() {
                 value={form[name]}
                 onChange={e => setForm(f => ({ ...f, [name]: e.target.value }))}
                 required
-                className="w-full px-3 py-2 rounded text-base font-mono"
-                style={{ background: 'var(--ink-mid)', border: '1px solid var(--ink-border)', color: 'var(--cream)', outline: 'none' }}
+                className="modal-input"
               />
             </div>
           ))}

@@ -8,7 +8,7 @@
     "css": "frontend/src/index.css",
     "block": ":root",
     "tokens": {
-      "ground": "--ink-deep", "surface": "--ink-mid", "raised": "--ink-mid", "ink": "--cream",
+      "ground": "--ink-deep", "surface": "--obsidian-lit", "raised": "--obsidian-lit", "ink": "--cream",
       "muted": "--cream-dim", "rule": "--ink-border-strong", "accent": "--gold"
     },
     "fonts": {

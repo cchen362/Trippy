@@ -1,5 +1,6 @@
 import { Paperclip } from 'lucide-react';
 import CardConditions from './CardConditions.jsx';
+import { useTicketCut } from './useTicketCut.js';
 
 // Shared transit-card primitive used by FlightBookingCard and TrainBookingCard.
 // Accepts display-ready values only; no booking data access here.
@@ -37,14 +38,15 @@ export default function TicketStubCard({
   onClick,
   ariaLabel,
 }) {
+  const { cardRef, lineRef } = useTicketCut();
   return (
     <button
+      ref={cardRef}
       type="button"
       onClick={onClick}
       aria-label={ariaLabel}
-      className={`logistics-card logistics-transit-card relative ${cardClassName} w-full text-left focus-visible:ring-2 focus-visible:ring-[var(--gold-line)]`}
+      className={`logistics-card logistics-ticket logistics-transit-card relative ${cardClassName} w-full text-left focus-visible:ring-2 focus-visible:ring-[var(--gold-line)]`}
     >
-      <span className="logistics-keyline" aria-hidden="true" />
       <span className="logistics-card-affordance" aria-hidden="true">&rsaquo;</span>
       {hasDocuments && (
         <Paperclip
@@ -137,7 +139,7 @@ export default function TicketStubCard({
 
         {(footerLeft || footerRight || costLine) && (
           <div className="logistics-transit-footer">
-            <div className="logistics-footer-line" />
+            <div ref={lineRef} className="logistics-footer-line" />
             {(footerLeft || footerRight) && (
               <div className="logistics-footer-row">
                 {footerLeft ? (

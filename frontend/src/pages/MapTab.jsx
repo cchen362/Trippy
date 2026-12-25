@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTripContext } from './TripPage.jsx';
 import { useMapData } from '../hooks/useMapData.js';
 import DayTabs from '../components/timeline/DayTabs.jsx';
@@ -7,9 +7,11 @@ import TripMap from '../components/map/TripMap.jsx';
 import { bookingsApi } from '../services/bookingsApi.js';
 import { dayDisplayLabel } from '../utils/dayGeo.js';
 
-// TopBar ~56px + DayTabs ~52px + main vertical padding ~48px = ~156px, plus the bottom nav
-// and its inset above the home indicator.
-const MAP_HEIGHT = 'calc(100vh - 156px - var(--nav-height) - var(--nav-bottom-inset))';
+// The map fills the screen from where it starts to the bottom nav. Where it starts is measured, because
+// the header grows with a long trip title: a guessed height put the pin panel's buttons under the nav.
+function mapHeight(top) {
+  return `calc(100dvh - ${top}px - var(--nav-height) - var(--nav-bottom-inset))`;
+}
 
 const chipBaseStyle = {
   borderRadius: 999,
@@ -23,7 +25,7 @@ const chipBaseStyle = {
 };
 
 export default function MapTab() {
-  const { trip, days, bookings, activeDayId, setActiveDayId, stopActions, reportError } = useTripContext();
+  const { trip, days, bookings, activeDayId, setActiveDayId, stopActions, reportError, setCopilotButtonHidden } = useTripContext();
   const { updateStop, saving } = stopActions;
   const [focusedSegmentId, setFocusedSegmentId] = useState('all');
   const [correctionStop, setCorrectionStop] = useState(null);
@@ -33,6 +35,25 @@ export default function MapTab() {
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState(null);
   const [sessionToken, setSessionToken] = useState(null);
+  const mapBoxRef = useRef(null);
+  const [mapTop, setMapTop] = useState(156);
+
+  useLayoutEffect(() => {
+    const measure = () => setMapTop(Math.round(mapBoxRef.current.getBoundingClientRect().top + window.scrollY));
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    // The page's own size changes when anything above the map does (the header, an error banner).
+    const observer = new ResizeObserver(measure);
+    observer.observe(document.body);
+    return () => observer.disconnect();
+  }, []);
+
+  // The co-pilot button would sit on the pin panel's "Set here", as it would on a sheet's footer (D-40-37).
+  const movingPin = Boolean(correctionStop);
+  useEffect(() => {
+    setCopilotButtonHidden(movingPin);
+    return () => setCopilotButtonHidden(false);
+  }, [movingPin, setCopilotButtonHidden]);
 
   const activeDay = days.find((day) => day.id === activeDayId);
   const nearCity = dayDisplayLabel(activeDay) || '';
@@ -186,7 +207,7 @@ export default function MapTab() {
       <DayTabs days={days} activeDayId={activeDayId} onSelect={setActiveDayId} />
       {/* isolation contains Leaflet's internal z-indexes (panes 200-700, controls 1000)
           so they can't stack above app chrome like the co-pilot FAB/panel. */}
-      <div style={{ position: 'relative', height: MAP_HEIGHT, minHeight: 300, isolation: 'isolate' }}>
+      <div ref={mapBoxRef} style={{ position: 'relative', height: mapHeight(mapTop), minHeight: 300, isolation: 'isolate' }}>
         {configLoading && (
           <div style={{
             position: 'absolute', inset: 0, display: 'flex', alignItems: 'center',
@@ -223,6 +244,7 @@ export default function MapTab() {
             focusedSegmentId={focusedSegmentId}
             correctionStop={correctionStop}
             onMapCenterChange={setCorrectionCenter}
+            onCorrectionPanStart={() => setSearchResults([])}
             onStartCorrection={startCorrection}
           />
         )}
@@ -316,7 +338,8 @@ export default function MapTab() {
               position: 'absolute',
               left: 12,
               right: 12,
-              bottom: 12,
+              // Clears the map's credit line along the bottom edge.
+              bottom: 26,
               zIndex: 930,
               display: 'flex',
               flexDirection: 'column',
@@ -370,17 +393,15 @@ export default function MapTab() {
                 onChange={handleSearchChange}
                 placeholder="Search by name..."
                 autoComplete="off"
+                className="field-well"
                 style={{
                   width: '100%',
                   boxSizing: 'border-box',
                   padding: '6px 10px',
                   borderRadius: 6,
-                  border: '1px solid rgba(240,234,216,0.18)',
-                  background: 'rgba(240,234,216,0.05)',
                   color: 'var(--cream)',
                   fontFamily: "'DM Mono', monospace",
                   fontSize: 16,
-                  outline: 'none',
                 }}
               />
               {searching && (
