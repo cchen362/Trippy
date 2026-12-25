@@ -13,7 +13,9 @@ Usage (from anywhere in the repository):
                                            The hooks in ops/map/hooks/ run it this way
 
 The data file, by hand:
-  title, intro, canvas [x, y, width, height]
+  title, intro
+  canvas    [x, y, width, height]: one unit clear of the outermost zones; any more is room the page
+            has to scroll for
   crossings how many times one line may cross another before the check refuses the map
   theme     css + block: the stylesheet and the rule the page's colours are read from;
             tokens: each of the page's colours -> a custom property in that rule;

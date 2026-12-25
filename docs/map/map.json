@@ -1,7 +1,7 @@
 {
   "title": "Trippy, the map",
   "intro": "Each line is something that travels through Trippy. Each band is where that part runs. A pill is where journeys meet; a filled stop is where one ends.",
-  "canvas": [10, 20, 2030, 1115],
+  "canvas": [19, 29, 2012, 1097],
   "crossings": 9,
 
   "theme": {

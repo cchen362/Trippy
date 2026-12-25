@@ -73,7 +73,28 @@ Proven with real commits in a scratch clone, removed afterwards: an unclaimed fi
 
 These are an agent's times. The owner's part was one decision, on the lines and bands in words, before anything was drawn.
 
-## 6. What a skill should find out first
+## 6. Taking a later fix
+
+On the same day Edward's page learned to fit the window (its commit `5c29b72`), and Trippy took it. Two files were copied and one number changed by hand.
+
+- **Copying the files was not enough, and nothing said so.** The new page measures the window against `canvas`, so empty canvas around the bands now costs text size. Trippy's was 10 units wide of its bands on every side. The check passes either way. The only word of it is in the builder's opening comment. The tool could work the canvas out from the bands, or refuse a loose one.
+- **The tool has no version.** Nothing in it says which copy a repository holds. Trippy now writes the Edward commit in `docs/ENGINEERING.md`, "The Map". A skill should stamp this itself.
+- **An update needs a list of what the data must change,** kept with the tool. Here it took reading the difference between two commits.
+- **A new ruling comes with the files.** The template now cites `D-074-7`, so Trippy's decisions list needed it too, or the id would lead nowhere.
+- **The order that worked:** list what changed in the tool's folder since the recorded commit, copy only those files, compare each with the original by git's own hash, change the data, run the check, look at the page at several window sizes, then record the new commit. Never merge by hand, because a repository that edits its copy cannot take the next fix this way.
+- **11 px is not equally readable in every font.** It is the size the font is set at. Cormorant Garamond's letters are small for their size, so 11 px here looks smaller than 11 px in Edward.
+
+Measured with Trippy's map, all of it in view without scrolling:
+
+| Window | Stop names | With a stop's panel open |
+|---|---|---|
+| 1920 x 950 | 11.5 px | 11.0 px, no scrolling |
+| 1840 x 1000 | 12.1 px | 10.4 px, no scrolling |
+| 1280 x 800 | 9.2 px | 9.0 px, scrolls both ways |
+
+At 1280 the width is the limit and not the height, so names are under 11 px there whatever the window's height.
+
+## 7. What a skill should find out first
 
 It can detect these, and should say what it found:
 

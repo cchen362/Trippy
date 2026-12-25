@@ -289,7 +289,7 @@ Never call work complete from a build alone when behavior, data migration, or a 
 
 Stage `docs/map/map.json` and commit again: the hook reads what is staged, not what is on disk. Never pass `--no-verify`; it also skips the secrets check. To check by hand, run `python ops/map/build_map.py --check`; without the flag it draws the page.
 
-`ops/map/` is an unchanged copy of the tool in the owner's Edward repository. Do not edit it here: a fix is made there and copied. Do not run `ops/map/install_hooks.py` in this repository. It copies hooks into `.git/hooks/`, which git does not read here, because `core.hooksPath` is `.githooks`.
+`ops/map/` is an unchanged copy of the tool in the owner's Edward repository, taken at its commit `5c29b72`. Do not edit it here: a fix is made there and copied. When you take a newer one, read what changed in Edward's `ops/map/` since that commit, copy those files byte for byte, change `map.json` if the new version expects it, look at the page, and put the new commit id here. Do not run `ops/map/install_hooks.py` in this repository. It copies hooks into `.git/hooks/`, which git does not read here, because `core.hooksPath` is `.githooks`.
 
 ## Recording Decisions
 
