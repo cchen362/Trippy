@@ -48,9 +48,9 @@ are interchanges and of which lines, where each line ends, the way every leg run
 name sits, and which tracked files nobody claimed.
 
 Nobody places the stops but you, so the layout is checked too: a name on a line, on a stop or on
-another name, a stop on a line that does not call there, two lines on top of each other, a stop
-outside its zone, anything past the edge of the map, and more crossings than the budget are all
-refused.
+another name, a stop on a line that does not call there, two lines on top of each other, a stop,
+its name or a zone's words not clear inside their zone, two zones that overlap, anything past the
+edge of the map, and more crossings than the budget are all refused.
 
 # D-074-1: a line is a journey through the system, never a code layer; a zone says where a part runs; a part nearly every stop uses is a place or a symbol, so a stop on no line is refused unless it is marked a place, and a place on a line is refused.
 # D-074-2: every tracked file is on a stop or on the off-map list with a reason, and a miss is a refusal (exit 1), never a warning.
@@ -86,6 +86,7 @@ LINE_WIDTH = 7
 PARALLEL_GAP = 9       # between the middles of two lines that run side by side
 CHEVRON_MIN_RUN = 90   # a shorter straight run carries no direction mark
 CLEAR = 2              # the least empty space between a name and anything else
+HALO = 2.5             # how far the ground is painted around a stop's name, which would bite into a line
 
 # How wide text is, in its own size, without a browser: a common sans, letter by letter, and a common
 # mono, whose letters are all as wide. Both as the page draws them, their small letters as tall as
@@ -100,6 +101,9 @@ MONO = .6
 REACH = (.96, .36)
 # the page's text: size and letter spacing as in template.html, spacing as a share of the size
 NAME, PLATE, ZONE, WHERE = (15, 0), (11, .1), (12, .14), (11, .02)
+# how far inside its zone's edge a stop, its name and the zone's own words stay: half a name's size,
+# below which a name reads as sitting on the edge
+INSIDE = NAME[0] / 2
 
 # key -> (required, type) for every object in the data file; an unknown key is a miss.
 SHAPES = {
@@ -755,20 +759,43 @@ def layout_misses(m):
         reach = 12.5 if n["hub"] else 9.5
         return x - reach, y - n["half"] - 1.5, x + reach, y + n["half"] + 1.5
 
-    # everything written on the map: (what it is, its box, the stop or the line it belongs to)
-    texts = [('the name "%s"' % stops[sid]["name"], n["box"], sid) for sid, n in names.items()]
+    # everything written on the map: (what it is, its box, the line it may ride); and what must stand
+    # clear inside a zone: (what it is, its box, the zone it belongs to)
+    texts, held = [], []
+    zone_of = {z["id"]: z for z in m["zones"]}
+    for sid, n in names.items():
+        what, zone = 'the name "%s"' % stops[sid]["name"], zone_of[stops[sid]["zone"]]
+        texts.append((what, n["box"], None))
+        held += [(what, n["box"], zone), ("the stop %s" % sid, mark(sid), zone)]
     for line in m["lines"]:
         (x, y), wide = line["plate"], mono_width(line["name"], PLATE, mono) + 16
         texts.append(("the plate of %s" % line["name"], (x - wide / 2, y - 11, x + wide / 2, y + 9),
                       line["id"]))
     for z in m["zones"]:
         x, y = z["box"][0] + 20, z["box"][1]
-        texts.append(('the zone name "%s"' % z["name"],
-                      text_box(x, y + 30, mono_width(z["name"], ZONE, mono), ZONE[0]), None))
-        texts.append(('the words under "%s"' % z["name"],
-                      text_box(x, y + 48, mono_width(z["where"], WHERE, mono), WHERE[0]), None))
+        for what, down, said, style in (("the zone name", 30, z["name"], ZONE),
+                                        ("the words under", 48, z["where"], WHERE)):
+            what = '%s "%s"' % (what, z["name"])
+            box = text_box(x, y + down, mono_width(said, style, mono), style[0])
+            texts.append((what, box, None))
+            held.append((what, box, z))
+    for what, box, z in held:
+        x, y, wide, high = z["box"]
+        room = {"left": box[0] - x, "top": box[1] - y,
+                "right": x + wide - box[2], "bottom": y + high - box[3]}
+        tight = ["%s the %s edge" % ("%.1f from" % gap if gap >= 0 else "%.1f past" % -gap, side)
+                 for side, gap in room.items() if gap < INSIDE]
+        if tight:
+            misses.append('%s: %s of its zone "%s", where %g inside is the least'
+                          % (what, " and ".join(tight), z["name"], INSIDE))
+    for i, z in enumerate(m["zones"]):
+        for o in m["zones"][i + 1:]:
+            (x, y, wide, high), (a, b, across, down) = z["box"], o["box"]
+            if x < a + across and a < x + wide and y < b + down and b < y + high:
+                misses.append('the zones "%s" and "%s" overlap, so what stands there is in both'
+                              % (z["name"], o["name"]))
     left, top, wide, high = m["canvas"]
-    drawn = [(what, box) for what, box, _ in texts]  # a stop is held by its zone, below
+    drawn = [(what, box) for what, box, _ in texts]  # a stop is held by its zone, above
     for z in m["zones"]:
         x, y, across, down = z["box"]
         drawn.append(('the zone "%s"' % z["name"], (x, y, x + across, y + down)))
@@ -787,7 +814,7 @@ def layout_misses(m):
     # a plate may ride its own line; nothing else written may touch any line
     for what, box, whose in texts:
         for lid in dict.fromkeys(r["line"] for r in routes):
-            if whose != lid and any(apart(p, q, box) < LINE_WIDTH / 2 + CLEAR - 1
+            if whose != lid and any(apart(p, q, box) < LINE_WIDTH / 2 + HALO
                                     for r, segs in zip(routes, runs) if r["line"] == lid
                                     for p, q in segs):
                 misses.append("%s sits on the line %s" % (what, line_name[lid]))
@@ -798,11 +825,6 @@ def layout_misses(m):
                 misses.append("the stop %s sits on the line %s, which does not call there%s"
                               % (sid, line_name[r["line"]],
                                  " on that branch" if r["line"] in lines_through(m)[sid] else ""))
-        x, y, wide, high = next(z["box"] for z in m["zones"] if z["id"] == s["zone"])
-        parts = [mark(sid), names[sid]["box"]]
-        if (min(b[0] for b in parts) < x or min(b[1] for b in parts) < y
-                or max(b[2] for b in parts) > x + wide or max(b[3] for b in parts) > y + high):
-            misses.append("the stop %s, with its name, is not inside its zone %s" % (sid, s["zone"]))
 
     crossings = []
     for i, r in enumerate(routes):

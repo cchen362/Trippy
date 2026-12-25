@@ -142,7 +142,7 @@
       "files": ["backend/src/db/"],
       "checks": ["backend/tests/migration*"] },
 
-    "rates": { "name": "Exchange rates", "zone": "services", "at": [740, 66], "label": "n",
+    "rates": { "name": "Exchange rates", "zone": "services", "at": [740, 72], "label": "n",
       "blurb": "A free public list of rates for each date. A rate is asked for once and kept.",
       "files": ["backend/src/services/fx.js"] },
     "search": { "name": "Flight & place search", "zone": "services", "at": [860, 122], "label": "n",
@@ -223,7 +223,7 @@
       "files": ["backend/src/services/copilotProposals.js"],
       "checks": ["backend/tests/copilotProposals.test.js"] },
 
-    "discoverydesk": { "name": "Discovery desk", "zone": "app", "at": [564, 935], "label": "s",
+    "discoverydesk": { "name": "Discovery desk", "zone": "app", "at": [580, 935], "label": "s",
       "blurb": "Serves a city's ideas from the store when they are complete and under a week old, and asks for new ones otherwise. A new trip's cities are prepared before you look.",
       "files": ["backend/src/routes/discovery.js", "backend/src/services/discoveryPrewarm.js"],
       "checks": ["backend/tests/discovery.test.js", "backend/tests/discoveryPrewarm.test.js", "backend/tests/discoveryFreshRequeue.test.js"] },
