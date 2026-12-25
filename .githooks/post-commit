@@ -1,0 +1,4 @@
+#!/bin/sh
+# Redraws docs/map/index.html, so the copy on this PC matches the branch it is on.
+# The work is in ops/map/hooks/post-commit, one file for all three moments (docs/ENGINEERING.md, "The Map").
+exec sh "$(git rev-parse --show-toplevel)/ops/map/hooks/post-commit"

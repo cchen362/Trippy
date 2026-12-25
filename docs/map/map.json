@@ -1,0 +1,321 @@
+{
+  "title": "Trippy, the map",
+  "intro": "Each line is something that travels through Trippy. Each band is where that part runs. A pill is where journeys meet; a filled stop is where one ends.",
+  "canvas": [10, 20, 2030, 1115],
+  "crossings": 9,
+
+  "theme": {
+    "css": "frontend/src/index.css",
+    "block": ":root",
+    "tokens": {
+      "ground": "--ink-deep", "surface": "--ink-mid", "raised": "--ink-surface", "ink": "--cream",
+      "muted": "--cream-dim", "rule": "--ink-border-strong", "accent": "--gold"
+    },
+    "fonts": {
+      "display": { "family": "Playfair Display", "fallback": "Georgia, serif", "weight": "400 900", "file": "docs/map/fonts/playfair-display-italic.woff2" },
+      "body": { "family": "Cormorant Garamond", "fallback": "Georgia, serif", "weight": "300 700", "fit": 0.9, "file": "docs/map/fonts/cormorant-garamond.woff2" },
+      "mono": { "family": "DM Mono", "fallback": "Consolas, monospace", "weight": "400 500", "file": "docs/map/fonts/dm-mono-400.woff2" }
+    }
+  },
+
+  "symbol": {
+    "name": "Claude",
+    "key": "Asks Claude, which is off while AI is paused",
+    "panel": "Asks Claude. Paid per call, and left out while AI is paused."
+  },
+  "dashed": { "key": "Dotted: a guard, not a journey of yours" },
+
+  "decisions": {
+    "marker": "(?<![\\w-])D-\\d{2}-\\d+(?!\\d)|\\bPlan \\d+[A-Z]?(?: Wave \\d+)? [DGP]\\d+(?!\\d)"
+  },
+
+  "check_commands": [
+    { "files": "backend/tests/live/*", "run": "LIVE_ANTHROPIC=1 npx vitest run tests/live (from backend/; paid)" },
+    { "files": "backend/tests/*", "run": "npx vitest run {name} (from backend/)" },
+    { "files": "frontend/src/*", "run": "npx vitest run {name} (from frontend/)" }
+  ],
+
+  "zones": [
+    { "id": "begin", "name": "Where you begin", "where": "forms on your phone", "box": [20, 30, 220, 1095] },
+    { "id": "beside", "name": "Beside the app", "where": "on the same server", "box": [260, 30, 220, 180] },
+    { "id": "assistants", "name": "Your assistants", "where": "programs outside Trippy", "box": [260, 650, 220, 130] },
+    { "id": "services", "name": "Other companies", "where": "services Trippy asks", "box": [500, 30, 1230, 120] },
+    { "id": "app", "name": "The app", "where": "one program on your server", "box": [500, 165, 1230, 960] },
+    { "id": "screens", "name": "Your screens", "where": "where you see the result", "box": [1750, 30, 280, 1095] }
+  ],
+
+  "lines": [
+    { "id": "booking", "name": "Booking", "color": "sky", "plate": [330, 470],
+      "story": "A ticket or confirmation, read or typed in, becomes a card, a place in your day and a list of conditions.",
+      "branches": [
+        ["addbooking", "reader", "bookingdesk", "logistics"],
+        ["addbooking", [210, 470], [310, 370], [790, 370], [860, 300], "search", "bookingdesk"],
+        ["bookingdesk", "stopdesk", "plan"],
+        ["bookingdesk", "documents:dh", "docreader", "today"]
+      ] },
+    { "id": "place", "name": "Place", "color": "green", "plate": [330, 320],
+      "story": "A place you add yourself gets a pin, a photo and a spot on the map.",
+      "branches": [
+        ["addplace", "search", "stopdesk", "placefinder:dh", "unsplash", "plan"],
+        ["stopdesk", "mapmaker:dh", "map"]
+      ] },
+    { "id": "discovery", "name": "Discovery", "color": "yellow", "plate": [330, 935],
+      "story": "A city on your trip becomes ideas worth your time, each one checked to be a real place.",
+      "branches": [
+        ["newtrip", "discoverydesk", "ideawriter", "catalogue", "discovery"],
+        ["catalogue", "checker:dh", "discovery"]
+      ] },
+    { "id": "copilot", "name": "Co-pilot", "color": "violet", "plate": [330, 865],
+      "story": "You ask about your trip and get an answer, or a change that waits for your tap.",
+      "branches": [
+        ["ask", "turn", "checkup", "copilot"],
+        ["turn", "proposal:dh", "rules", "stopdesk", "plan"]
+      ] },
+    { "id": "assistant", "name": "Assistant", "color": "orange", "plate": [520, 735],
+      "story": "Another assistant hands Trippy bookings and stops, and nothing is saved before you have seen a preview.",
+      "branches": [
+        ["helper", "door", "preview", "apply", "bookingdesk", "logistics"],
+        ["apply", "rules", "stopdesk", "plan"]
+      ] },
+    { "id": "money", "name": "Money", "color": "teal", "plate": [330, 255],
+      "story": "Something you paid is written down, shared out and added up in one currency.",
+      "branches": [
+        ["addexpense", "expensebook", "rates", "expenses"]
+      ] },
+    { "id": "sharing", "name": "Sharing", "color": "pink", "plate": [330, 1045],
+      "story": "You give the trip to someone else: a link anyone can read, or a companion who can edit.",
+      "branches": [
+        ["sharewindow", "sharemaker", "shared"],
+        ["sharewindow", [210, 1045], [260, 1095], "companions", "trips"]
+      ] },
+    { "id": "pause", "name": "AI pause", "color": "chalk", "plate": [600, 610], "dashed": true,
+      "story": "Your trip's dates decide when AI must switch off, because Claude is not offered everywhere you travel.",
+      "branches": [
+        ["newtrip", [245, 820], [245, 640], [275, 610], "pause", "account"],
+        ["bookingdesk", "pause"]
+      ] }
+  ],
+
+  "stops": {
+    "addexpense": { "name": "Add an expense", "zone": "begin", "at": [130, 255], "label": "n",
+      "blurb": "The form where you write down what you paid, in which currency and who owes a share. A booking's cost opens the same form.",
+      "files": ["frontend/src/components/expenses/ExpenseSheet.jsx", "frontend/src/components/expenses/CurrencyChip.jsx", "frontend/src/components/expenses/bookingCostDefaults.js", "frontend/src/components/expenses/categoryMeta.js", "frontend/src/utils/owedNames.js", "frontend/src/utils/currency.js"],
+      "checks": ["frontend/src/components/expenses/ExpenseSheet.test.jsx", "frontend/src/utils/currency.test.js"] },
+    "addplace": { "name": "Add a place", "zone": "begin", "at": [130, 320], "label": "s",
+      "blurb": "Where a place enters a day: you search for it, type it, or pick a day for an idea from Discovery.",
+      "files": ["frontend/src/components/timeline/AddPlaceModal.jsx", "frontend/src/components/discovery/DayPicker.jsx", "frontend/src/hooks/useStops.js", "frontend/src/services/stopsApi.js"],
+      "checks": ["frontend/src/components/timeline/AddPlaceModal.test.jsx", "frontend/src/hooks/useStops.test.jsx"] },
+    "addbooking": { "name": "Add a booking", "zone": "begin", "at": [130, 470], "label": "s",
+      "blurb": "You paste a confirmation, attach a screenshot or PDF, or type the booking in. What was read comes back here for you to correct, and nothing is saved until you confirm.",
+      "files": ["frontend/src/components/import/", "frontend/src/components/logistics/AddBookingModal.jsx", "frontend/src/components/logistics/CityInput.jsx", "frontend/src/components/logistics/bookingForm.js", "frontend/src/services/importApi.js", "frontend/src/services/bookingPayload.js", "frontend/src/utils/bookingDetails.js"],
+      "checks": ["frontend/src/components/import/*.test.jsx", "frontend/src/components/logistics/CityInput.test.jsx", "frontend/src/components/logistics/bookingForm.test.js", "frontend/src/utils/bookingDetails.test.js"] },
+    "ask": { "name": "Your question", "zone": "begin", "at": [130, 865], "label": "n",
+      "blurb": "The gold button and what you type. The screen and day you are looking at go along with the question, so \"here\" and \"tonight\" mean what you mean.",
+      "files": ["frontend/src/components/copilot/CopilotFab.jsx", "frontend/src/hooks/useCopilot.js", "frontend/src/services/copilotApi.js", "frontend/src/utils/copilotContext.js", "frontend/src/utils/copilotSeeds.js"],
+      "checks": ["frontend/src/hooks/useCopilot.test.js", "frontend/src/services/copilotApi.test.js", "frontend/src/utils/copilotContext.test.js", "frontend/src/utils/copilotSeeds.test.js"] },
+    "newtrip": { "name": "New trip", "zone": "begin", "at": [130, 935], "label": "s",
+      "blurb": "Where a trip gets its name, dates and cities, and where you change them later. It shows the days AI will pause before you save.",
+      "files": ["frontend/src/components/trips/NewTripModal.jsx", "frontend/src/components/trips/EditTripModal.jsx", "frontend/src/components/trips/DestinationChipPicker.jsx", "frontend/src/components/trips/InterestTagPicker.jsx", "frontend/src/hooks/useAiPausePreview.js"],
+      "checks": ["frontend/src/components/trips/NewTripModal.test.jsx", "frontend/src/components/trips/EditTripModal.test.jsx", "frontend/src/components/trips/DestinationChipPicker.test.jsx"] },
+    "sharewindow": { "name": "Share window", "zone": "begin", "at": [130, 1045], "label": "s",
+      "blurb": "Make or withdraw a public link, and add or remove the people who may edit.",
+      "files": ["frontend/src/components/collaboration/", "frontend/src/hooks/useCollaboration.js"] },
+
+    "helper": { "name": "Your assistant", "zone": "assistants", "at": [370, 735], "label": "s",
+      "blurb": "Claude Code, Codex or Edward, signed in with a token you made in Account. It reads the ticket itself; Trippy only checks what it is given." },
+
+    "frontdoor": { "name": "Front door", "zone": "beside", "at": [300, 122], "label": "e", "place": true,
+      "blurb": "The tunnel from the internet, the server's start and stop, sign-in, and the shell every screen loads in, kept on your phone for when there is no signal. Every request passes here, so it is drawn as a place and not as a line.",
+      "files": [
+        "docker-compose.yml", "Dockerfile", "backend/package.json", "backend/src/index.js", "backend/src/config.js", "backend/src/shutdown.js",
+        "backend/src/middleware/auth.js", "backend/src/middleware/errorHandler.js", "backend/src/middleware/rateLimit.js", "backend/src/routes/auth.js", "backend/src/routes/health.js", "backend/src/services/auth.js",
+        "frontend/package.json", "frontend/index.html", "frontend/vite.config.js", "frontend/tailwind.config.js", "frontend/public/",
+        "frontend/src/main.jsx", "frontend/src/App.jsx", "frontend/src/index.css", "frontend/src/pages/LoginPage.jsx", "frontend/src/pages/SetupPage.jsx", "frontend/src/context/AuthContext.jsx",
+        "frontend/src/components/common/", "frontend/src/components/shell/", "frontend/src/components/nav/", "frontend/src/hooks/useMediaQuery.js", "frontend/src/services/api.js", "frontend/src/utils/apiError.js"
+      ],
+      "checks": [
+        "backend/tests/auth.test.js", "frontend/src/App.routes.test.jsx", "frontend/src/fieldTextFloor.test.js", "frontend/src/context/AuthContext.test.jsx",
+        "frontend/src/components/common/RouteScroll.test.jsx", "frontend/src/components/shell/ModalShell.test.jsx", "frontend/src/services/api.test.js", "frontend/src/utils/apiError.test.js"
+      ] },
+    "database": { "name": "Database", "zone": "beside", "at": [300, 172], "label": "e", "place": true,
+      "blurb": "One SQLite file on the server, backed up every night. Nearly every stop reads or writes it. Its shape only changes by adding a numbered step, never by editing an old one.",
+      "files": ["backend/src/db/"],
+      "checks": ["backend/tests/migration*"] },
+
+    "rates": { "name": "Exchange rates", "zone": "services", "at": [740, 66], "label": "n",
+      "blurb": "A free public list of rates for each date. A rate is asked for once and kept.",
+      "files": ["backend/src/services/fx.js"] },
+    "search": { "name": "Flight & place search", "zone": "services", "at": [860, 122], "label": "n",
+      "blurb": "Google finds hotels, places and cities as you type. AeroDataBox fills in a flight from its number, and Today asks it for the flight's status when you tap.",
+      "files": ["backend/src/services/lookups.js", "backend/src/routes/lookups.js"],
+      "checks": ["backend/tests/lookups.test.js"] },
+    "claude": { "name": "Claude", "zone": "services", "at": [1190, 122], "label": "e", "place": true,
+      "blurb": "The one door to Claude, which first asks whether AI is paused for the person. Every stop with a diamond goes through it, so it is drawn as a place and not as a line. The bench that measures a new model before a switch lives here too.",
+      "files": ["backend/src/services/claude.js", "backend/scripts/modelEval/"],
+      "checks": ["backend/tests/claude.test.js", "backend/tests/live/anthropic.live.test.js"] },
+    "unsplash": { "name": "Unsplash", "zone": "services", "at": [1400, 122], "label": "n",
+      "blurb": "Where a place's photo comes from. The choice is stored with its credit, so it is never looked up twice.",
+      "files": ["backend/src/services/unsplash.js", "frontend/src/services/unsplashService.js"] },
+
+    "expensebook": { "name": "Expense book", "zone": "app", "at": [700, 255], "label": "nw",
+      "blurb": "Keeps each expense and who owes what, and works out the totals in the trip's own currency.",
+      "files": ["backend/src/services/expenses.js", "backend/src/routes/expenses.js", "backend/src/utils/currency.js"],
+      "checks": ["backend/tests/expenses.test.js"] },
+    "reader": { "name": "Booking reader", "zone": "app", "at": [640, 470], "label": "s", "symbol": true,
+      "blurb": "Keeps the files you sent, reads the bookings out of them and warns about one you already have. The files stay attached to the bookings they belong to.",
+      "files": ["backend/src/services/importer.js", "backend/src/routes/imports.js"],
+      "checks": ["backend/tests/importer.test.js"] },
+    "bookingdesk": { "name": "Booking desk", "zone": "app", "at": [960, 470], "label": "nw",
+      "blurb": "Saves, changes and deletes a booking, whoever sent it. A booking has its own stop in the day, kept in step from here.",
+      "files": ["backend/src/services/bookings.js", "backend/src/routes/bookings.js", "backend/src/services/bookingDetails.js", "backend/src/services/airlines.js", "backend/src/utils/airlines.json", "backend/scripts/generateAirlineTable.mjs"],
+      "checks": ["backend/tests/bookings.test.js", "backend/tests/bookingDetails.test.js"] },
+    "documents": { "name": "Documents", "zone": "app", "at": [1240, 550], "label": "s",
+      "blurb": "Tickets and vouchers kept with their booking, private to the people on the trip. An assistant hands its file in here too, with a pass that works once.",
+      "files": ["backend/src/services/attachments.js", "backend/src/services/documents.js", "backend/src/services/mcp/uploads.js"],
+      "checks": ["backend/tests/attachments.test.js", "backend/tests/documents.test.js", "backend/tests/mcpUploads.test.js"] },
+    "docreader": { "name": "Document reader", "zone": "app", "at": [1450, 550], "label": "s", "symbol": true,
+      "blurb": "Reads each document once for what you must know: free cancellation until when, check-in from when. Every fact carries the words it came from. Logistics shows them on the card, Today when they are due.",
+      "files": ["backend/src/services/documentFacts.js", "backend/src/services/documentText.js", "backend/src/services/factZone.js"],
+      "checks": ["backend/tests/documentFacts*", "backend/tests/documentText.test.js", "backend/tests/factZone.test.js"] },
+    "stopdesk": { "name": "Stop desk", "zone": "app", "at": [1120, 330], "label": "w", "symbol": true,
+      "blurb": "Writes every stop in your days, whoever asked for it, and gives it a pin and a photo the same way each time. A pin or photo you chose yourself is never replaced.",
+      "files": ["backend/src/services/stops.js", "backend/src/routes/stops.js"],
+      "checks": ["backend/tests/arrivalPins.test.js", "backend/tests/bookingStopLock.test.js", "backend/tests/bookingStopSplit.test.js", "backend/tests/stopTick.test.js", "backend/tests/stopTimeUpdate.test.js"] },
+    "placefinder": { "name": "Place finder", "zone": "app", "at": [1240, 250], "label": "s",
+      "blurb": "Turns a name into a point on the map. It asks OpenStreetMap first and Google only when that fails, remembers the answer, and leaves a stop without a pin rather than guess.",
+      "files": ["backend/src/services/placeResolver.js", "backend/src/services/coordinates.js", "backend/src/utils/geoIdentity.js", "backend/src/utils/googlePlaceIdentity.js"],
+      "checks": ["backend/tests/placeResolver.test.js", "backend/tests/locationIntegration.test.js", "backend/tests/geoIdentity.test.js", "backend/tests/googlePlaceIdentity.test.js"] },
+    "mapmaker": { "name": "Map maker", "zone": "app", "at": [1330, 410], "label": "n",
+      "blurb": "Lines up a day's stops and picks the map for the country: Amap in mainland China, whose coordinates are shifted, and MapTiler or OpenStreetMap elsewhere.",
+      "files": ["backend/src/services/mapData.js", "backend/src/services/mapConfig.js", "backend/src/routes/map.js"],
+      "checks": ["backend/tests/map.test.js"] },
+    "pause": { "name": "AI pause", "zone": "app", "at": [860, 610], "label": "s",
+      "blurb": "Works out, from the trip's days and flights, when you are somewhere Claude is not offered. AI stops for those dates and comes back only when you say so. Everything that is not AI keeps working.",
+      "files": ["backend/src/services/aiAccess.js", "backend/src/routes/ai.js", "backend/src/utils/unsupportedAirports.json", "backend/scripts/generateUnsupportedAirports.mjs"],
+      "checks": ["backend/tests/aiAccess.test.js", "backend/tests/aiRegionLock.test.js"] },
+
+    "door": { "name": "Assistants' door", "zone": "app", "at": [640, 735], "label": "s",
+      "blurb": "Checks the assistant's token and what it may do, and offers it a short list of tools. Nothing behind this door asks Claude: the assistant does its own reading.",
+      "files": ["backend/src/routes/mcp.js", "backend/src/services/mcp/server.js", "backend/src/services/mcp/tools.js", "backend/src/services/mcp/log.js", "backend/src/services/integrationTokens.js", "backend/src/routes/integrations.js"],
+      "checks": ["backend/tests/mcpTools.test.js", "backend/tests/mcpTokens.test.js", "backend/tests/mcpLog.test.js", "backend/tests/mcpClient.e2e.test.js", "backend/tests/mcpCostBoundary.test.js"] },
+    "preview": { "name": "Preview", "zone": "app", "at": [800, 735], "label": "s",
+      "blurb": "Checks what the assistant sent and says what would change. It is kept for 30 minutes and changes nothing by itself.",
+      "files": ["backend/src/services/mcp/drafts.js", "backend/src/services/mcp/itineraryDraft.js", "backend/src/services/mcp/prepareDelete.js", "backend/src/services/mcp/validate.js"],
+      "checks": ["backend/tests/mcpDrafts.test.js", "backend/tests/mcpItineraryDraft.test.js", "backend/tests/mcpBookingDetails.test.js"] },
+    "apply": { "name": "Apply", "zone": "app", "at": [960, 735], "label": "s",
+      "blurb": "Carries out a confirmed preview, all of it or none of it. It refuses when the trip changed in between.",
+      "files": ["backend/src/services/mcp/apply.js"] },
+    "rules": { "name": "Itinerary rules", "zone": "app", "at": [1120, 735], "label": "e",
+      "blurb": "The same rules for the co-pilot and for an assistant: what may be added, moved or removed, and what you would lose. A booking's own stop cannot be touched from here.",
+      "files": ["backend/src/services/itineraryOps.js"],
+      "checks": ["backend/tests/itineraryOps.test.js"] },
+
+    "turn": { "name": "Co-pilot turn", "zone": "app", "at": [640, 865], "label": "s", "symbol": true,
+      "blurb": "One question and its answer: gathers the conversation and the trip, streams the reply, and keeps it even when you stop it half-way.",
+      "files": ["backend/src/routes/copilot.js", "backend/src/services/copilotMessages.js"],
+      "checks": ["backend/tests/copilot.test.js"] },
+    "checkup": { "name": "Trip check-up", "zone": "app", "at": [1240, 865], "label": "s",
+      "blurb": "What the co-pilot may look up before it answers: stored Discovery ideas, and plain checks of the trip such as a night with no hotel.",
+      "files": ["backend/src/services/copilotTools.js", "backend/src/services/copilotGrounding.js", "backend/src/services/tripHealth.js"],
+      "checks": ["backend/tests/copilotTools.test.js", "backend/tests/copilotGrounding.test.js", "backend/tests/tripHealth.test.js"] },
+    "proposal": { "name": "Proposal", "zone": "app", "at": [860, 805], "label": "s",
+      "blurb": "A change the co-pilot suggests waits here for your tap. It applies as one piece, and not at all if the trip has changed since.",
+      "files": ["backend/src/services/copilotProposals.js"],
+      "checks": ["backend/tests/copilotProposals.test.js"] },
+
+    "discoverydesk": { "name": "Discovery desk", "zone": "app", "at": [560, 935], "label": "s",
+      "blurb": "Serves a city's ideas from the store when they are complete and under a week old, and asks for new ones otherwise. A new trip's cities are prepared before you look.",
+      "files": ["backend/src/routes/discovery.js", "backend/src/services/discoveryPrewarm.js"],
+      "checks": ["backend/tests/discovery.test.js", "backend/tests/discoveryPrewarm.test.js", "backend/tests/discoveryFreshRequeue.test.js"] },
+    "ideawriter": { "name": "Idea writer", "zone": "app", "at": [760, 935], "label": "s", "symbol": true,
+      "blurb": "Has eight kinds of places written for a city, once at a time per city, and folds near-duplicates together.",
+      "files": ["backend/src/services/discoveryGeneration.js", "backend/src/services/discoveryAdjacency.js"],
+      "checks": ["backend/tests/discoveryGeneration.test.js", "backend/tests/discoveryAdjacency.test.js"] },
+    "catalogue": { "name": "Catalogue", "zone": "app", "at": [1000, 935], "label": "n",
+      "blurb": "The ideas for each city, shared by every trip that goes there and put in order for this one.",
+      "files": ["backend/src/db/discoveryCatalogue.js", "backend/src/services/discoveryRank.js"],
+      "checks": ["backend/tests/discoveryCatalogue.test.js", "backend/tests/discoveryRank.test.js"] },
+    "checker": { "name": "Place checker", "zone": "app", "at": [1240, 985], "label": "s",
+      "blurb": "Asks the place finder, in the background and within a daily limit, whether each idea is a real place in that city. Only then does it say \"Verified\".",
+      "files": ["backend/src/services/discoveryVerify.js", "backend/scripts/discoveryReverify.js"],
+      "checks": ["backend/tests/discoveryVerify.test.js"] },
+
+    "sharemaker": { "name": "Shared page maker", "zone": "app", "at": [640, 1045], "label": "n",
+      "blurb": "Builds what a visitor may see from a written list of fields. References, seats, documents and expenses are not on it.",
+      "files": ["backend/src/services/share.js", "backend/src/routes/share.js"],
+      "checks": ["backend/tests/sharePrivacy.test.js"] },
+    "companions": { "name": "Companions", "zone": "app", "at": [860, 1095], "label": "n",
+      "blurb": "The people who may open and edit the trip with you.",
+      "files": ["backend/src/services/collaboration.js", "backend/src/routes/collaboration.js"],
+      "checks": ["backend/tests/collaboration.test.js"] },
+
+    "trip": { "name": "The trip itself", "zone": "app", "at": [1450, 735], "label": "e", "place": true,
+      "blurb": "The trip as every screen reads it: its days, which city each day belongs to, which flights make one journey, and who may see it. Opening a screen reads all of it, so it is drawn as a place and not as a line.",
+      "files": [
+        "backend/src/services/trips.js", "backend/src/services/journeys.js", "backend/src/services/dayZone.js", "backend/src/routes/trips.js", "backend/src/routes/days.js", "backend/src/middleware/tripAccess.js",
+        "backend/src/utils/countries.js", "backend/src/utils/wallClock.js", "backend/src/utils/airports.js", "backend/src/utils/airportCoordinates.json", "backend/scripts/generateAirportCoordinates.mjs",
+        "frontend/src/pages/TripPage.jsx", "frontend/src/pages/TripIndexRedirect.jsx", "frontend/src/hooks/useTrip.js", "frontend/src/services/tripsApi.js",
+        "frontend/src/utils/date.js", "frontend/src/utils/dayGeo.js", "frontend/src/utils/geoIdentity.js", "frontend/src/utils/airports.js", "frontend/src/utils/airportCoordinates.json"
+      ],
+      "checks": [
+        "backend/tests/trips.test.js", "backend/tests/journeys.test.js", "backend/tests/dayZone.test.js", "backend/tests/countries.test.js", "backend/tests/wallClock.test.js", "backend/tests/airports.test.js", "backend/tests/geographyBackfill.test.js",
+        "frontend/src/pages/TripPage.test.jsx", "frontend/src/hooks/useTrip.test.js", "frontend/src/utils/date.test.js", "frontend/src/utils/dayGeo.test.js", "frontend/src/utils/geoIdentity.test.js", "frontend/src/utils/airports.test.js", "frontend/src/utils/airportCoordinates.test.js"
+      ] },
+
+    "expenses": { "name": "Expenses", "zone": "screens", "at": [1820, 150], "label": "e",
+      "blurb": "What the trip has cost, by whom, and what is still owed.",
+      "files": ["frontend/src/pages/ExpensesTab.jsx", "frontend/src/components/expenses/", "frontend/src/hooks/useExpenses.js", "frontend/src/services/expensesApi.js"],
+      "checks": ["frontend/src/components/expenses/*.test.jsx"] },
+    "plan": { "name": "Plan", "zone": "screens", "at": [1820, 330], "label": "e",
+      "blurb": "Your days, one at a time: every stop in order, with its time, note and photo, and flights as a line between them.",
+      "files": ["frontend/src/pages/PlanTab.jsx", "frontend/src/components/timeline/", "frontend/src/utils/noteLinks.js"],
+      "checks": ["frontend/src/pages/PlanTab*.test.jsx", "frontend/src/components/timeline/*.test.js*", "frontend/src/utils/noteLinks.test.js"] },
+    "map": { "name": "Map", "zone": "screens", "at": [1820, 410], "label": "e",
+      "blurb": "The day on a map, in order. You can move a wrong pin here, or open a stop in the maps app that works in that country.",
+      "files": ["frontend/src/pages/MapTab.jsx", "frontend/src/components/map/", "frontend/src/hooks/useMapData.js", "frontend/src/services/mapApi.js", "frontend/src/utils/coordinates.js", "frontend/src/utils/deepLink.js", "frontend/src/utils/deepLinkTarget.js"],
+      "checks": ["frontend/src/components/map/TripMap.test.jsx", "frontend/src/utils/coordinates.test.js", "frontend/src/utils/deepLink.test.js", "frontend/src/utils/deepLinkTarget.test.js"] },
+    "logistics": { "name": "Logistics", "zone": "screens", "at": [1820, 470], "label": "e",
+      "blurb": "Every flight, train, hotel and ticket as a card. Open one for its details, conditions, documents and costs.",
+      "files": ["frontend/src/pages/LogisticsTab.jsx", "frontend/src/components/logistics/", "frontend/src/components/documents/", "frontend/src/hooks/useBookings.js", "frontend/src/hooks/useDocumentFacts.js", "frontend/src/services/bookingsApi.js", "frontend/src/services/factsApi.js"],
+      "checks": ["frontend/src/pages/LogisticsTab*.test.jsx", "frontend/src/components/logistics/*.test.js*", "frontend/src/components/documents/DocumentViewer.test.jsx", "frontend/src/hooks/useBookings.test.jsx", "frontend/src/hooks/useDocumentFacts.test.js"] },
+    "today": { "name": "Today", "zone": "screens", "at": [1820, 550], "label": "e",
+      "blurb": "While you travel: what is now, what is next at a fixed time, what is due, and where you sleep. It keeps the trip's clock, not your phone's.",
+      "files": ["frontend/src/pages/TodayTab.jsx", "frontend/src/components/today/", "frontend/src/hooks/useMapConfig.js", "frontend/src/utils/todayClock.js", "frontend/src/utils/todayModel.js"],
+      "checks": ["frontend/src/pages/TodayTab.test.jsx", "frontend/src/components/today/*.test.js*", "frontend/src/utils/todayClock.test.js", "frontend/src/utils/todayModel.test.js"] },
+    "account": { "name": "Account", "zone": "screens", "at": [1820, 610], "label": "e",
+      "blurb": "Whether AI is on for you, the notice when it pauses, and the button that turns it back on. Tokens for your assistants and the invite code are here too.",
+      "files": ["frontend/src/components/common/UserAccountButton.jsx", "frontend/src/components/ai/", "frontend/src/components/admin/", "frontend/src/components/integrations/", "frontend/src/context/AiStatusContext.jsx", "frontend/src/hooks/useWhenAiReturns.js", "frontend/src/services/aiApi.js", "frontend/src/services/integrationsApi.js", "frontend/src/utils/aiStatusText.js"],
+      "checks": ["frontend/src/components/common/UserAccountButton.test.jsx", "frontend/src/components/ai/AiPrompts.test.jsx", "frontend/src/components/integrations/IntegrationsPanel.test.jsx", "frontend/src/context/AiStatusContext.test.jsx", "frontend/src/utils/aiStatusText.test.js"] },
+    "copilot": { "name": "Co-pilot", "zone": "screens", "at": [1820, 865], "label": "e",
+      "blurb": "The sheet where the answer appears, and the card that shows a proposed change before you apply it.",
+      "files": ["frontend/src/components/copilot/"],
+      "checks": ["frontend/src/components/copilot/*.test.jsx"] },
+    "discovery": { "name": "Discovery", "zone": "screens", "at": [1820, 935], "label": "e",
+      "blurb": "Ideas for the city in eight kinds, opened from Plan. Adding one to a day starts the Place line.",
+      "files": ["frontend/src/components/discovery/", "frontend/src/hooks/useDiscovery.js", "frontend/src/services/discoveryApi.js", "frontend/src/utils/placeNames.js"],
+      "checks": ["frontend/src/components/discovery/*.test.jsx", "frontend/src/hooks/useDiscovery.test.js", "frontend/src/utils/placeNames.test.js"] },
+    "shared": { "name": "Shared page", "zone": "screens", "at": [1820, 1045], "label": "e",
+      "blurb": "What someone with the link sees, without an account: the trip by city, one day open at a time, and nothing to edit.",
+      "files": ["frontend/src/pages/ShareViewPage.jsx", "frontend/src/components/share/"],
+      "checks": ["frontend/src/pages/ShareViewPage.test.jsx", "frontend/src/components/share/*.test.js*"] },
+    "trips": { "name": "Trips", "zone": "screens", "at": [1820, 1095], "label": "e",
+      "blurb": "All your trips, each with its route drawn on the cover, and those a companion shared with you.",
+      "files": ["frontend/src/pages/TripsHomePage.jsx", "frontend/src/components/trips/", "frontend/src/utils/tripStatus.js"],
+      "checks": ["frontend/src/pages/TripsHomePage.test.jsx", "frontend/src/components/trips/*.test.jsx"] }
+  },
+
+  "off_map": [
+    { "files": ["docs/superpowers/plans/", "docs/superpowers/reviews/"], "reason": "The numbered plans and the reviews behind them: how each part came to be, not a part." },
+    { "files": ["docs/superpowers/mockups/", "docs/assets/", ".playwright-mcp/"], "reason": "Sketches, screenshots and saved pages from past work." },
+    { "files": ["docs/ENGINEERING.md", "docs/DECISIONS.md", "docs/superpowers/specs/", "docs/ops/", ".agents/", "AGENTS.md", "CLAUDE.md", "README.md"], "reason": "The written guide, the design spec, the decisions ledger, the deploy notes and the pointers to them: read by people and agents, never by Trippy." },
+    { "files": ["docs/map/", "ops/map/"], "reason": "The map itself." },
+    { "files": [".githooks/", ".gitleaks.toml", ".gitattributes", ".gitignore", ".dockerignore", ".env.example", ".claude/launch.json"], "reason": "The repository's own settings and commit checks, and the list of variables a server needs." },
+    { "files": ["backend/package-lock.json", "frontend/package-lock.json", "frontend/postcss.config.js"], "reason": "Which libraries are installed, and a setting of the tool that builds the screens." },
+    { "files": ["backend/vitest.workspace.js", "frontend/vitest.config.js", "backend/tests/setup/", "backend/tests/helpers/", "backend/tests/fixtures/", "backend/scripts/renderDocumentTextFixtures.mjs"], "reason": "What the tests run on: their settings, stand-ins and sample files." },
+    { "files": ["backend/debug-cache.mjs", "backend/debug-stops.mjs", "backend/repair-locations.mjs", "backend/scripts/geoRepairInventory.js"], "reason": "Hand-run looks at the database from early repairs." },
+    { "files": [
+        "backend/scripts/arrivalPinRepair.js", "backend/scripts/bookingDetailsBackfill.js", "backend/scripts/discoveryLegacyRepair.js", "backend/scripts/importFileProvenanceRepair.js", "backend/scripts/refetchCjkBookingEvidence.js",
+        "backend/tests/bookingDetailsBackfill.test.js", "backend/tests/discoveryLegacyRepair.test.js", "backend/tests/importFileProvenanceRepair.test.js", "backend/tests/refetchCjkEvidence.test.js"
+      ], "reason": "One-off scripts, each with the test it was proven by: one repair or backfill for one plan." }
+  ]
+}

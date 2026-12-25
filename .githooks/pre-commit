@@ -1,5 +1,6 @@
 #!/bin/sh
-# Blocks a commit that stages a secret, an email address or a booking reference.
+# Blocks a commit that stages a secret, an email address or a booking reference, and then one that
+# leaves the architecture map out of step with the files it describes.
 # Enable once per clone:
 #   git config core.hooksPath .githooks
 # Install gitleaks: winget install Gitleaks.Gitleaks (Windows) or see
@@ -12,10 +13,15 @@ if ! command -v gitleaks >/dev/null 2>&1; then
   exit 1
 fi
 
-gitleaks git --pre-commit --staged --redact --verbose --no-banner \
-  --config "$(git rev-parse --show-toplevel)/.gitleaks.toml" && exit 0
+root=$(git rev-parse --show-toplevel) || exit 1
 
-echo "pre-commit: commit blocked. Each finding above names its rule, file and line." >&2
-echo "pre-commit: replace a real value with an invented one (DEMO01, name@example.com)." >&2
-echo "pre-commit: see docs/ENGINEERING.md, 'Real booking details and personal information never enter git'." >&2
-exit 1
+# The secrets check runs first and stops the commit by itself; the map is only looked at once it passes.
+if ! gitleaks git --pre-commit --staged --redact --verbose --no-banner --config "$root/.gitleaks.toml"; then
+  echo "pre-commit: commit blocked. Each finding above names its rule, file and line." >&2
+  echo "pre-commit: replace a real value with an invented one (DEMO01, name@example.com)." >&2
+  echo "pre-commit: see docs/ENGINEERING.md, 'Real booking details and personal information never enter git'." >&2
+  exit 1
+fi
+
+# Its answer is this hook's answer (docs/ENGINEERING.md, "The Map").
+exec sh "$root/ops/map/hooks/pre-commit"

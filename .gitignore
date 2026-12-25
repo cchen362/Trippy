@@ -59,3 +59,6 @@ docker-compose.override.yml
 
 # original design brief
 travel-planner-prompt.md 
+
+# The architecture map is drawn from docs/map/map.json by ops/map/build_map.py: generated, never committed
+docs/map/index.html

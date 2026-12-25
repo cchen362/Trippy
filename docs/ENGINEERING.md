@@ -61,7 +61,7 @@ Before adding a new utility, component, or helper — grep for existing ones. Be
 Never swallow errors silently. `console.error` at minimum; throw where appropriate in dev. User-facing errors get a clean message, not a stack trace.
 
 **Secrets never enter git.**
-Keys live only in the ignored `.env` files (production: the server's `~/Trippy/.env`). Every clone runs the gitleaks hooks (`pre-commit` for the staged files, `commit-msg` for the message) — enable them once with `git config core.hooksPath .githooks` (needs `gitleaks` installed). Never bypass it with `--no-verify`; a false positive on a fixed test fake is fixed by narrowing the allowlist in `.gitleaks.toml`, never by skipping the scan. A top-level allowlist there must name its `targetRules`: without them gitleaks 8.30 skips the whole file, which left every test file unscanned until 2026-12-24. After changing the config, stage a planted fake in a test file and see it blocked. Google keys and their restrictions: `docs/ops/google-cloud.md`.
+Keys live only in the ignored `.env` files (production: the server's `~/Trippy/.env`). Every clone runs the gitleaks hooks (`pre-commit` for the staged files, `commit-msg` for the message) — enable them once with `git config core.hooksPath .githooks` (needs `gitleaks` installed). Never bypass it with `--no-verify`; a false positive on a fixed test fake is fixed by narrowing the allowlist in `.gitleaks.toml`, never by skipping the scan. A top-level allowlist there must name its `targetRules`: without them gitleaks 8.30 skips the whole file, which left every test file unscanned until 2026-12-24. After changing the config, stage a planted fake in a test file and see it blocked. Once the secrets check passes, the same `pre-commit` checks the architecture map ("The Map", below). Google keys and their restrictions: `docs/ops/google-cloud.md`.
 
 **Real booking details and personal information never enter git. (Owner rule, set 2026-12-24.)**
 This repository is public, and a pushed commit cannot be taken back: after a history rewrite GitHub still opens the old commits by id until its support team removes them. The rule covers every file, commit message, branch name, pull request and issue, on every branch, pushed or not.
@@ -271,9 +271,25 @@ Directory roles are documented where they live — read `frontend/src/` and `bac
 - Frontend: `cd frontend; npm test` and `npm run build`
 - UI changes: verify the affected flow at 375px and desktop; exercise touch/pointer distinctions where relevant.
 - Migration changes: prove ordered application on a disposable/copy database and keep existing migration files unchanged.
+- Every change: `python ops/map/build_map.py --check` must pass. The commit hook runs it, but only in a clone with `core.hooksPath` set, and git does not run it for a clean merge, a rebase or a cherry-pick ("The Map", below).
 - Documentation changes: run `git diff --check` and verify links/status claims against live files.
 
 Never call work complete from a build alone when behavior, data migration, or a paid external provider is involved.
+
+## The Map
+
+`docs/map/index.html` draws this architecture as a metro map; open it in a browser on a desktop. A line is something that travels through Trippy, a stop is a part of the code, a band is where that part runs. It is drawn from one hand-edited file, `docs/map/map.json`, by `ops/map/build_map.py`. The page is generated and git-ignored, and redraws itself after a commit, merge or checkout. The rulings behind it are in `docs/DECISIONS.md` ("The architecture map").
+
+**Every tracked file is on a stop or on the off-map list with a reason, and a commit that breaks this is refused.** `.githooks/pre-commit` runs the secrets check first, then the map's check on what is staged. When a commit is refused, each line printed names one file or stop:
+
+- **A new file** goes into the `files` of the stop it belongs to, or into `off_map` with a reason when it is no part of a running Trippy. A new test goes into `checks` of the stop it tests. A folder or pattern a stop already claims covers new files by itself.
+- **A deleted or renamed file** is corrected where it is claimed.
+- **A new stop** also needs a place (`at`, `label`). The same check refuses a name on a line, a stop or another name, a stop on a line that does not call there, two lines on top of each other, anything past the edge, and more line crossings than `crossings` allows. Move the stop, its label side or the line's points. Raise the budget only when no route avoids the crossing, and look at the page before committing.
+- **When what a stop does has changed, correct its `blurb` too.** No check can see that.
+
+Stage `docs/map/map.json` and commit again: the hook reads what is staged, not what is on disk. Never pass `--no-verify`; it also skips the secrets check. To check by hand, run `python ops/map/build_map.py --check`; without the flag it draws the page.
+
+`ops/map/` is an unchanged copy of the tool in the owner's Edward repository. Do not edit it here: a fix is made there and copied. Do not run `ops/map/install_hooks.py` in this repository. It copies hooks into `.git/hooks/`, which git does not read here, because `core.hooksPath` is `.githooks`.
 
 ## Recording Decisions
 

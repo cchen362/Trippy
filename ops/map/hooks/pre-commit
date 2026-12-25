@@ -1,0 +1,30 @@
+#!/bin/sh
+# Refuse a commit that would leave the architecture map out of step with the files it describes.
+# Installed in .git/hooks/ by ops/map/install_hooks.py; edit it in ops/map/hooks/, never there.
+# D-074-3: this hook only checks and refuses; it never edits a file or the index. A global core.hooksPath runs its secrets check first and then this file: never set core.hooksPath in the repository, which would switch that check off.
+# The builder is itself taken from the index, so a half-edited copy on disk judges nobody's commit.
+builder=ops/map/build_map.py
+
+refuse() {
+  echo "pre-commit: $1" >&2
+  exit 1
+}
+
+staged=$(git ls-files -- "$builder") || refuse "git could not list the staged files, so the map was not checked."
+if [ -z "$staged" ]; then
+  # a branch from before the map has nothing to check; taking the map's check away is a miss
+  git cat-file -e "HEAD:$builder" 2>/dev/null || exit 0
+  refuse "this commit takes away $builder, which keeps the map true."
+fi
+command -v python >/dev/null 2>&1 ||
+  refuse "python is not on the PATH of this shell, so the map was not checked and nothing was committed."
+
+tmp=$(mktemp -d) || refuse "no temporary folder could be made, so the map was not checked."
+trap 'rm -rf "$tmp"' EXIT
+git checkout-index --prefix="$tmp/" -- "$builder" || refuse "the staged $builder could not be read."
+said=$(python -I "$tmp/$builder" --check --staged 2>&1)
+code=$?
+[ $code -eq 0 ] && exit 0
+printf '%s\n' "$said" >&2
+[ $code -eq 1 ] || refuse "python could not run the map check (exit code $code), so nothing was committed."
+refuse "the map check did not pass, so nothing was committed. Correct docs/map/map.json, stage it and commit again."
