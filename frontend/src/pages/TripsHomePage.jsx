@@ -131,7 +131,7 @@ export default function TripsHomePage() {
                   type="button"
                   onClick={() => setOpen(true)}
                   className="w-full sm:w-auto mt-6 px-6 py-4 rounded-2xl border font-mono text-xs tracking-[0.28em] uppercase"
-                  style={{ borderColor: 'var(--gold-line)', color: 'var(--gold)', background: 'var(--gold-soft)' }}
+                  style={{ borderColor: 'var(--gold-line)', color: 'var(--gold)' }}
                 >
                   + New Trip
                 </button>
@@ -151,7 +151,7 @@ export default function TripsHomePage() {
               type="button"
               onClick={loadTrips}
               className="w-full sm:w-auto px-6 py-4 rounded-2xl border font-mono text-xs tracking-[0.28em] uppercase"
-              style={{ borderColor: 'var(--gold-line)', color: 'var(--gold)', background: 'var(--gold-soft)' }}
+              style={{ borderColor: 'var(--gold-line)', color: 'var(--gold)' }}
             >
               Try again
             </button>

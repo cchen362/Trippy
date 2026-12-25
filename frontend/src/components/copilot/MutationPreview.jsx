@@ -308,8 +308,8 @@ export default function MutationPreview({ proposal, days, onApply, onReject, app
     return (
       <div
         style={{
-          background: '#1c1a17',
-          border: '1px solid rgba(255,255,255,0.08)',
+          background: 'var(--obsidian-surface)',
+          border: '1px solid var(--obsidian-divider)',
           borderRadius: 12,
           padding: '12px 16px',
           marginTop: 8,
@@ -358,8 +358,8 @@ export default function MutationPreview({ proposal, days, onApply, onReject, app
   return (
     <div
       style={{
-        background: '#1c1a17',
-        border: '1px solid rgba(201,168,76,0.2)',
+        background: 'var(--obsidian-surface)',
+        border: '1px solid var(--obsidian-border)',
         borderRadius: 12,
         padding: '14px 16px',
         marginTop: 8,
@@ -407,7 +407,7 @@ export default function MutationPreview({ proposal, days, onApply, onReject, app
           disabled={applying}
           style={{
             flex: 1,
-            background: 'rgba(201,168,76,0.12)',
+            background: 'transparent',
             border: '1px solid rgba(201,168,76,0.5)',
             color: '#c9a84c',
             fontFamily: "'DM Mono', monospace",

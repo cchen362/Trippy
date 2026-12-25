@@ -92,7 +92,10 @@ export default function CopilotMessage({ role, content, isStreaming, authorLabel
   const bubble = (
     <div
       style={{
-        background: isUser ? '#232018' : '#1c1a17',
+        // Owner decision 2026-12-26 (extends D-40-20): both sides are obsidian, told apart by their side,
+        // their corner and the stronger edge on the traveller's own words.
+        background: 'var(--obsidian-surface)',
+        border: `1px solid ${isUser ? 'var(--obsidian-border)' : 'var(--obsidian-divider)'}`,
         color: isUser ? '#f0ead8' : 'rgba(240,234,216,0.85)',
         borderRadius: isUser ? '12px 12px 2px 12px' : '2px 12px 12px 12px',
         padding: '10px 14px',

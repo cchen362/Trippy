@@ -730,8 +730,7 @@ export default function CopilotPanel({ copilot, context, trip, days, bookings, a
         ) : (
           <div
             style={{
-              background: '#1c1a17',
-              borderTop: '1px solid var(--ink-border)',
+              borderTop: '1px solid var(--obsidian-divider)',
               padding: '12px 16px',
               // The open keyboard covers the home indicator; with it closed, the composer
               // stays above it.
@@ -766,10 +765,8 @@ export default function CopilotPanel({ copilot, context, trip, days, bookings, a
               onClick={handleSend}
               disabled={streaming || !inputText.trim()}
               style={{
-                background: streaming || !inputText.trim()
-                  ? 'transparent'
-                  : 'rgba(201,168,76,0.12)',
-                border: '1px solid rgba(201,168,76,0.4)',
+                background: 'transparent',
+                border: `1px solid ${streaming || !inputText.trim() ? 'var(--gold-line)' : 'var(--gold)'}`,
                 borderRadius: '50%',
                 width: 36,
                 height: 36,
@@ -780,7 +777,7 @@ export default function CopilotPanel({ copilot, context, trip, days, bookings, a
                 color: streaming || !inputText.trim() ? 'rgba(201,168,76,0.3)' : '#c9a84c',
                 fontSize: 18,
                 flexShrink: 0,
-                transition: 'background 0.15s, color 0.15s',
+                transition: 'border-color 0.15s, color 0.15s',
               }}
               aria-label="Send message"
             >

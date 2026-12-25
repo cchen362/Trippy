@@ -87,7 +87,6 @@ export default function CollaboratorsPanel({
             style={{
               borderColor: 'var(--gold-line)',
               color: 'var(--gold)',
-              background: 'var(--gold-soft)',
               opacity: saving || !username.trim() ? 0.5 : 1,
             }}
             aria-label="Invite collaborator"

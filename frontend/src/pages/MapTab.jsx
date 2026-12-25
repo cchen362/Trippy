@@ -177,8 +177,8 @@ export default function MapTab() {
   const chipStyle = (active) => ({
     ...chipBaseStyle,
     color: active ? 'var(--ink-deep)' : 'var(--cream-dim)',
-    background: active ? 'var(--gold)' : 'rgba(13,11,9,0.78)',
-    border: active ? '1px solid rgba(13,11,9,0.6)' : '1px solid rgba(240,234,216,0.16)',
+    background: active ? 'var(--gold)' : 'var(--obsidian-surface)',
+    border: active ? '1px solid rgba(13,11,9,0.6)' : '1px solid var(--obsidian-border)',
   });
 
   return (
@@ -271,12 +271,13 @@ export default function MapTab() {
           <div
             style={{
               position: 'absolute',
-              left: 12,
+              // Starts to the right of Leaflet's zoom buttons, which share this corner.
+              left: 56,
               top: 12,
               zIndex: 920,
               display: 'flex',
               gap: 8,
-              maxWidth: 'calc(100% - 24px)',
+              maxWidth: 'calc(100% - 68px)',
               maxHeight: 40,
               overflowX: 'auto',
               overflowY: 'hidden',
@@ -321,11 +322,10 @@ export default function MapTab() {
               flexDirection: 'column',
               gap: 10,
               padding: 12,
-              border: '1px solid rgba(201,168,76,0.32)',
+              border: '1px solid var(--obsidian-border)',
               borderRadius: 8,
-              background: 'rgba(13,11,9,0.9)',
-              boxShadow: '0 18px 44px rgba(0,0,0,0.36)',
-              backdropFilter: 'blur(10px)',
+              background: 'var(--obsidian-surface)',
+              boxShadow: 'var(--shadow-deep)',
             }}
           >
             <div style={{ minWidth: 0 }}>
@@ -412,9 +412,8 @@ export default function MapTab() {
                     marginTop: 6,
                     maxHeight: 180,
                     overflowY: 'auto',
-                    border: '1px solid rgba(240,234,216,0.12)',
+                    border: '1px solid var(--obsidian-border)',
                     borderRadius: 6,
-                    background: 'var(--ink-surface)',
                   }}
                 >
                   {searchResults.slice(0, 6).map((result) => (
@@ -430,7 +429,7 @@ export default function MapTab() {
                         padding: '10px 12px',
                         background: 'transparent',
                         border: 'none',
-                        borderBottom: '1px solid rgba(240,234,216,0.08)',
+                        borderBottom: '1px solid var(--obsidian-divider)',
                         cursor: searching ? 'wait' : 'pointer',
                         opacity: searching ? 0.6 : 1,
                       }}
@@ -516,8 +515,8 @@ export default function MapTab() {
             justifyContent: 'center', pointerEvents: 'none', zIndex: 1000
           }}>
             <div style={{
-              background: 'rgba(28,26,23,0.92)', borderRadius: 8,
-              padding: '16px 24px', border: '1px solid var(--ink-border)',
+              background: 'var(--obsidian-surface)', borderRadius: 8,
+              padding: '16px 24px', border: '1px solid var(--obsidian-border)',
               fontFamily: "'DM Mono', monospace", fontSize: 12,
               color: 'var(--cream-dim)', textAlign: 'center'
             }}>

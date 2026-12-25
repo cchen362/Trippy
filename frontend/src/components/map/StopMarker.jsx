@@ -34,7 +34,7 @@ const actionStyle = {
   marginTop: 7,
   border: '1px solid rgba(201,168,76,0.5)',
   borderRadius: 999,
-  background: 'rgba(201,168,76,0.14)',
+  background: 'transparent',
   color: 'var(--gold)',
   fontFamily: "'DM Mono', monospace",
   fontSize: 10,
@@ -53,7 +53,7 @@ export default function StopMarker({ stop, deepLinkProvider, muted = false, onSt
   return (
     <Marker position={[lat, lng]} icon={icon} opacity={muted ? 0.42 : 1}>
       <Popup>
-        <div style={{ background: '#1c1a17', color: '#f0ead8', minWidth: 160, padding: '8px 0' }}>
+        <div style={{ minWidth: 160 }}>
           <div style={{
             fontFamily: "'DM Mono', monospace",
             fontSize: 10,

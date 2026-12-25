@@ -383,8 +383,7 @@ export default function AddBookingModal({
                 className="px-4 py-2 rounded-full border font-mono text-[11px] tracking-[0.22em] uppercase"
                 style={{
                   color: form.type === type ? 'var(--gold)' : 'var(--cream-mute)',
-                  borderColor: form.type === type ? 'var(--gold-line)' : 'var(--ink-border)',
-                  background: form.type === type ? 'var(--gold-soft)' : 'transparent',
+                  borderColor: form.type === type ? 'var(--gold)' : 'var(--ink-border)',
                   cursor: isEditing ? 'default' : 'pointer',
                 }}
               >

@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 
 // Shared inline error surface — dismissible, styled to match the app's existing
-// error text convention (#e05a5a on ink-surface, DM Mono label + Cormorant Garamond body).
+// error text convention (#e05a5a, DM Mono label + Cormorant Garamond body).
 // Feed it any message string; pass null/undefined to render nothing.
 export default function ErrorBanner({ message, onDismiss, className = '' }) {
   return (

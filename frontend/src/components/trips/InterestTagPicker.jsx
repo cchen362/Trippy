@@ -40,7 +40,6 @@ export default function InterestTagPicker({ selected, onChange }) {
               onClick={() => toggle(tag)}
               className="px-3 py-1.5 rounded-full font-mono text-[11px] tracking-[0.22em] uppercase transition-colors"
               style={{
-                background: 'var(--ink-mid)',
                 border: `1px solid ${active ? 'var(--gold)' : 'var(--ink-border)'}`,
                 color: active ? 'var(--gold)' : 'var(--cream-mute)',
               }}

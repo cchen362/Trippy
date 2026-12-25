@@ -23,7 +23,7 @@ function ReloadFallback({ variant }) {
           type="button"
           onClick={() => window.location.reload()}
           className="font-mono text-xs tracking-[0.28em] uppercase px-6 py-3 rounded-full border"
-          style={{ borderColor: 'var(--gold-line)', color: 'var(--gold)', background: 'var(--gold-soft)' }}
+          style={{ borderColor: 'var(--gold-line)', color: 'var(--gold)' }}
         >
           Reload
         </button>

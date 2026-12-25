@@ -65,7 +65,7 @@ export default function ExpenseList({ expenses, onOpen, currentUserId, bookings 
               </span>
               <span
                 className="w-6 h-6 shrink-0 rounded-full flex items-center justify-center font-mono text-[10px]"
-                style={{ background: 'var(--ink-mid)', color: 'var(--cream-dim)' }}
+                style={{ border: '1px solid var(--ink-border-strong)', color: 'var(--cream-dim)' }}
                 title={expense.payerName}
               >
                 {payerInitial(expense.payerName)}

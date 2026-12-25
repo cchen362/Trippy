@@ -11,7 +11,7 @@ export default function CopilotFab({ onClick, paused = false }) {
         width: 52,
         height: 52,
         borderRadius: '50%',
-        background: '#1c1a17',
+        background: 'var(--obsidian-surface)',
         border: '1.5px solid rgba(201,168,76,0.6)',
         display: 'flex',
         alignItems: 'center',

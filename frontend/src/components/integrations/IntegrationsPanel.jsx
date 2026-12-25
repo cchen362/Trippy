@@ -313,9 +313,8 @@ export default function IntegrationsPanel({ open, onRequestClose }) {
                     onClick={() => setForm((current) => ({ ...current, expiresInDays: opt.value }))}
                     className="rounded-xl border px-3 py-2 font-mono text-[10px] tracking-[0.18em] uppercase"
                     style={{
-                      borderColor: selected ? 'var(--gold-line)' : 'var(--ink-border)',
+                      borderColor: selected ? 'var(--gold)' : 'var(--ink-border)',
                       color: selected ? 'var(--gold)' : 'var(--cream-dim)',
-                      background: selected ? 'var(--gold-soft)' : 'rgba(255,255,255,0.02)',
                     }}
                   >
                     {opt.label}

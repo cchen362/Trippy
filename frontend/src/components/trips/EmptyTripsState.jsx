@@ -51,8 +51,8 @@ export default function EmptyTripsState({ onNewTrip }) {
       className="relative overflow-hidden mb-6"
       style={{
         borderRadius: 'var(--radius-l)',
-        border: '1px solid var(--ink-border-strong)',
-        background: 'var(--ink-satin)',
+        border: '1px solid var(--obsidian-border)',
+        background: 'var(--obsidian-surface)',
         boxShadow: 'var(--shadow-deep)',
       }}
     >
@@ -108,7 +108,7 @@ export default function EmptyTripsState({ onNewTrip }) {
                 type="button"
                 onClick={onNewTrip}
                 className="px-6 py-4 rounded-2xl border font-mono text-xs tracking-[0.28em] uppercase"
-                style={{ borderColor: 'var(--gold-line)', color: 'var(--gold)', background: 'var(--gold-soft)' }}
+                style={{ borderColor: 'var(--gold-line)', color: 'var(--gold)' }}
               >
                 + New Trip
               </button>

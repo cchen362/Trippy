@@ -197,20 +197,22 @@ Trippy makes no Anthropic call on behalf of a person while a trip puts them in a
 
 **The palette is fixed. Do not deviate.** The token *inventory* — read `frontend/src/index.css` `:root` for the values:
 
-- Surfaces: `--ink-deep` (primary background), `--ink-mid` (cards), `--ink-surface` (elevated)
+- Surfaces: `--ink-deep` (primary background), `--ink-mid` (form fields only)
 - Hairlines: `--ink-border` (cream-based, **not** white)
-- Accent: `--gold` (single accent, once per component), `--gold-soft` (gold fill), `--gold-line` (gold border)
+- Accent: `--gold` (single accent, once per component), `--gold-line` (gold border), `--gold-soft` (hover and focus of a list row only, never a resting fill)
 - Text: `--cream` (primary), `--cream-dim` (secondary), `--cream-mute` (muted/label)
-- Route-cover material: `--ink-border-strong`, `--ink-satin`, `--shadow-deep`, `--radius-l`
-- Obsidian booking-card material: `--obsidian-*`, `--foil`
+- Shared edges and depth: `--ink-border-strong`, `--shadow-deep`, `--radius-l`
+- Obsidian material, for every card and panel: `--obsidian-*`, `--foil`
 
 The five alpha tokens (`--ink-border`, `--gold-soft`, `--gold-line`, `--cream-dim`, `--cream-mute`) were reconciled to the revamped values on 2026-07-22; flipping any of them restyles every screen.
 
 **Consume tokens via `var(--token)`, never a baked rgba literal** (this holds for JSX inline styles too — `style={{ color: 'var(--cream-dim)' }}` works). Hardcoding a token's current value forks it: when the token flips, the literal diverges and drifts off-palette. Deliberate one-off alphas that are *not* a shared token (e.g. discovery's local gold ramp, a component's tuned fill/border pairing) may stay literal — but anything serving a shared token's role must reference the token.
 
-**Every sheet wears the obsidian material (Plan 40, D-40-20).** `ModalShell`'s panel takes `--obsidian-surface`, `--obsidian-border` and `--shadow-deep`; its footer is transparent over an `--obsidian-divider` rule. Nothing painted inside a sheet uses `--ink-surface` (it shows as a grey band); form fields stay `--ink-mid`. `--ink-surface` itself is unchanged and stays on small raised pieces outside modals.
+**Every sheet wears the obsidian material (Plan 40, D-40-20).** `ModalShell`'s panel takes `--obsidian-surface`, `--obsidian-border` and `--shadow-deep`; its footer is transparent over an `--obsidian-divider` rule. Nothing painted inside a sheet carries a solid fill of its own (it shows as a grey band); form fields stay `--ink-mid`.
 
 **Discovery wears it too (owner decision 2026-12-26).** Its cards, the Details sheet, the "Add to day" list, the "On the map" rows and the curation manifest take `--obsidian-surface` and `--obsidian-border`. A Discovery card is never given a `transform`: its Details sheet is `position: fixed` inside it, and a transform would trap the sheet in the card. The layout stays Plan 14's.
+
+**So does every other card and panel (owner decision 2026-12-26).** Logistics cards, co-pilot bubbles and proposals, trip cards, the public page's place cards and whatever floats on the map take `--obsidian-surface` and `--obsidian-border`, with no grey band painted over them; `--obsidian-divider` parts their sections. A gold control is an outline with no fill, because a gold wash over near-black reads as olive grey: selected choices take a `--gold` edge, actions `--gold-line`. Only form fields stay `--ink-mid`. See `docs/DECISIONS.md` ("Obsidian everywhere").
 
 **Typography is fixed. Three fonts only:**
 - `Playfair Display` italic — city/place names and section titles only

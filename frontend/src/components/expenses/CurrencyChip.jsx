@@ -52,7 +52,6 @@ export default function CurrencyChip({ value, onChange }) {
                 style={{
                   borderColor: code === value ? 'var(--gold)' : 'var(--ink-border)',
                   color: code === value ? 'var(--gold)' : 'var(--cream-dim)',
-                  background: code === value ? 'rgba(201,168,76,0.08)' : 'transparent',
                 }}
               >
                 {code}

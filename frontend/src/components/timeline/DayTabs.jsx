@@ -15,8 +15,7 @@ export default function DayTabs({ days, activeDayId, onSelect }) {
             onClick={() => onSelect(day.id)}
             className="shrink-0 px-4 py-3 rounded-full border"
             style={{
-              background: isActive ? 'var(--gold-soft)' : 'transparent',
-              borderColor: isActive ? 'var(--gold-line)' : 'var(--ink-border)',
+              borderColor: isActive ? 'var(--gold)' : 'var(--ink-border)',
               color: isActive ? 'var(--gold)' : 'var(--cream-dim)',
             }}
           >

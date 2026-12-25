@@ -82,7 +82,7 @@ export default function DestinationChipPicker({ chips, onChange, lookupCities })
               type="button"
               onClick={() => removeChip(chip.label)}
               className="px-3 py-1.5 rounded-full font-mono text-[11px] tracking-[0.22em] uppercase transition-colors flex items-center gap-2"
-              style={{ background: 'var(--ink-mid)', border: '1px solid var(--gold)', color: 'var(--gold)' }}
+              style={{ border: '1px solid var(--gold)', color: 'var(--gold)' }}
             >
               {chip.label}
               {chip.kind === 'freetext' && (

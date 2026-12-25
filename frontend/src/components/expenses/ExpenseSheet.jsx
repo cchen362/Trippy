@@ -325,7 +325,6 @@ export default function ExpenseSheet({
                 style={{
                   borderColor: form.category === value ? 'var(--gold)' : 'var(--ink-border)',
                   color: form.category === value ? 'var(--gold)' : 'var(--cream-dim)',
-                  background: form.category === value ? 'rgba(201,168,76,0.08)' : 'transparent',
                 }}
               >
                 <Icon size={18} />

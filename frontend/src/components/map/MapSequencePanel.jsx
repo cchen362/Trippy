@@ -18,7 +18,7 @@ const placeButtonStyle = {
   marginTop: 6,
   border: '1px solid rgba(224,138,58,0.42)',
   borderRadius: 999,
-  background: 'rgba(224,138,58,0.12)',
+  background: 'transparent',
   color: '#e08a3a',
   fontFamily: "'DM Mono', monospace",
   fontSize: 9,
@@ -31,7 +31,6 @@ const placeButtonStyle = {
 const checkButtonStyle = {
   ...placeButtonStyle,
   border: '1px solid rgba(201,168,76,0.42)',
-  background: 'rgba(201,168,76,0.08)',
   color: 'var(--gold)',
 };
 
@@ -47,16 +46,16 @@ export default function MapSequencePanel({ stops, focusedSegmentId = 'all', onPl
         right: 12,
         top: 62,
         zIndex: 900,
-        width: 'min(320px, calc(100% - 24px))',
+        // Stops short of the zoom buttons in the map's top left corner.
+        width: 'min(320px, calc(100% - 68px))',
         ...(collapsed ? {} : {
           maxHeight: 'calc(100% - 74px)',
           overflow: 'auto',
         }),
-        border: '1px solid rgba(255,255,255,0.10)',
+        border: '1px solid var(--obsidian-border)',
         borderRadius: 8,
-        background: 'rgba(13,11,9,0.88)',
-        boxShadow: '0 18px 44px rgba(0,0,0,0.34)',
-        backdropFilter: 'blur(10px)',
+        background: 'var(--obsidian-surface)',
+        boxShadow: 'var(--shadow-deep)',
       }}
     >
       <div
@@ -66,7 +65,7 @@ export default function MapSequencePanel({ stops, focusedSegmentId = 'all', onPl
         onKeyDown={(e) => e.key === 'Enter' && setCollapsed((c) => !c)}
         style={{
           padding: '10px 14px',
-          borderBottom: collapsed ? 'none' : '1px solid rgba(240,234,216,0.08)',
+          borderBottom: collapsed ? 'none' : '1px solid var(--obsidian-divider)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -115,9 +114,9 @@ export default function MapSequencePanel({ stops, focusedSegmentId = 'all', onPl
                 alignItems: 'center',
                 gap: 9,
                 padding: '7px 12px',
-                background: focusedSegmentId !== 'all' && stop.routeSegmentId === focusedSegmentId
-                  ? 'rgba(201,168,76,0.08)'
-                  : 'transparent',
+                boxShadow: focusedSegmentId !== 'all' && stop.routeSegmentId === focusedSegmentId
+                  ? 'inset 2px 0 0 var(--gold-line)'
+                  : 'none',
               }}
             >
               <span

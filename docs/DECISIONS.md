@@ -388,6 +388,15 @@ The owner found Discovery still on "the old uninspiring dark grey cards" after D
 - **The "Add to day" list says the weekday and date first,** with the day's number beside it, and names the day's city only when the trip has more than one. It opens on the side of the button that has room and scrolls inside, so it never covers the button. It is rendered on `<body>`, because inside a card it took the card's button styles.
 - **Body text on a card is `--cream-dim`, not `--cream-mute`.** `--cream-mute` is for labels and was too faint for a sentence.
 
+### Obsidian everywhere, no grey left — owner decision (2026-12-26)
+
+After Discovery, the owner approved the same change for Logistics ("YES the Obsidian look is sexyyy!") and asked for every remaining grey surface to be found, naming the selected day in Plan and "+ New Trip" themself. This extends D-40-20 to everything outside a sheet; no colour is added.
+
+- **A card or panel is one sheet of obsidian.** Logistics cards had grey bands painted over the material, so only their edges showed it; the bands are gone and a hairline (`--obsidian-divider`) parts the sections. The co-pilot's bubbles, proposal cards and button, the trip cards on Trips Home, the public page's place cards, and everything that floats on the map (popup, zoom buttons, day sequence, city filters, notices, pin panel) take `--obsidian-surface`. `--ink-surface`, `--ink-satin` and `--obsidian-surface-top` had no use left and were removed.
+- **A gold control is an outline: gold text, gold edge, no fill.** A 10% gold wash over near-black mixes to an olive grey, which is what the owner saw. A selected choice (day, booking type, category, currency, expiry, interest) takes the full `--gold` edge; an action takes `--gold-line`. The solid gold button stays for a sheet's one main action. `--gold-soft` is left for the hover and focus of a list row only.
+- **Still raised on purpose:** form fields keep `--ink-mid` (D-40-20). The co-pilot's add, move and remove rows keep their green, amber and red tints, which carry meaning.
+- **The map's filters start to the right of the zoom buttons.** They shared a corner, and the zoom box covered "Full day".
+
 ### The architecture map — owner rulings (2026-12-25 and 2026-12-26)
 
 `docs/map/index.html`, drawn from `docs/map/map.json`. How to use it and what to do when a commit is refused: `docs/ENGINEERING.md`, "The Map". The tool in `ops/map/` is an unchanged copy whose home is the owner's `architecture-map` skill. The ids below are from the owner's Edward repository (its Plan 074), where the map began. There is no Trippy plan 74. What they rule, as it holds here:

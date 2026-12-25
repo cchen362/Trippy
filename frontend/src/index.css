@@ -7,7 +7,6 @@
 :root {
   --ink-deep:    #0d0b09;
   --ink-mid:     #1c1a17;
-  --ink-surface: #232018;
   --ink-border:  rgba(240,234,216,0.09);
   --gold:        #c9a84c;
   --gold-soft:   rgba(201,168,76,0.10);
@@ -19,7 +18,6 @@
   /* Obsidian material (booking cards) — Direction 3, re-based on --gold #c9a84c */
   --obsidian-surface: radial-gradient(circle at 18% 8%, rgba(79,65,45,0.16), transparent 31%),
                       linear-gradient(163deg, #191510, #100e0c 65%, #181410);
-  --obsidian-surface-top: rgba(24,20,15,0.56);
   --obsidian-border: rgba(145,115,60,0.34);
   --obsidian-keyline: rgba(201,168,76,0.09);        /* inset 7px, radius 4px */
   --obsidian-keyline-active: rgba(201,168,76,0.16);
@@ -30,7 +28,6 @@
 
   /* Route-cover material (Plan 22 W2) */
   --ink-border-strong: rgba(240,234,216,0.16);
-  --ink-satin:         linear-gradient(155deg, #252119 0%, #171410 44%, #211d17 100%);
   --shadow-deep:       0 22px 70px rgba(0,0,0,0.46);
   --radius-l:          16px;
 
@@ -148,7 +145,7 @@ input[type="datetime-local"]::-webkit-date-and-time-value {
 
 .modal-action {
   border-radius: 0.75rem;
-  background: var(--gold-soft);
+  background: transparent;
   border: 1px solid var(--gold-line);
   color: var(--gold);
   padding: 0.9rem 1rem;
@@ -427,7 +424,6 @@ select {
 }
 
 .discovery-card-actions .discovery-card-add.is-added {
-  background: rgba(201, 168, 76, 0.1);
   border-color: rgba(201, 168, 76, 0.35);
 }
 
@@ -1277,15 +1273,40 @@ button.logistics-card:active {
   }
 }
 
+/* What floats on the map wears the obsidian material (owner decision 2026-12-26, extends D-40-20):
+   Leaflet's own popup and zoom buttons are white boxes otherwise. leaflet.css loads before this
+   file (main.jsx), so equal specificity wins here. */
+.leaflet-popup-content-wrapper {
+  border: 1px solid var(--obsidian-border);
+  border-radius: 12px;
+  background: var(--obsidian-surface);
+  box-shadow: var(--shadow-deep);
+  color: var(--cream);
+}
+.leaflet-popup-tip { border: 1px solid var(--obsidian-border); background: var(--ink-deep); box-shadow: none; }
+.leaflet-container a.leaflet-popup-close-button { width: 32px; height: 32px; color: var(--cream-dim); line-height: 32px; }
+.leaflet-container a.leaflet-popup-close-button:hover,
+.leaflet-container a.leaflet-popup-close-button:focus { color: var(--cream); }
+.leaflet-touch .leaflet-control-zoom.leaflet-bar,
+.leaflet-control-zoom.leaflet-bar {
+  overflow: hidden;
+  border: 1px solid var(--obsidian-border);
+  border-radius: 8px;
+  background: var(--obsidian-surface);
+  box-shadow: var(--shadow-deep);
+}
+.leaflet-control-zoom.leaflet-bar a { border-color: var(--obsidian-divider); background: transparent; color: var(--cream); }
+.leaflet-control-zoom.leaflet-bar a:hover,
+.leaflet-control-zoom.leaflet-bar a:focus { color: var(--gold); }
+.leaflet-control-zoom.leaflet-bar a.leaflet-disabled { color: var(--cream-mute); }
+
 .logistics-card-top {
   min-height: 88px;
   padding: 28px 18px 16px;
-  background: var(--obsidian-surface-top);
 }
 
 .logistics-transit-top {
   min-height: auto;
-  background: var(--obsidian-surface-top);
 }
 
 .logistics-eyebrow {
@@ -1316,7 +1337,6 @@ button.logistics-card:active {
 
 .logistics-card-rows {
   padding: 16px 18px 15px;
-  background: rgba(24,22,18,0.92);
 }
 
 .logistics-conditions {
@@ -1387,8 +1407,7 @@ button.logistics-card:active {
 /* Hotel / other: sits after the rows as the card's last element, so it clears the bottom-right affordance. */
 .logistics-conditions-dossier {
   padding: 12px 28px 14px 18px;
-  border-top: 1px solid rgba(201,168,76,0.13);
-  background: rgba(24,22,18,0.92);
+  border-top: 1px solid var(--obsidian-divider);
 }
 
 /* Flight / train: inside the ticket body, which supplies the horizontal padding. */
@@ -1494,8 +1513,7 @@ button.logistics-card:active {
 
 .logistics-transit-body {
   padding: 20px 18px 15px;
-  border-top: 1px solid rgba(255,255,255,0.035);
-  background: rgba(24,22,18,0.95);
+  border-top: 1px solid var(--obsidian-divider);
 }
 
 /* Die-cut notches straddle the perforation line; anchored to the line itself so
@@ -1709,7 +1727,7 @@ button.logistics-card:active {
 
 /* C2. Journey card: a container, not a button. Its legs are the tap targets. */
 .logistics-journey-times { padding-bottom: 16px; }
-.logistics-journey-legs { padding: 0 18px 2px; background: rgba(24,22,18,0.95); }
+.logistics-journey-legs { padding: 0 18px 2px; }
 .logistics-leg {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; align-items: center;
   width: 100%; min-height: 56px; padding: 11px 0; text-align: left;
@@ -1733,7 +1751,7 @@ button.logistics-card:active {
 }
 .logistics-layover::before,
 .logistics-layover::after { content: ''; height: 1px; flex: 1; min-width: 18px; background: var(--obsidian-divider); }
-.logistics-journey-foot { padding: 12px 18px 15px; background: rgba(24,22,18,0.95); }
+.logistics-journey-foot { padding: 12px 18px 15px; }
 .logistics-journey-foot .logistics-conditions { margin: 0 0 14px; padding-right: 0; }
 .logistics-journey-foot .logistics-footer-row { padding-right: 0; }
 
@@ -1820,7 +1838,7 @@ button.logistics-card:active {
 .booking-cost { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
 .booking-cost span:first-child { min-width: 0; flex: 1; color: var(--cream); font-family: 'Cormorant Garamond', serif; font-size: 17px; }
 .booking-cost span:nth-child(2) { color: var(--cream); font-family: 'DM Mono', monospace; font-size: 14px; }
-.booking-cost span:last-child { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: var(--ink-mid); color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 10px; }
+.booking-cost span:last-child { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border: 1px solid var(--ink-border-strong); border-radius: 50%; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 10px; }
 .booking-sheet-delete { display: block; min-height: 44px; margin: 22px 0 8px; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.22em; text-transform: uppercase; }
 .booking-sheet-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .booking-sheet-btn {
@@ -1947,7 +1965,7 @@ button.share-day-row:hover .share-day-chev { color: var(--cream); }
 .share-line-static { cursor: default; }
 @media (prefers-reduced-motion: reduce) { .share-chev { transition: none; } }
 
-.share-card { position: relative; overflow: hidden; min-height: 136px; border: 1px solid var(--ink-border); border-radius: 16px; background: var(--ink-mid); }
+.share-card { position: relative; overflow: hidden; min-height: 136px; border: 1px solid var(--obsidian-border); border-radius: 16px; background: var(--obsidian-surface); }
 .share-card-shade { position: absolute; inset: 0; background: linear-gradient(100deg, rgba(13,11,9,0.94) 0%, rgba(13,11,9,0.62) 70%, rgba(13,11,9,0.34) 100%); }
 .share-card-in { position: relative; z-index: 1; display: flex; flex-direction: column; min-height: 136px; padding: 16px; }
 .share-card-toggle { display: block; width: 100%; padding: 0; background: none; border: none; cursor: pointer; text-align: left; color: inherit; font: inherit; }

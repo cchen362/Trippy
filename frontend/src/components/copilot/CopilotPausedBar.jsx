@@ -9,8 +9,7 @@ export default function CopilotPausedBar({ isDesktop }) {
   return (
     <div
       style={{
-        background: 'var(--ink-mid)',
-        borderTop: '1px solid var(--ink-border)',
+        borderTop: '1px solid var(--obsidian-divider)',
         padding: '12px 16px',
         paddingBottom: 'calc(12px + var(--safe-bottom))',
         display: 'flex',

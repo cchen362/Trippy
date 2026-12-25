@@ -100,7 +100,7 @@ export default function AdminSettingsPanel() {
                       onClick={regenerate}
                       disabled={saving}
                       className="w-12 h-12 inline-flex items-center justify-center rounded-full border"
-                      style={{ borderColor: 'var(--gold-line)', color: 'var(--gold)', background: 'var(--gold-soft)', opacity: saving ? 0.5 : 1 }}
+                      style={{ borderColor: 'var(--gold-line)', color: 'var(--gold)', opacity: saving ? 0.5 : 1 }}
                       aria-label="Regenerate invite code"
                       title="Regenerate invite code"
                     >

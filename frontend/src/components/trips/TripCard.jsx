@@ -22,8 +22,8 @@ export default function TripCard({ trip }) {
       style={{
         borderRadius: 'var(--radius-l)',
         border: '1px solid',
-        borderColor: trip.status === 'active' ? 'var(--gold-line)' : 'var(--ink-border-strong)',
-        background: 'var(--ink-satin)',
+        borderColor: trip.status === 'active' ? 'var(--gold-line)' : 'var(--obsidian-border)',
+        background: 'var(--obsidian-surface)',
         boxShadow: 'var(--shadow-deep)',
         opacity: trip.status === 'past' ? 0.72 : 1,
       }}
