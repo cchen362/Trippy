@@ -296,21 +296,23 @@ select {
 
 .discovery-register-grid-item { min-width: 0; }
 
+/* Owner decision 2026-12-26 (extends D-40-20): Discovery wears the obsidian material too.
+   Never give the card a transform: its Details sheet is position: fixed inside it. */
 .discovery-card {
   position: relative;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background: var(--ink-mid);
-  border: 1px solid rgba(201, 168, 76, 0.12);
-  border-radius: 4px;
-  transition: border-color 180ms ease, box-shadow 180ms ease;
+  background: var(--obsidian-surface);
+  border: 1px solid var(--obsidian-border);
+  border-radius: 10px;
+  box-shadow: var(--obsidian-shadow);
+  transition: border-color 180ms ease;
 }
 
 .discovery-card:hover,
 .discovery-card-selected {
-  border-color: rgba(201, 168, 76, 0.32);
-  box-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+  border-color: rgba(201, 168, 76, 0.55);
 }
 
 .discovery-card-summary {
@@ -378,7 +380,7 @@ select {
 }
 
 .discovery-card-description {
-  color: var(--cream-mute);
+  color: var(--cream-dim);
   font-size: 16px;
   line-height: 1.55;
 }
@@ -431,7 +433,7 @@ select {
 
 .discovery-card-actions .discovery-card-add:disabled { cursor: default; opacity: 0.65; }
 
-.discovery-card-copilot { color: var(--cream-mute); white-space: nowrap; }
+.discovery-card-copilot { color: var(--cream-dim); white-space: nowrap; }
 
 .discovery-card-report {
   position: relative;
@@ -467,18 +469,18 @@ select {
   bottom: 42px;
   z-index: 2;
   padding: 5px;
-  border: 1px solid rgba(240, 234, 216, 0.1);
-  border-radius: 3px;
-  background: var(--ink-surface);
+  border: 1px solid var(--obsidian-border);
+  border-radius: 6px;
+  background: var(--obsidian-surface);
   box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
 }
 
-.discovery-card-details-trigger { color: var(--cream-mute); white-space: nowrap; }
+.discovery-card-details-trigger { color: var(--cream-dim); white-space: nowrap; }
 
 .discovery-card-detail {
   margin: 0 18px 16px;
   padding-top: 14px;
-  border-top: 1px solid rgba(240, 234, 216, 0.08);
+  border-top: 1px solid var(--obsidian-divider);
 }
 
 .discovery-card-detail-header {
@@ -522,7 +524,7 @@ select {
 .discovery-card-detail-insight p,
 .discovery-card-fit-line { margin: 0; font-family: 'Cormorant Garamond', serif; }
 
-.discovery-card-detail-description { color: var(--cream-mute); font-size: 17px; line-height: 1.65; }
+.discovery-card-detail-description { color: var(--cream-dim); font-size: 17px; line-height: 1.65; }
 .discovery-card-detail-insight { padding-left: 14px; border-left: 2px solid rgba(201, 168, 76, 0.4); }
 .discovery-card-detail-insight > span,
 .discovery-card-detail-days > span:first-child {
@@ -533,15 +535,15 @@ select {
   text-transform: uppercase;
 }
 .discovery-card-detail-insight p { margin-top: 5px; color: var(--cream-dim); font-size: 17px; font-style: italic; line-height: 1.6; }
-.discovery-card-fit-line { color: var(--cream-mute); font-size: 15px; font-style: italic; line-height: 1.5; }
+.discovery-card-fit-line { color: var(--cream-dim); font-size: 15px; font-style: italic; line-height: 1.5; }
 
 .discovery-card-metadata,
-.discovery-card-detail-days { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.discovery-card-detail-days { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; }
 .discovery-card-metadata span,
 .discovery-card-detail-days span {
-  color: var(--cream-mute);
+  color: var(--cream-dim);
   font-family: 'DM Mono', monospace;
-  font-size: 9px;
+  font-size: 10px;
   letter-spacing: 0.08em;
 }
 
@@ -720,9 +722,9 @@ select {
 }
 
 .discovery-manifest-rows {
-  background: var(--ink-mid);
-  border: 1px solid var(--ink-border);
-  border-radius: 4px;
+  background: var(--obsidian-surface);
+  border: 1px solid var(--obsidian-border);
+  border-radius: 10px;
 }
 
 .discovery-manifest-row {
@@ -815,9 +817,9 @@ select {
   margin: 20px auto 0;
   max-width: 420px;
   padding: 20px 18px;
-  border: 1px solid var(--ink-border);
-  border-radius: 4px;
-  background: var(--ink-mid);
+  border: 1px solid var(--obsidian-border);
+  border-radius: 10px;
+  background: var(--obsidian-surface);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -918,7 +920,8 @@ select {
   animation: pulse 1.2s ease-in-out infinite;
 }
 
-@media (min-width: 640px) {
+/* 720px, not 640: below it a half-width card cannot hold its four actions on one line. */
+@media (min-width: 720px) {
   .discovery-register-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px;
@@ -1044,13 +1047,14 @@ select {
     bottom: 0;
     width: min(440px, 38vw);
     margin: 0;
-    padding: 24px;
+    /* The foot is held clear for the actions, which sit fixed over it on the sheet's own material. */
+    padding: 24px 24px 94px;
     display: flex;
     flex-direction: column;
     border-top: 0;
-    border-left: 1px solid rgba(201, 168, 76, 0.24);
-    background: var(--ink-surface);
-    box-shadow: -18px 0 40px rgba(0, 0, 0, 0.42);
+    border-left: 1px solid var(--obsidian-border);
+    background: var(--obsidian-surface);
+    box-shadow: var(--shadow-deep);
   }
 
   .discovery-card-detail-header { flex-shrink: 0; }
@@ -1059,7 +1063,7 @@ select {
     min-height: 0;
     flex: 1;
     overflow-y: auto;
-    padding: 18px 4px 76px 0;
+    padding: 18px 4px 18px 0;
   }
 
   .discovery-card-selected .discovery-card-actions {
@@ -1069,18 +1073,117 @@ select {
     bottom: 24px;
     width: calc(min(440px, 38vw) - 48px);
     padding-top: 12px;
-    border-top: 1px solid rgba(240, 234, 216, 0.08);
-    background: var(--ink-surface);
+    border-top: 1px solid var(--obsidian-divider);
   }
 }
 
-.discovery-day-btn { transition: background 150ms, color 150ms, border-color 150ms; }
-.discovery-day-btn:hover { border-color: rgba(201,160,80,0.5) !important; }
+/* The narrowest three-column cards: the actions close up so Details stays inside the card. */
+@media (min-width: 1024px) and (max-width: 1119px) {
+  .discovery-card-actions { gap: 6px; }
+  .discovery-card-actions button { letter-spacing: 0.03em; }
+}
+
+/* A Google Places match under "On the map". */
+.discovery-place-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--obsidian-border);
+  border-radius: 10px;
+  background: var(--obsidian-surface);
+}
+.discovery-place-row-text { min-width: 0; flex: 1; }
+.discovery-place-row-name,
+.discovery-place-row-address { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.discovery-place-row-name { color: var(--cream); font-family: 'Cormorant Garamond', serif; font-size: 18px; }
+.discovery-place-row-address { margin-top: 3px; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.04em; }
+.discovery-place-row-add {
+  min-height: 44px;
+  padding: 8px 14px;
+  border: 1px solid var(--gold-line);
+  border-radius: 3px;
+  color: var(--gold);
+  font-family: 'DM Mono', monospace;
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.discovery-place-row-add:disabled { opacity: 0.4; cursor: default; }
+
+/* The day list opened by "Add to day". Portaled to <body>; DayPicker.jsx sets the side and height. */
+.day-picker {
+  --day-picker-width: 288px;
+  position: fixed;
+  z-index: 9999;
+  left: max(calc(var(--safe-left) + 8px),
+            min(var(--day-picker-anchor), calc(100vw - var(--safe-right) - 8px - var(--day-picker-width))));
+  display: flex;
+  flex-direction: column;
+  width: var(--day-picker-width);
+  overflow: hidden;
+  border: 1px solid var(--obsidian-border);
+  border-radius: 10px;
+  background: var(--obsidian-surface);
+  box-shadow: var(--shadow-deep);
+  animation: fadeUp 0.18s ease both;
+}
+.day-picker-head {
+  flex-shrink: 0;
+  margin: 0;
+  padding: 16px 18px 12px;
+  border-bottom: 1px solid var(--obsidian-divider);
+  color: var(--gold);
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.day-picker-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.day-picker-row {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 18px;
+  text-align: left;
+  transition: background 150ms;
+}
+.day-picker-row + .day-picker-row { border-top: 1px solid var(--obsidian-divider); }
+.day-picker-row:hover,
+.day-picker-row:focus-visible { background: var(--gold-soft); }
+.day-picker-row:focus-visible { outline: 1px solid var(--gold); outline-offset: -2px; }
+.day-picker-number {
+  flex: 0 0 52px;
+  color: var(--cream-dim);
+  font-family: 'DM Mono', monospace;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.day-picker-date { flex-shrink: 0; color: var(--cream); font-family: 'Cormorant Garamond', serif; font-size: 19px; font-weight: 500; line-height: 1.2; }
+.day-picker-city {
+  min-width: 0;
+  margin-left: auto;
+  overflow: hidden;
+  color: var(--cream-dim);
+  font-family: 'Playfair Display', serif;
+  font-size: 14px;
+  font-style: italic;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .discovery-card,
   .discovery-tab-btn,
-  .discovery-day-btn,
+  .day-picker,
+  .day-picker-row,
   .discovery-register-loading-dots span {
     animation: none;
     transition: none;

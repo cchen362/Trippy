@@ -210,6 +210,8 @@ The five alpha tokens (`--ink-border`, `--gold-soft`, `--gold-line`, `--cream-di
 
 **Every sheet wears the obsidian material (Plan 40, D-40-20).** `ModalShell`'s panel takes `--obsidian-surface`, `--obsidian-border` and `--shadow-deep`; its footer is transparent over an `--obsidian-divider` rule. Nothing painted inside a sheet uses `--ink-surface` (it shows as a grey band); form fields stay `--ink-mid`. `--ink-surface` itself is unchanged and stays on small raised pieces outside modals.
 
+**Discovery wears it too (owner decision 2026-12-26).** Its cards, the Details sheet, the "Add to day" list, the "On the map" rows and the curation manifest take `--obsidian-surface` and `--obsidian-border`. A Discovery card is never given a `transform`: its Details sheet is `position: fixed` inside it, and a transform would trap the sheet in the card. The layout stays Plan 14's.
+
 **Typography is fixed. Three fonts only:**
 - `Playfair Display` italic — city/place names and section titles only
 - `Cormorant Garamond` — body text, notes, narrative

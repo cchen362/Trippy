@@ -69,90 +69,93 @@ export default function PlanTab() {
   };
 
   return (
-    <div className="space-y-6">
-      <DayTabs days={days} activeDayId={activeDayId} onSelect={setActiveDayId} />
+    <>
+      <div className="space-y-6">
+        <DayTabs days={days} activeDayId={activeDayId} onSelect={setActiveDayId} />
 
-      {/* Discover button with pulsing dot when loading in background */}
-      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' }}>
-        <button
-          type="button"
-          onClick={() => setAddPlaceOpen(true)}
-          disabled={!activeDay}
-          style={{
-            fontFamily: "'DM Mono', monospace",
-            fontSize: '11px',
-            letterSpacing: '0.18em',
-            textTransform: 'uppercase',
-            color: 'var(--gold)',
-            border: '1px solid rgba(201,168,76,0.4)',
-            borderRadius: '999px',
-            padding: '5px 14px',
-            background: 'transparent',
-            cursor: activeDay ? 'pointer' : 'not-allowed',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '7px',
-            opacity: activeDay ? 1 : 0.45,
-          }}
+        {/* Discover button with pulsing dot when loading in background */}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => setAddPlaceOpen(true)}
+            disabled={!activeDay}
+            style={{
+              fontFamily: "'DM Mono', monospace",
+              fontSize: '11px',
+              letterSpacing: '0.18em',
+              textTransform: 'uppercase',
+              color: 'var(--gold)',
+              border: '1px solid rgba(201,168,76,0.4)',
+              borderRadius: '999px',
+              padding: '5px 14px',
+              background: 'transparent',
+              cursor: activeDay ? 'pointer' : 'not-allowed',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '7px',
+              opacity: activeDay ? 1 : 0.45,
+            }}
+          >
+            <Plus size={13} />
+            ADD PLACE
+          </button>
+          <button
+            type="button"
+            onClick={() => setDiscoveryOpen(true)}
+            style={{
+              fontFamily: "'DM Mono', monospace",
+              fontSize: '11px',
+              letterSpacing: '0.18em',
+              textTransform: 'uppercase',
+              color: 'var(--gold)',
+              border: '1px solid rgba(201,168,76,0.4)',
+              borderRadius: '999px',
+              padding: '5px 14px',
+              background: 'transparent',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '7px',
+            }}
+          >
+            DISCOVER
+            {discovery?.isAnyLoading && (
+              <span
+                style={{
+                  width: '6px',
+                  height: '6px',
+                  borderRadius: '50%',
+                  background: 'var(--gold)',
+                  display: 'inline-block',
+                  animation: 'trippyPulse 1.4s ease-in-out infinite',
+                }}
+              />
+            )}
+          </button>
+        </div>
+
+        {/* Must NOT be wrapped in AnimatePresence: a stop card unmounting inside
+            Timeline (on move/remove) is a descendant unmount beneath this keyed
+            panel, which corrupts framer-motion's presence tracking and makes
+            mode="wait" freeze the next day-tab switch on the exit animation. */}
+        <motion.div
+          key={activeDayId || 'no-day'}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.18 }}
+          className="space-y-6"
         >
-          <Plus size={13} />
-          ADD PLACE
-        </button>
-        <button
-          type="button"
-          onClick={() => setDiscoveryOpen(true)}
-          style={{
-            fontFamily: "'DM Mono', monospace",
-            fontSize: '11px',
-            letterSpacing: '0.18em',
-            textTransform: 'uppercase',
-            color: 'var(--gold)',
-            border: '1px solid rgba(201,168,76,0.4)',
-            borderRadius: '999px',
-            padding: '5px 14px',
-            background: 'transparent',
-            cursor: 'pointer',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '7px',
-          }}
-        >
-          DISCOVER
-          {discovery?.isAnyLoading && (
-            <span
-              style={{
-                width: '6px',
-                height: '6px',
-                borderRadius: '50%',
-                background: 'var(--gold)',
-                display: 'inline-block',
-                animation: 'trippyPulse 1.4s ease-in-out infinite',
-              }}
-            />
-          )}
-        </button>
+          <DayHeader
+            day={activeDay}
+            dayNumber={days.findIndex((day) => day.id === activeDayId) + 1}
+            onCityOverride={handleCityOverride}
+            stopCount={(activeDay?.stops || []).length - (plan.get(activeDay?.id)?.folded.size ?? 0)}
+          />
+          <Timeline day={activeDay} onReorder={handleReorder} saving={saving} onDelete={handleDeleteStop} onUpdate={updateStop} days={days} onMove={handleMove} onOpenCopilot={openCopilot} mapConfig={dayMapConfig} journeyPlan={plan.get(activeDay?.id)} />
+        </motion.div>
       </div>
 
-      {/* Must NOT be wrapped in AnimatePresence: a stop card unmounting inside
-          Timeline (on move/remove) is a descendant unmount beneath this keyed
-          panel, which corrupts framer-motion's presence tracking and makes
-          mode="wait" freeze the next day-tab switch on the exit animation. */}
-      <motion.div
-        key={activeDayId || 'no-day'}
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.18 }}
-        className="space-y-6"
-      >
-        <DayHeader
-          day={activeDay}
-          dayNumber={days.findIndex((day) => day.id === activeDayId) + 1}
-          onCityOverride={handleCityOverride}
-          stopCount={(activeDay?.stops || []).length - (plan.get(activeDay?.id)?.folded.size ?? 0)}
-        />
-        <Timeline day={activeDay} onReorder={handleReorder} saving={saving} onDelete={handleDeleteStop} onUpdate={updateStop} days={days} onMove={handleMove} onOpenCopilot={openCopilot} mapConfig={dayMapConfig} journeyPlan={plan.get(activeDay?.id)} />
-      </motion.div>
-
+      {/* Outside the spaced column: its margin pushed the full-screen Discovery panel 24px down the screen. */}
       <AnimatePresence>
         {discoveryOpen && (
           <DiscoveryPanel
@@ -180,6 +183,6 @@ export default function PlanTab() {
           />
         )}
       </AnimatePresence>
-    </div>
+    </>
   );
 }

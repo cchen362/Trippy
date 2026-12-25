@@ -153,7 +153,6 @@ export default function SuggestionCard({
               </button>
               {!isInTrip && !adding && pickerOpen && (
                 <DayPicker
-                  addedDayIds={addedToDayIds}
                   days={days}
                   suggestion={suggestion}
                   onAddToDay={handleAddToDay}

@@ -380,6 +380,14 @@ Settled while building W1 (2026-12-24):
 
 The lock covers Trippy's own model calls only. An MCP client, Claude Code or the Claude app run from the owner's device is his own use and outside it.
 
+### Discovery in the obsidian material — owner decision (2026-12-26)
+
+The owner found Discovery still on "the old uninspiring dark grey cards" after D-40-20 had moved every sheet to obsidian, and asked for the same material there and a more readable "Add to day" list. This extends D-40-20; no colour is added.
+
+- **The material changed, the layout did not.** Plan 14's structure stands: three equal columns on desktop, 236px rows, clamped text, Details at the right. Two columns now start at 720px instead of 640px, because a half-width card below that could not hold its four actions.
+- **The "Add to day" list says the weekday and date first,** with the day's number beside it, and names the day's city only when the trip has more than one. It opens on the side of the button that has room and scrolls inside, so it never covers the button. It is rendered on `<body>`, because inside a card it took the card's button styles.
+- **Body text on a card is `--cream-dim`, not `--cream-mute`.** `--cream-mute` is for labels and was too faint for a sentence.
+
 ### The architecture map — owner rulings (2026-12-25 and 2026-12-26)
 
 `docs/map/index.html`, drawn from `docs/map/map.json`. How to use it and what to do when a commit is refused: `docs/ENGINEERING.md`, "The Map". The tool in `ops/map/` is an unchanged copy whose home is the owner's `architecture-map` skill. The ids below are from the owner's Edward repository (its Plan 074), where the map began. There is no Trippy plan 74. What they rule, as it holds here:

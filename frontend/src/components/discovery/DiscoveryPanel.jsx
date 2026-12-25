@@ -137,10 +137,6 @@ function SuggestionGrid({
             layout
             exit={{ opacity: 0, scale: 0.92 }}
             transition={{ duration: 0.2 }}
-            // The grid stretches this wrapper to the row height, but the card
-            // inside would otherwise size to its own content — flex makes the
-            // card fill the wrapper so all cards in a row share one height.
-            style={{ display: 'flex' }}
           >
             <SuggestionCard
               suggestion={suggestion}
@@ -262,57 +258,25 @@ function PlaceResultRow({ prediction, days, onAdd }) {
   };
 
   return (
-    <div
-      style={{
-        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-        gap: 12, padding: '12px 14px',
-        background: '#1a1410',
-        border: '1px solid rgba(201,160,80,0.1)',
-        borderRadius: 4,
-      }}
-    >
-      <div style={{ minWidth: 0, flex: 1 }}>
-        <div style={{
-          fontFamily: "'Cormorant Garamond', serif",
-          fontSize: 17, color: '#f0ebe3',
-          letterSpacing: '0.01em',
-          overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-        }}>
-          {prediction.mainText || prediction.text}
-        </div>
+    <div className="discovery-place-row">
+      <div className="discovery-place-row-text">
+        <div className="discovery-place-row-name">{prediction.mainText || prediction.text}</div>
         {prediction.secondaryText && (
-          <div style={{
-            fontFamily: "'DM Mono', monospace",
-            fontSize: 10, letterSpacing: '0.04em',
-            color: '#6e5e50',
-            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
-            marginTop: 3,
-          }}>
-            {prediction.secondaryText}
-          </div>
+          <div className="discovery-place-row-address">{prediction.secondaryText}</div>
         )}
       </div>
-      <div style={{ position: 'relative', flexShrink: 0 }}>
+      <div style={{ flexShrink: 0 }}>
         <button
           ref={btnRef}
+          type="button"
+          className="discovery-place-row-add"
           onClick={() => setPickerOpen((v) => !v)}
           disabled={resolving}
-          style={{
-            fontFamily: "'DM Mono', monospace",
-            fontSize: 10, letterSpacing: '0.14em', textTransform: 'uppercase',
-            color: resolving ? 'rgba(201,160,80,0.35)' : '#c9a050',
-            background: 'rgba(201,160,80,0.06)',
-            border: '1px solid rgba(201,160,80,0.28)',
-            borderRadius: 3, padding: '8px 14px',
-            cursor: resolving ? 'default' : 'pointer',
-            whiteSpace: 'nowrap',
-          }}
         >
           {resolving ? '...' : 'Add'}
         </button>
         {pickerOpen && (
           <DayPicker
-            addedDayIds={new Set()}
             days={days}
             suggestion={prediction}
             onAddToDay={(dayId) => handlePick(dayId)}
@@ -1073,7 +1037,7 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
                 <div style={{
                   fontFamily: "'DM Mono', monospace",
                   fontSize: 10, letterSpacing: '0.22em', textTransform: 'uppercase',
-                  color: '#504438', marginBottom: 10,
+                  color: 'var(--cream-mute)', marginBottom: 10,
                 }}>
                   On the map
                 </div>
@@ -1140,7 +1104,7 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
         {!error && !isSearching && (categoryLoaded || (off && anyResults && !loading)) && activeItems.length === 0 && (
           <p style={{
             fontFamily: "'Cormorant Garamond', serif",
-            fontSize: 20, color: '#504438',
+            fontSize: 20, color: 'var(--cream-mute)',
             textAlign: 'center', marginTop: 80, lineHeight: 1.7,
           }}>
             Nothing curated for this category yet.
@@ -1182,7 +1146,7 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
                   <div style={{
                     fontFamily: "'DM Mono', monospace",
                     fontSize: 10, letterSpacing: '0.22em', textTransform: 'uppercase',
-                    color: '#504438', marginBottom: 12,
+                    color: 'var(--cream-mute)', marginBottom: 12,
                   }}>
                     {CATEGORY_LABELS[cat] ?? cat}
                   </div>

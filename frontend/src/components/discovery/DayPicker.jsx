@@ -1,4 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { dayDisplayLabel } from '../../utils/dayGeo.js';
+
+const GAP = 8;
+const MAX_HEIGHT = 420;
 
 // Parses a 'YYYY-MM-DD' calendar date string as local (device) midnight rather
 // than UTC midnight. `new Date('YYYY-MM-DD')` parses as UTC, which renders as
@@ -8,21 +13,27 @@ function parseLocalDateParts(dateStr) {
   return new Date(year, month - 1, day);
 }
 
-export default function DayPicker({ addedDayIds, days, suggestion, onAddToDay, onClose, anchorRef }) {
+export default function DayPicker({ days, suggestion, onAddToDay, onClose, anchorRef }) {
   const ref = useRef(null);
-  const [pos, setPos] = useState({ top: 0, left: 0, width: 220 });
+  const headRef = useRef(null);
+  const listRef = useRef(null);
+  const [pos, setPos] = useState({ maxHeight: MAX_HEIGHT });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    // The list opens on whichever side of the button holds it whole, above first.
+    // When neither does, it takes the roomier side and scrolls inside, so a long
+    // trip never covers the button or runs off the screen.
     function updatePosition() {
-      if (!anchorRef.current) return;
+      if (!anchorRef.current || !headRef.current || !listRef.current) return;
       const rect = anchorRef.current.getBoundingClientRect();
-      const popoverHeight = Math.min(days.length * 44 + 52, 320);
-      const spaceAbove = rect.top;
-      const openUpward = spaceAbove > popoverHeight + 8;
+      const wanted = Math.min(headRef.current.offsetHeight + listRef.current.scrollHeight + 2, MAX_HEIGHT);
+      const above = rect.top - GAP * 2;
+      const below = window.innerHeight - rect.bottom - GAP * 2;
+      const upward = above >= wanted || (below < wanted && above > below);
       setPos({
-        top: openUpward ? rect.top - popoverHeight - 8 : rect.bottom + 8,
-        left: rect.left,
-        width: Math.max(rect.width, 220),
+        ...(upward ? { bottom: window.innerHeight - rect.top + GAP } : { top: rect.bottom + GAP }),
+        anchorLeft: rect.left,
+        maxHeight: Math.min(wanted, upward ? above : below),
       });
     }
 
@@ -35,7 +46,13 @@ export default function DayPicker({ addedDayIds, days, suggestion, onAddToDay, o
     // catches scroll events from any nested scrollable ancestor, not just window.
     window.addEventListener('scroll', updatePosition, true);
     window.addEventListener('resize', updatePosition);
+    return () => {
+      window.removeEventListener('scroll', updatePosition, true);
+      window.removeEventListener('resize', updatePosition);
+    };
+  }, [anchorRef]);
 
+  useEffect(() => {
     function onOutsideInteraction(e) {
       if (
         ref.current && !ref.current.contains(e.target) &&
@@ -50,89 +67,60 @@ export default function DayPicker({ addedDayIds, days, suggestion, onAddToDay, o
         anchorRef.current?.focus();
       }
     }
+    // The list sits on <body>, so the keyboard would not reach it by tabbing on from the button.
+    listRef.current?.querySelector('button')?.focus({ preventScroll: true });
     document.addEventListener('mousedown', onOutsideInteraction);
     document.addEventListener('touchstart', onOutsideInteraction);
     document.addEventListener('keydown', onKeyDown);
     return () => {
-      window.removeEventListener('scroll', updatePosition, true);
-      window.removeEventListener('resize', updatePosition);
       document.removeEventListener('mousedown', onOutsideInteraction);
       document.removeEventListener('touchstart', onOutsideInteraction);
       document.removeEventListener('keydown', onKeyDown);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return (
+  // A city on every row says nothing in a one-city trip.
+  const severalCities = new Set(days.map(dayDisplayLabel).filter(Boolean)).size > 1;
+
+  // Portaled to <body>: inside a card, the card's own button styles and any
+  // transform on an ancestor would reach the list.
+  return createPortal(
     <div
       ref={ref}
+      role="dialog"
+      aria-label="Add to day"
+      className="day-picker"
       style={{
-        position: 'fixed',
         top: pos.top,
-        left: pos.left,
-        width: pos.width,
-        background: '#1a1410',
-        border: '1px solid rgba(201,160,80,0.22)',
-        borderRadius: 4,
-        boxShadow: '0 8px 32px rgba(0,0,0,0.7)',
-        zIndex: 9999,
-        overflow: 'hidden',
-        animation: 'fadeUp 0.18s ease both',
+        bottom: pos.bottom,
+        maxHeight: pos.maxHeight,
+        '--day-picker-anchor': `${pos.anchorLeft ?? 0}px`,
       }}
     >
-      <div style={{
-        padding: '12px 16px 8px',
-        borderBottom: '1px solid rgba(240,235,227,0.06)',
-      }}>
-        <span style={{
-          fontFamily: "'DM Mono', monospace",
-          fontSize: 9,
-          letterSpacing: '0.18em',
-          textTransform: 'uppercase',
-          color: '#504438',
-        }}>Add to day</span>
+      <p ref={headRef} className="day-picker-head">Add to day</p>
+      <div ref={listRef} className="day-picker-list">
+        {days.map((day) => {
+          const city = severalCities ? dayDisplayLabel(day) : '';
+          return (
+            <button
+              key={day.id}
+              type="button"
+              className="day-picker-row"
+              onClick={() => { onAddToDay(day.id, suggestion); onClose(); }}
+            >
+              <span className="day-picker-number">{`Day ${(day.dayIndex ?? 0) + 1}`}</span>
+              {day.date && (
+                <span className="day-picker-date">
+                  {parseLocalDateParts(day.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
+                </span>
+              )}
+              {city && <span className="day-picker-city">{city}</span>}
+            </button>
+          );
+        })}
       </div>
-      {days.map(day => {
-        const added = addedDayIds.has(day.id);
-        const label = day.date
-          ? parseLocalDateParts(day.date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-          : `Day ${(day.dayIndex ?? 0) + 1}`;
-        return (
-          <button
-            key={day.id}
-            className="discovery-day-btn"
-            onClick={() => { onAddToDay(day.id, suggestion); onClose(); }}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              width: '100%',
-              padding: '10px 16px',
-              background: added ? 'rgba(201,160,80,0.08)' : 'transparent',
-              border: 'none',
-              borderBottom: '1px solid rgba(240,235,227,0.04)',
-              cursor: 'pointer',
-              textAlign: 'left',
-            }}
-          >
-            <span style={{
-              fontFamily: "'Cormorant Garamond', serif",
-              fontSize: 16,
-              color: added ? '#c9a050' : '#f0ebe3',
-              letterSpacing: '0.01em',
-            }}>
-              {`Day ${(day.dayIndex ?? 0) + 1}`}
-            </span>
-            <span style={{
-              fontFamily: "'DM Mono', monospace",
-              fontSize: 10,
-              color: added ? '#c9a050' : '#504438',
-              letterSpacing: '0.08em',
-            }}>
-              {added ? '✓ added' : label}
-            </span>
-          </button>
-        );
-      })}
-    </div>
+    </div>,
+    document.body,
   );
 }
