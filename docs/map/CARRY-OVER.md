@@ -17,8 +17,8 @@ Everything here is a finding about the tool, not a task for this repository. A f
 - One file per role means one weight for a font that is not variable. DM Mono at 500 looked heavy everywhere, so 400 is used everywhere.
 - The template sets headings at weight 600. Trippy's design has Playfair Display italic at 400.
 - The font rule has no `font-style`, so an italic file is declared as upright. It looks right only because the file itself is italic.
-- Stop names are fixed at 15 px. Cormorant Garamond has small letters for its size, so names here look smaller than in Edward. There is no size setting. This is the difference the owner is most likely to notice.
-- `fit` corrects the estimated width of a name. The tool warns when a font runs wider than the estimate and never when it runs narrower. Cormorant measured 0.77 to 0.89 of the estimate, average 0.83, so `fit` is 0.9. Without measuring, the layout check refuses positions that are fine.
+- Stop names are fixed at 15 px. Cormorant Garamond has small letters for its size, so all text here looked smaller than in Edward. The owner had to squint at the top of the page. Fixed in Edward at `169d77b`; see section 7.
+- `fit` corrects the estimated width of a name. The tool warns when a font runs wider than the estimate and never when it runs narrower. Cormorant measured 0.77 to 0.89 of the estimate, average 0.83, so `fit` was 0.9 at first. Without measuring, the layout check refuses positions that are fine. Section 7 changed the number.
 
 **Decision ids**
 
@@ -82,9 +82,9 @@ On the same day Edward's page learned to fit the window (its commit `5c29b72`), 
 - **An update needs a list of what the data must change,** kept with the tool. Here it took reading the difference between two commits.
 - **A new ruling comes with the files.** The template now cites `D-074-7`, so Trippy's decisions list needed it too, or the id would lead nowhere.
 - **The order that worked:** list what changed in the tool's folder since the recorded commit, copy only those files, compare each with the original by git's own hash, change the data, run the check, look at the page at several window sizes, then record the new commit. Never merge by hand, because a repository that edits its copy cannot take the next fix this way.
-- **11 px is not equally readable in every font.** It is the size the font is set at. Cormorant Garamond's letters are small for their size, so 11 px here looks smaller than 11 px in Edward.
+- **11 px is not equally readable in every font.** It is the size the font is set at. Cormorant Garamond's letters are small for their size, so 11 px here looked smaller than 11 px in Edward. Fixed by the next copy, below.
 
-Measured with Trippy's map, all of it in view without scrolling:
+Measured with that copy, all of the map in view without scrolling:
 
 | Window | Stop names | With a stop's panel open |
 |---|---|---|
@@ -94,7 +94,24 @@ Measured with Trippy's map, all of it in view without scrolling:
 
 At 1280 the width is the limit and not the height, so names are under 11 px there whatever the window's height.
 
-## 7. What a skill should find out first
+## 7. The third copy: text size
+
+The owner looked at the map and could read the stop names, even with a panel open, but had to squint at the subtitle, the line buttons and the key. Edward's `169d77b` has the browser scale each font until its small letters are equally tall. Trippy took it the same day.
+
+- **The size now needs nothing from a repository. The width still does.** A font that is scaled up also runs wider, and the builder cannot read a font file. So `fit` had to go from 0.9 to 1.18 for Cormorant Garamond, and to 1.10 for DM Mono, which had none.
+- **The commit check cannot see that step.** With the old numbers it passed, while names were drawn up to 31% wider than it reckoned. Only the page says so, in the browser's console, and nobody looks there unasked. A skill must open the page in a browser after every copy and treat any console line as a refusal.
+- **The console's numbers were right the first time.** It asked for 1.18 and 1.10. With them it is silent, and the widest name is 0.996 of what the check reckons.
+- **Once the numbers were true, the check did its work.** It refused "Discovery desk" for touching its band's edge, and 4 units to the right mended it. Measure the fonts before laying out a new map, or the layout is done twice.
+- **Bigger text takes room from the map.** At 1280 px wide the subtitle no longer fits beside the title and takes a row of its own, so at 1280 x 800 the page now scrolls 8 px. At 1840 px the open key takes two rows, and the map shrinks to make room. The wide windows still show everything.
+- **One look by the owner on their own screen found what the measurements missed.** 11 px was a correct number, and the text was still too small.
+
+| Window | Whole map without scrolling | With the key open | With a stop's panel open |
+|---|---|---|---|
+| 1920 x 950 | Yes | Yes | Yes |
+| 1840 x 1000 | Yes | Yes | Yes |
+| 1280 x 800 | 8 px short | Scrolls 70 px | Scrolls both ways |
+
+## 8. What a skill should find out first
 
 It can detect these, and should say what it found:
 

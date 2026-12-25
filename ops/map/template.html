@@ -12,13 +12,21 @@
   :root { --column: 400px; }
   @media (max-width: 1400px) { :root { --column: 340px; } }
   body.with-panel { padding-right: var(--column); }
-  html, body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--body); }
+  html, body { margin: 0; background: var(--ground); color: var(--ink); }
+  /* D-074-8: every size below means the same apparent size in any font. A font is always named together
+     with how tall its small letters are to stand, as a share of the size, and the browser scales it to
+     that. A rule elsewhere sets only size and weight: the font shorthand would undo the scaling. */
+  html { font-family: var(--body); font-size-adjust: .51; }
+  button { font-family: inherit; font-size-adjust: inherit; }
+  h1, h2 { font-family: var(--display); font-size-adjust: .482; }
+  .hint, .zone, .plate, .key-toggle, .close, .kicker, h3, code, .ends, .tag, .steps span, .route-note {
+    font-family: var(--mono); font-size-adjust: .55; line-height: normal; }
   header { display: flex; align-items: baseline; gap: 6px 28px; padding: 12px 28px 2px; flex-wrap: wrap; }
-  h1 { font-family: var(--display); font-weight: 600; font-size: 30px; margin: 0; letter-spacing: -0.01em; }
+  h1 { font-weight: 600; font-size: 30px; margin: 0; letter-spacing: -0.01em; }
   .sub { color: var(--muted); font-size: 14px; }
   .legend { display: flex; flex-wrap: wrap; gap: 8px 10px; padding: 6px 28px 10px; align-items: center; }
-  .legend .hint { font: 400 12px var(--mono); color: var(--muted); margin-right: 6px; letter-spacing: .04em; }
-  .chip { display: inline-flex; align-items: center; gap: 8px; font: 500 13px var(--body); color: var(--ink);
+  .legend .hint { font-weight: 400; font-size: 12px; color: var(--muted); margin-right: 6px; letter-spacing: .04em; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; font-weight: 500; font-size: 13px; color: var(--ink);
     background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; padding: 5px 12px 5px 8px; cursor: pointer; }
   .chip i { width: 22px; height: 6px; border-radius: 3px; display: block; }
   .chip[aria-pressed="true"] { background: var(--raised); border-color: var(--ink); }
@@ -29,8 +37,8 @@
   #map { display: block; height: auto; margin: 0 auto; min-width: var(--least);
     width: min(100%, max(var(--readable), (100vh - var(--head) - 12px) * var(--ratio))); }
   .zone rect { fill: var(--surface); stroke: var(--rule); stroke-width: 1; }
-  .zone text { font: 500 12px var(--mono); letter-spacing: .14em; text-transform: uppercase; fill: var(--muted); }
-  .zone .where { font: 400 11px var(--mono); letter-spacing: .02em; text-transform: none; opacity: .8; }
+  .zone text { font-weight: 500; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; fill: var(--muted); }
+  .zone .where { font-weight: 400; font-size: 11px; letter-spacing: .02em; text-transform: none; opacity: .8; }
   .route { fill: none; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; pointer-events: stroke; transition: opacity .18s; cursor: pointer; }
   .route.dashed { stroke-width: 5; stroke-dasharray: 1 11; }
   .route.rest { opacity: .3; }
@@ -43,8 +51,8 @@
   .chev { fill: none; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; transition: opacity .18s; }
   .chev.off { opacity: 0; }
   .plate { cursor: pointer; transition: opacity .18s; }
-  .plate text { font: 500 11px var(--mono); letter-spacing: .1em; text-transform: uppercase; fill: var(--ground); }
-  .stop text { font: 500 15px var(--body); fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 5px; stroke-linejoin: round; }
+  .plate text { font-weight: 500; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; fill: var(--ground); }
+  .stop text { font-weight: 500; font-size: 15px; fill: var(--ink); paint-order: stroke; stroke: var(--surface); stroke-width: 5px; stroke-linejoin: round; }
   .stop.hub text { font-weight: 600; }
   .stop:hover circle:not(.dot), .stop.sel circle:not(.dot), .stop:focus-visible circle:not(.dot),
   .stop:hover .pill, .stop.sel .pill, .stop:focus-visible .pill { stroke: var(--accent); }
@@ -56,30 +64,30 @@
   .key li { display: flex; align-items: center; gap: 8px; }
   .key svg { width: auto; height: 24px; flex: none; pointer-events: none; }
   .key-toggle { margin-left: auto; background: transparent; border: 1px solid var(--rule); color: var(--muted); border-radius: 999px;
-    font: 500 12px var(--mono); letter-spacing: .04em; padding: 6px 12px; cursor: pointer; }
+    font-weight: 500; font-size: 12px; letter-spacing: .04em; padding: 6px 12px; cursor: pointer; }
   .key-toggle[aria-expanded="true"] { background: var(--raised); border-color: var(--ink); color: var(--ink); }
   aside { position: fixed; top: 0; right: 0; height: 100vh; width: var(--column); background: var(--raised); border-left: 1px solid var(--rule);
     padding: 22px 24px 28px; overflow-y: auto; transform: translateX(100%); visibility: hidden; transition: transform .2s ease, visibility .2s; }
   aside.open { transform: none; visibility: visible; }
   .close { position: absolute; top: 14px; right: 14px; background: transparent; border: 1px solid var(--rule); color: var(--muted);
-    border-radius: 999px; font: 500 12px var(--mono); padding: 5px 10px; cursor: pointer; }
-  .kicker { font: 500 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-  aside h2 { font-family: var(--display); font-weight: 600; font-size: 26px; margin: 6px 0 10px; }
+    border-radius: 999px; font-weight: 500; font-size: 12px; padding: 5px 10px; cursor: pointer; }
+  .kicker { font-weight: 500; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  aside h2 { font-weight: 600; font-size: 26px; margin: 6px 0 10px; }
   aside p { font-size: 15px; line-height: 1.5; margin: 0 0 14px; }
-  aside h3 { font: 500 11px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 18px 0 6px; }
+  aside h3 { font-weight: 500; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin: 18px 0 6px; }
   aside h3 b { font-weight: 500; color: var(--ink); }
   aside ul, aside ol { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.55; }
-  aside code { font: 400 12.5px var(--mono); color: var(--ink); overflow-wrap: anywhere; }
+  aside code { font-weight: 400; font-size: 12.5px; color: var(--ink); overflow-wrap: anywhere; }
   aside .run { display: block; color: var(--muted); }
   aside li span { color: var(--muted); }
-  .ends { color: var(--muted); font: 400 12px var(--mono); margin: 4px 0 0 18px; }
+  .ends { color: var(--muted); font-weight: 400; font-size: 12px; margin: 4px 0 0 18px; }
   .tags { display: flex; flex-wrap: wrap; gap: 6px; }
-  .tag { font: 500 12px var(--mono); border: 1px solid var(--rule); border-radius: 4px; padding: 2px 7px; color: var(--ink); }
+  .tag { font-weight: 500; font-size: 12px; border: 1px solid var(--rule); border-radius: 4px; padding: 2px 7px; color: var(--ink); }
   .steps { display: flex; align-items: center; gap: 8px; margin: 14px 0 16px; padding-top: 14px; border-top: 1px solid var(--rule); }
-  .steps button { font: 500 13px var(--body); color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
+  .steps button { font-weight: 500; font-size: 13px; color: var(--ink); background: var(--surface); border: 1px solid var(--rule); border-radius: 999px; padding: 5px 12px; cursor: pointer; }
   .steps button:disabled { color: var(--muted); opacity: .5; cursor: default; }
-  .steps span { font: 400 12px var(--mono); color: var(--muted); }
-  .route-note { font: 400 12px/1.5 var(--mono); color: var(--muted); margin: 0 0 12px; }
+  .steps span { font-weight: 400; font-size: 12px; color: var(--muted); }
+  .route-note { font-weight: 400; font-size: 12px; line-height: 1.5; color: var(--muted); margin: 0 0 12px; }
   .route-note i { display: inline-block; width: 16px; height: 5px; border-radius: 3px; margin-right: 7px; vertical-align: 2px; }
   details summary { font-size: 13px; color: var(--muted); cursor: pointer; margin-top: 8px; border-radius: 3px; }
   details[open] summary { margin-bottom: 8px; }
@@ -165,17 +173,22 @@ function drawPlates() {
     const [x, y] = L.plate, g = el('g', { class:'plate', 'data-line':L.id }, platesG);
     const r = el('rect', { y:y-11, height:20, rx:4, fill:L.color }, g);
     const t = el('text', { x, y:y+3, 'text-anchor':'middle' }, g); t.textContent = L.name;
+    fits('mono', t, L.wide);
     const w = t.getComputedTextLength() + 16; r.setAttribute('x', x-w/2); r.setAttribute('width', w);
     g.addEventListener('click', () => pickLine(L.id));
   }
 }
 
 // ---- stops
-// where a stop's name goes is worked out by build_map.py, which also checks that it is clear of
-// everything else; so a name wider than it reckoned is said out loud
-function fits(text, name, wide) {
+// where every text goes is worked out by build_map.py, which also checks that it is clear of
+// everything else; so a font wider than it reckoned is said out loud, with the number that mends it
+const wider = {}; // a font of the theme -> how many times wider its widest text is than reckoned
+function fits(font, text, wide) {
   const real = text.getComputedTextLength();
-  if (real > wide * 1.06 + 2) console.warn(`"${name}" is ${real.toFixed(1)} wide and the layout check reckons ${wide}: raise "fit" of the body font in the data file`);
+  if (real > wide * 1.06 + 2) wider[font] = Math.max(wider[font] || 0, real / wide);
+}
+function sayWider() {
+  for (const font in wider) console.warn(`The ${font} font is wider than the layout check reckons: set its "fit" in the data file to ${(Math.ceil(MAP.fit[font] * wider[font] * 100) / 100).toFixed(2)}`);
 }
 function mark(g, x, y, half, through, ends) { // a pill for an interchange, a circle for one line
   if (through.length < 2) {
@@ -198,7 +211,7 @@ function drawStops() {
     const g = el('g', { class:'stop'+(through.length > 1?' hub':''), 'data-stop':id, tabindex:0, role:'button', 'aria-label':s.name }, stopsG);
     mark(g, s.x, s.y, s.half, through, s.ends);
     const t = el('text', { x:at.x, y:at.y, 'text-anchor':at.anchor }, g); t.textContent = s.name;
-    fits(t, s.name, at.wide);
+    fits('body', t, at.wide);
     if (s.symbol) { const w = t.getComputedTextLength(), bx = at.x + (at.anchor==='middle' ? w/2+12 : at.anchor==='start' ? w+12 : -w-12);
       el('rect', { class:'bg', x:bx-5, y:at.y-10, width:9, height:9, transform:`rotate(45 ${bx} ${at.y-5})` }, g); }
     // the whole stop, gap between mark and name included, takes the click
@@ -330,7 +343,7 @@ document.addEventListener('keydown', e => {
 // names are measured to place their plates and symbols, so the fonts come first
 Promise.all(['600 30px', '500 15px', '600 15px', '500 11px'].map((f, i) =>
   document.fonts.load(`${f} ${getComputedStyle(document.documentElement).getPropertyValue(i === 0 ? '--display' : i === 3 ? '--mono' : '--body')}`))).then(() => {
-  drawPlates(); drawStops();
+  drawPlates(); drawStops(); sayWider();
   const start = location.hash.slice(1); if (LINES.some(l => l.id === start)) pickLine(start);
 });
 </script>

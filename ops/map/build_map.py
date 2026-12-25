@@ -21,9 +21,10 @@ The data file, by hand:
             tokens: each of the page's colours -> a custom property in that rule;
             (the rule may stand anywhere and share its selector; the value is the one that always
             holds, so one set only under a condition such as @media is refused, not guessed)
-            fonts: display, body and mono -> family, fallback, weight, file (woff2), and fit
-            (optional): how much wider than a common sans its letters are; the page says in the
-            browser's console when a name is wider than the estimate, and by how much
+            fonts: display, body and mono -> family, fallback, weight, file (woff2). The page
+            draws every font at the same apparent size, so no size is set here. fit (optional, body
+            and mono) is how much wider than a common font it then runs; the page says in the
+            browser's console when a text is wider than the estimate, and what to set fit to
   symbol    name, key, panel: what the diamond beside a stop's name means (when a stop carries it)
   dashed    key: what a dotted line means (when a line is dotted)
   decisions marker: a regular expression for a decision's id in the code;
@@ -86,13 +87,17 @@ PARALLEL_GAP = 9       # between the middles of two lines that run side by side
 CHEVRON_MIN_RUN = 90   # a shorter straight run carries no direction mark
 CLEAR = 2              # the least empty space between a name and anything else
 
-# How wide text is, in its own size, without a browser: a common sans, letter by letter. The theme's
-# body font says how far it differs ("fit"). Mono is exact: every letter is 0.6 wide, plus spacing.
+# How wide text is, in its own size, without a browser: a common sans, letter by letter, and a common
+# mono, whose letters are all as wide. Both as the page draws them, their small letters as tall as
+# every other font's; the theme's own fonts say how far they differ ("fit").
 SANS = {c: w for letters, w in ((" ", .2), ("iljI.,:;'|!", .255), ("frt()/-J1", .4),
                                 ("szcvykaxe", .54), ("LFSZEBTPR", .64), ("ACDHKNOQUVXYG&", .73),
                                 ("w", .78), ("mMW@", .93)) for c in letters}
 SANS_OTHER = .605
 MONO = .6
+# how far letters stand up and hang down: a font with small small letters has the longest strokes once
+# it is drawn as large as the others, so this is room for that one too
+REACH = (.96, .36)
 # the page's text: size and letter spacing as in template.html, spacing as a share of the size
 NAME, PLATE, ZONE, WHERE = (15, 0), (11, .1), (12, .14), (11, .02)
 
@@ -630,7 +635,7 @@ def draw_routes(m):
                            "points": [(round(x, 2), round(y, 2)) for x, y in points]})
     # a direction mark stands half-way along each long run, or as near to that as nothing is in its
     # way: another line crossing, or a name plate
-    plates = [(line["plate"], mono_width(line["name"], PLATE) / 2 + 8) for line in m["lines"]]
+    plates = [(line["plate"], mono_width(line["name"], PLATE, fit_of(m, "mono")) / 2 + 8) for line in m["lines"]]
     for r in routes:
         others = [run for o in routes if o["line"] != r["line"]
                   for run in zip(o["points"], o["points"][1:])]
@@ -662,19 +667,23 @@ def sans_width(text, style, fit):
     return sum(SANS.get(c, SANS_OTHER) for c in text) * style[0] * fit
 
 
-def mono_width(text, style):
-    return len(text) * style[0] * (MONO + style[1])
+def mono_width(text, style, fit):
+    return len(text) * style[0] * (MONO * fit + style[1])
+
+
+def fit_of(m, font):
+    return m["theme"]["fonts"][font].get("fit", 1.0)
 
 
 def text_box(x, y, wide, size, anchor="start"):
     """(left, top, right, bottom) of one line of text whose baseline is at y."""
     left = x - {"start": 0, "middle": wide / 2, "end": wide}[anchor]
-    return left, y - size * .76, left + wide, y + size * .24
+    return left, y - size * REACH[0], left + wide, y + size * REACH[1]
 
 
 def place_names(m):
     """{stop id: {half, x, y, anchor, wide, box}}: the stop's mark and its name beside it."""
-    fit, placed = m["theme"]["fonts"]["body"].get("fit", 1.0), {}
+    fit, placed = fit_of(m, "body"), {}
     for sid, through in lines_through(m).items():
         s = m["stops"][sid]
         (x, y), side = s["at"], s["label"]
@@ -734,7 +743,7 @@ def meet(p, q, r, s):
 
 def layout_misses(m):
     """([miss], how many times one line crosses another)."""
-    misses, stops, names = [], m["stops"], place_names(m)
+    misses, stops, names, mono = [], m["stops"], place_names(m), fit_of(m, "mono")
     line_name = {line["id"]: line["name"] for line in m["lines"]}
     routes, _ = draw_routes(m)
     branches = {line["id"]: line["branches"] for line in m["lines"]}
@@ -749,15 +758,15 @@ def layout_misses(m):
     # everything written on the map: (what it is, its box, the stop or the line it belongs to)
     texts = [('the name "%s"' % stops[sid]["name"], n["box"], sid) for sid, n in names.items()]
     for line in m["lines"]:
-        (x, y), wide = line["plate"], mono_width(line["name"], PLATE) + 16
+        (x, y), wide = line["plate"], mono_width(line["name"], PLATE, mono) + 16
         texts.append(("the plate of %s" % line["name"], (x - wide / 2, y - 11, x + wide / 2, y + 9),
                       line["id"]))
     for z in m["zones"]:
         x, y = z["box"][0] + 20, z["box"][1]
         texts.append(('the zone name "%s"' % z["name"],
-                      text_box(x, y + 30, mono_width(z["name"], ZONE), ZONE[0]), None))
+                      text_box(x, y + 30, mono_width(z["name"], ZONE, mono), ZONE[0]), None))
         texts.append(('the words under "%s"' % z["name"],
-                      text_box(x, y + 48, mono_width(z["where"], WHERE), WHERE[0]), None))
+                      text_box(x, y + 48, mono_width(z["where"], WHERE, mono), WHERE[0]), None))
     left, top, wide, high = m["canvas"]
     drawn = [(what, box) for what, box, _ in texts]  # a stop is held by its zone, below
     for z in m["zones"]:
@@ -880,10 +889,12 @@ def page_data(m, owner, repo):
     on_stops = sum(1 for sid, _ in owner.values() if sid)
     return {
         "title": m["title"], "intro": m["intro"], "canvas": m["canvas"],
+        "fit": {font: fit_of(m, font) for font in ("body", "mono")},
         "symbol": m.get("symbol"), "dashed": m.get("dashed"),
         "zones": m["zones"], "stops": stops, "routes": routes, "marks": marks,
         "lines": [{"id": line["id"], "name": line["name"], "story": line["story"],
                    "color": LINE_COLOURS[line["color"]], "plate": line["plate"],
+                   "wide": round(mono_width(line["name"], PLATE, fit_of(m, "mono")), 1),
                    "dashed": line.get("dashed", False),
                    "journey": journey(line, ends[line["id"]])} for line in m["lines"]],
         "counts": {"tracked": len(repo.files), "on_stops": on_stops, "off_map": len(owner) - on_stops},

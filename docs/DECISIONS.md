@@ -382,7 +382,7 @@ The lock covers Trippy's own model calls only. An MCP client, Claude Code or the
 
 ### The architecture map — owner rulings (2026-12-25 and 2026-12-26)
 
-`docs/map/index.html`, drawn from `docs/map/map.json`. How to use it and what to do when a commit is refused: `docs/ENGINEERING.md`, "The Map". The tool in `ops/map/` is an unchanged copy from the owner's Edward repository, so the ids in its comments, `D-074-1` to `D-074-7`, are Edward's (its Plan 074). There is no Trippy plan 74. What they rule, as it holds here:
+`docs/map/index.html`, drawn from `docs/map/map.json`. How to use it and what to do when a commit is refused: `docs/ENGINEERING.md`, "The Map". The tool in `ops/map/` is an unchanged copy from the owner's Edward repository, so the ids in its comments, `D-074-1` to `D-074-8`, are Edward's (its Plan 074). There is no Trippy plan 74. What they rule, as it holds here:
 
 - **`D-074-1`: lines are journeys, never code layers.** A band says where a part runs. A part that nearly every stop uses is a place or a symbol, never a line. In Trippy these are the database, the front door, Claude and the trip itself.
 - **`D-074-2`: every tracked file is on a stop or on the off-map list with a reason.** A commit that breaks this is refused, never warned about.
@@ -391,5 +391,6 @@ The lock covers Trippy's own model calls only. An MCP client, Claude Code or the
 - **`D-074-5`: no named neighbourhoods inside a band,** and the screens where journeys end have a band of their own at the far edge.
 - **`D-074-6`: the key is behind a button,** closed until asked for. The count of files on the map is its last item.
 - **`D-074-7`: the whole map fits the window when that costs only a little size** (2026-12-26). It shrinks to the height the window leaves until a stop's name would drop under 11 px, and past that the page scrolls. The limit is a text size, not a map size. A window too narrow for 11 px shrinks the names further, to 9 px, before the map scrolls sideways. `canvas` in `map.json` stays one unit clear of the outermost bands, because any more is height the page has to find.
+- **`D-074-8`: the map's text reads at the same apparent size in any font** (2026-12-26, found by the owner on this map: the subtitle, line buttons and key were too small in Cormorant Garamond). The browser scales each font until its small letters stand equally tall. No size is set per repository. A scaled font also runs wider, and `fit` in `map.json` says by how much: 1.18 for Cormorant Garamond, 1.10 for DM Mono.
 
 Settled for Trippy on 2026-12-26, from a proposal in words: eight lines (Booking, Place, Discovery, Co-pilot, Assistant, Money, Sharing, and the dotted AI pause) and six bands. The forms you start from and the screens you end at are two bands, although both are on your phone, so that no line doubles back.
