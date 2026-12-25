@@ -1,4 +1,3 @@
 #!/bin/sh
-# Redraw the map's page: the same work as after a commit, kept in one file.
-# Installed in .git/hooks/ by ops/map/install_hooks.py; edit it in ops/map/hooks/, never there.
-exec "$(dirname "$0")/post-commit"
+# Redraw the map's page: the same work as after a commit, kept in one file. See post-commit.
+exec sh "$(dirname "$0")/post-commit"

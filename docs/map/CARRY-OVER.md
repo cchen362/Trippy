@@ -1,5 +1,7 @@
 # What did not carry over
 
+**This list is closed.** Version 2 of the tool and the owner's `architecture-map` skill, both 2026-12-26, dealt with all 13 open items below. What became of each is in the owner's Edward repository, `docs/plans/074_THE_MAP.md`, M5. The rest stands as the record of the second map, and what it says about the tool describes the version before.
+
 Trippy's map was the second one made with the tool in `ops/map/`. The tool was written for the owner's Edward repository and is copied here unchanged. This is what did not fit, for whoever makes it into a reusable skill. Final, 2026-12-26, after four copies and the owner's approval of the map.
 
 Everything here is a finding about the tool, not a task for this repository. A fix is made in Edward and copied.

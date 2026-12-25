@@ -289,7 +289,9 @@ Never call work complete from a build alone when behavior, data migration, or a 
 
 Stage `docs/map/map.json` and commit again: the hook reads what is staged, not what is on disk. Never pass `--no-verify`; it also skips the secrets check. To check by hand, run `python ops/map/build_map.py --check`; without the flag it draws the page.
 
-`ops/map/` is an unchanged copy of the tool in the owner's Edward repository, taken at its commit `d2ccc9c`. Do not edit it here: a fix is made there and copied. When you take a newer one, read what changed in Edward's `ops/map/` since that commit, copy those files byte for byte, change `map.json` if the new version expects it, look at the page, and put the new commit id here. The browser's console must be silent: when a font is wider than the check reckons, the page names there the `fit` to set in `map.json`. The check cannot see this and passes with a `fit` that is too low. Do not run `ops/map/install_hooks.py` in this repository. It copies hooks into `.git/hooks/`, which git does not read here, because `core.hooksPath` is `.githooks`.
+In a new clone, set `git config core.hooksPath .githooks`; the map needs nothing else. `python ops/map/install_hooks.py` changes nothing here and only proves that git runs the check.
+
+`ops/map/` is an unchanged copy of the owner's map tool, version 2. Do not edit it here. Its home, and how to change it or take a newer version, is the `architecture-map` skill (`~/.claude/skills/architecture-map/SKILL.md`).
 
 ## Recording Decisions
 

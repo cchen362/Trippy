@@ -1,0 +1,2 @@
+# Travels with the tool: git's shell cannot start "#!/bin/sh" with a CR, and a copy is compared byte for byte.
+* text eol=lf

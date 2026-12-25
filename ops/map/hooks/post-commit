@@ -1,6 +1,7 @@
 #!/bin/sh
-# Redraw the map's page, so that the copy on this PC matches the branch it is on (D-074-3).
-# Installed in .git/hooks/ by ops/map/install_hooks.py; edit it in ops/map/hooks/, never there.
+# Redraw the map's page, so that the copy on this PC matches the branch it is on. The page is generated
+# and git-ignored, never committed: a committed copy would be a second thing that can go stale.
+# ops/map/install_hooks.py puts this where git runs it; edit neither copy (see ops/map/build_map.py).
 # post-merge and post-checkout run this same file. It reads the commit the branch is on, not what is
 # half-edited on disk or staged for later. It always ends well: the commit is already made, and git
 # would report a failure here as a failed checkout. A page that was not redrawn is said, never hidden.
@@ -13,7 +14,7 @@ not_redrawn() {
   exit 0
 }
 
-command -v python >/dev/null 2>&1 || not_redrawn "python is not on the PATH of this shell."
+py=$(command -v python || command -v python3) || not_redrawn "python is not on the PATH of this shell."
 tmp=$(mktemp -d) || not_redrawn "no temporary folder could be made."
 trap 'rm -rf "$tmp"' EXIT
 # an index of its own, so the real one is never touched; begun as a copy of the real one, because git
@@ -23,4 +24,4 @@ export GIT_INDEX_FILE="$tmp/index"
 git read-tree --reset HEAD || not_redrawn "the commit could not be read from git."
 git checkout-index --prefix="$tmp/" -- "$builder" ops/map/template.html ||
   not_redrawn "the builder could not be read from git."
-said=$(python -I "$tmp/$builder" --staged 2>&1) || not_redrawn "$said"
+said=$("$py" -I "$tmp/$builder" --staged 2>&1) || not_redrawn "$said"

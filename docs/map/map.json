@@ -1,7 +1,7 @@
 {
+  "tool": 2,
   "title": "Trippy, the map",
   "intro": "Each line is something that travels through Trippy. Each band is where that part runs. A pill is where journeys meet; a filled stop is where one ends.",
-  "canvas": [19, 29, 2012, 1097],
   "crossings": 9,
 
   "theme": {
@@ -12,9 +12,9 @@
       "muted": "--cream-dim", "rule": "--ink-border-strong", "accent": "--gold"
     },
     "fonts": {
-      "display": { "family": "Playfair Display", "fallback": "Georgia, serif", "weight": "400 900", "file": "docs/map/fonts/playfair-display-italic.woff2" },
-      "body": { "family": "Cormorant Garamond", "fallback": "Georgia, serif", "weight": "300 700", "fit": 1.18, "file": "docs/map/fonts/cormorant-garamond.woff2" },
-      "mono": { "family": "DM Mono", "fallback": "Consolas, monospace", "weight": "400 500", "fit": 1.10, "file": "docs/map/fonts/dm-mono-400.woff2" }
+      "display": { "family": "Playfair Display", "fallback": "Georgia, serif", "weight": "400 900", "file": "docs/map/fonts/playfair-display-italic.woff2", "licence": "docs/map/fonts/playfair-display-OFL.txt" },
+      "body": { "family": "Cormorant Garamond", "fallback": "Georgia, serif", "weight": "300 700", "fit": 1.18, "file": "docs/map/fonts/cormorant-garamond.woff2", "licence": "docs/map/fonts/cormorant-garamond-OFL.txt" },
+      "mono": { "family": "DM Mono", "fallback": "Consolas, monospace", "weight": "400 500", "fit": 1.10, "file": "docs/map/fonts/dm-mono-400.woff2", "licence": "docs/map/fonts/dm-mono-OFL.txt" }
     }
   },
 

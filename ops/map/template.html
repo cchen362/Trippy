@@ -5,7 +5,13 @@
 <title>{{TITLE}}</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
-<!-- D-074-4: fonts, ground and ink come from the repository's own theme, filled in below by build_map.py; no colour of the page is written here, and the lines' colours are the map's own fixed set in build_map.py. -->
+<!-- The page's own rulings, settled by the owner; each stands again beside the rule or script that holds it:
+  1. Fonts, ground and ink come from the repository's own theme, filled in below by build_map.py. No colour of the page
+     is written here, and the lines' colours are the map's own fixed set in build_map.py.
+  2. Text reads at the same apparent size in any font.
+  3. The whole map fits the window when that costs only a little size.
+  4. The key waits behind a button.
+This file is part of a copy: see the head of build_map.py before changing it. -->
 <style>
 /*{{THEME}}*/
   * { box-sizing: border-box; }
@@ -13,7 +19,7 @@
   @media (max-width: 1400px) { :root { --column: 340px; } }
   body.with-panel { padding-right: var(--column); }
   html, body { margin: 0; background: var(--ground); color: var(--ink); }
-  /* D-074-8: every size below means the same apparent size in any font. A font is always named together
+  /* Ruling 2: every size below means the same apparent size in any font. A font is always named together
      with how tall its small letters are to stand, as a share of the size, and the browser scales it to
      that. A rule elsewhere sets only size and weight: the font shorthand would undo the scaling. */
   html { font-family: var(--body); font-size-adjust: .51; }
@@ -31,8 +37,9 @@
   .chip i { width: 22px; height: 6px; border-radius: 3px; display: block; }
   .chip[aria-pressed="true"] { background: var(--raised); border-color: var(--ink); }
   button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .notice { margin: 0 28px 10px; padding: 8px 12px; border: 1px solid var(--accent); border-radius: 6px; font-size: 14px; line-height: 1.45; }
   .stage { position: relative; padding: 0 20px 12px; overflow-x: auto; }
-  /* D-074-7: the map fills the width, but shrinks to the height the window leaves under the header when
+  /* Ruling 3: the map fills the width, but shrinks to the height the window leaves under the header when
      its names stay readable at that size (--readable); when they would not, it keeps its size and scrolls */
   #map { display: block; height: auto; margin: 0 auto; min-width: var(--least);
     width: min(100%, max(var(--readable), (100vh - var(--head) - 12px) * var(--ratio))); }
@@ -106,6 +113,7 @@
 </header>
 <div class="legend" id="legend"><span class="hint">Pick a line, then press →</span></div>
 <ul class="key" id="key" hidden></ul>
+<div id="notices"></div>
 </div>
 <div class="stage"><svg id="map" role="group"></svg></div>
 <aside id="panel" aria-live="polite"></aside>
@@ -180,15 +188,41 @@ function drawPlates() {
 }
 
 // ---- stops
+// What only a browser can see and the commit's check cannot: how wide a font really runs, and whether
+// a line stands out from the ground. Said above the map, where whoever opens the page cannot miss it.
+function notice(text) {
+  const p = $('notices').appendChild(document.createElement('p'));
+  p.className = 'notice'; p.textContent = text; console.warn(text);
+}
 // where every text goes is worked out by build_map.py, which also checks that it is clear of
-// everything else; so a font wider than it reckoned is said out loud, with the number that mends it
-const wider = {}; // a font of the theme -> how many times wider its widest text is than reckoned
+// everything else; so a font that runs wider or narrower than it reckoned is named, with the number
+// that mends it
+const widest = {}, tight = {}; // a font -> its widest text against the estimate; whether any is too wide
 function fits(font, text, wide) {
   const real = text.getComputedTextLength();
-  if (real > wide * 1.06 + 2) wider[font] = Math.max(wider[font] || 0, real / wide);
+  widest[font] = Math.max(widest[font] || 0, real / wide);
+  if (real > wide * 1.06 + 2) tight[font] = true;
 }
-function sayWider() {
-  for (const font in wider) console.warn(`The ${font} font is wider than the layout check reckons: set its "fit" in the data file to ${(Math.ceil(MAP.fit[font] * wider[font] * 100) / 100).toFixed(2)}`);
+function sayFit() {
+  for (const font in widest) {
+    if (!tight[font] && widest[font] > .9) continue;
+    const fit = (Math.ceil(MAP.fit[font] * widest[font] * 100) / 100).toFixed(2);
+    notice(`The ${font} font runs ${tight[font] ? 'wider' : 'narrower'} than the layout check reckons, so ${tight[font] ? 'names may touch what the check called clear' : 'the check may refuse places that are clear'}: set its "fit" in the data file to ${fit}, then run the check again.`);
+  }
+}
+function sayFaint() {
+  const ink = document.createElement('canvas').getContext('2d', { willReadFrequently:true });
+  const light = colour => { // how light any CSS colour is, as the contrast rules of the web reckon it
+    ink.fillStyle = colour; ink.fillRect(0, 0, 1, 1);
+    const [r, g, b] = [...ink.getImageData(0, 0, 1, 1).data].map(v => v / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4);
+    return .2126 * r + .7152 * g + .0722 * b;
+  };
+  const token = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const grounds = [light(token('--ground')), light(token('--surface'))];
+  const stands = colour => Math.min(...grounds.map(g => (Math.max(light(colour), g) + .05) / (Math.min(light(colour), g) + .05)));
+  const faint = LINES.filter(l => stands(l.color) < 3).map(l => l.name);
+  if (faint.length) notice(`Hard to see on this ground: ${faint.join(', ')}. The line colours are made for a dark one: point "theme" at a dark rule.`);
+  for (const name of ['ink', 'muted']) if (stands(token(`--${name}`)) < 4.5) notice(`Text in "${name}" is hard to read on this ground (${stands(token(`--${name}`)).toFixed(1)} to 1, and 4.5 is the least): choose another token for it.`);
 }
 function mark(g, x, y, half, through, ends) { // a pill for an interchange, a circle for one line
   if (through.length < 2) {
@@ -226,7 +260,7 @@ for (const L of LINES) {
   const b = document.createElement('button'); b.className = 'chip'; b.dataset.line = L.id; b.setAttribute('aria-pressed', 'false');
   b.innerHTML = `<i style="background:${L.color}"></i>${esc(L.name)}`; b.onclick = () => pickLine(L.id); legend.appendChild(b);
 }
-// D-074-6: the key waits behind a button, closed until asked for, and stays as it was left in this browser.
+// Ruling 4: the key waits behind a button, closed until asked for, and stays as it was left in this browser.
 // It says only what this map uses.
 function drawKey() {
   const plain = LINES.filter(l => !l.dashed), one = plain[0], two = plain[1] || one, dotted = LINES.find(l => l.dashed);
@@ -304,7 +338,9 @@ function whereabouts() {
   return `<div class="route-note"><i style="background:${L.color}"></i>${esc(L.name)}, ${branch}: stop ${n} of ${of}.${note}</div>
     <div class="steps"><button data-step="-1"${step === 0 ? ' disabled' : ''}>\u2190 Back</button><button data-step="1"${step === w.length-1 ? ' disabled' : ''}>Next \u2192</button><span>${step+1} of ${w.length} steps</span></div>`;
 }
-const FEW = 12; // more decisions than this and the rest wait behind a tap
+// a long list shows its first few, and the rest wait behind a tap
+const fold = (items, few, draw) => items.length > few
+  ? `${draw(items.slice(0, few))}<details><summary>and ${items.length - few} more</summary>${draw(items.slice(few))}</details>` : draw(items);
 function pickStop(id) {
   const s = STOPS[id];
   if (active && !s.lines.includes(active)) active = null;
@@ -313,14 +349,13 @@ function pickStop(id) {
   paint(active, id);
   const section = (title, items, body) => items.length ? `<h3>${title}</h3>${body}` : '';
   const tags = ids => `<div class="tags">${ids.map(d => `<span class="tag">${esc(d)}</span>`).join('')}</div>`;
-  const more = s.decisions.length - FEW;
+  const checks = list => `<ul>${list.map(c => `<li><code>${esc(c.path.split('/').pop())}</code><code class="run">${esc(c.run)}</code></li>`).join('')}</ul>`;
   show(`<div class="kicker">${esc(zoneOf(s.zone).name)}</div><h2>${esc(s.name)}</h2><p>${esc(s.blurb)}</p>
     ${active ? whereabouts() : ''}
     ${section('Lines through here', s.lines, `<div>${s.lines.map(lineOf).map(L => `<button class="go ltag" data-line="${esc(L.id)}"><i style="background:${L.color}"></i>${esc(L.name)}</button>`).join('')}</div>`)}
     ${s.symbol ? `<h3>${esc(MAP.symbol.name)}</h3><p>${esc(MAP.symbol.panel)}</p>` : ''}
-    ${section('Checked by', s.checks, `<ul>${s.checks.map(c => `<li><code>${esc(c.path.split('/').pop())}</code><code class="run">${esc(c.run)}</code></li>`).join('')}</ul>`)}
-    ${section(`Decisions that govern it <b>· ${s.decisions.length}</b>`, s.decisions, more > 0
-      ? `${tags(s.decisions.slice(0, FEW))}<details><summary>and ${more} more</summary>${tags(s.decisions.slice(FEW))}</details>` : tags(s.decisions))}
+    ${section(`Checked by <b>· ${s.checks.length}</b>`, s.checks, fold(s.checks, 6, checks))}
+    ${section(`Decisions that govern it <b>· ${s.decisions.length}</b>`, s.decisions, fold(s.decisions, 12, tags))}
     ${section('Where it lives', s.files, `<ul>${s.files.map(f => `<li><code>${esc(f.path)}</code>${f.count ? ` <span>· ${f.count} ${f.count === 1 ? 'file' : 'files'}</span>` : ''}</li>`).join('')}</ul>`)}`);
   // on a narrow window the map scrolls beside the panel
   document.querySelector(`.stop[data-stop="${CSS.escape(id)}"]`).scrollIntoView({ block:'nearest', inline:'center' });
@@ -343,7 +378,7 @@ document.addEventListener('keydown', e => {
 // names are measured to place their plates and symbols, so the fonts come first
 Promise.all(['600 30px', '500 15px', '600 15px', '500 11px'].map((f, i) =>
   document.fonts.load(`${f} ${getComputedStyle(document.documentElement).getPropertyValue(i === 0 ? '--display' : i === 3 ? '--mono' : '--body')}`))).then(() => {
-  drawPlates(); drawStops(); sayWider();
+  drawPlates(); drawStops(); sayFit(); sayFaint();
   const start = location.hash.slice(1); if (LINES.some(l => l.id === start)) pickLine(start);
 });
 </script>

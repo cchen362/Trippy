@@ -4,6 +4,10 @@ The map is one hand-edited data file. This script checks that file against the f
 tracks, works out what code can know, and writes one self-contained page beside it. It knows
 nothing about the repository it runs in: every name, place and word comes from the data file.
 
+ops/map/ is an unchanged copy of the owner's map tool, whose home is the architecture-map skill
+(~/.claude/skills/architecture-map/tool/). Never edit the copy: a fix is made there and copied, so
+that every repository runs the same tool. VERSION says which one this is.
+
 Usage (from anywhere in the repository):
     python ops/map/build_map.py            check, then write index.html beside the data file
     python ops/map/build_map.py --check    check only: one line per miss, exit 1 on any
@@ -13,18 +17,20 @@ Usage (from anywhere in the repository):
                                            The hooks in ops/map/hooks/ run it this way
 
 The data file, by hand:
+  tool      the version of this tool the file was last brought up to; any other is refused, with
+            what to change
   title, intro
-  canvas    [x, y, width, height]: one unit clear of the outermost zones; any more is room the page
-            has to scroll for
   crossings how many times one line may cross another before the check refuses the map
   theme     css + block: the stylesheet and the rule the page's colours are read from;
             tokens: each of the page's colours -> a custom property in that rule;
             (the rule may stand anywhere and share its selector; the value is the one that always
             holds, so one set only under a condition such as @media is refused, not guessed)
-            fonts: display, body and mono -> family, fallback, weight, file (woff2). The page
-            draws every font at the same apparent size, so no size is set here. fit (optional, body
-            and mono) is how much wider than a common font it then runs; the page says in the
-            browser's console when a text is wider than the estimate, and what to set fit to
+            fonts: display, body and mono -> family, fallback, weight, file (woff2, in this
+            repository), licence (the text it is shared under, beside it). The page draws every font
+            at the same apparent size, so no size is set here. fit (body and mono) is how much wider
+            than a common font it then runs. A woff2 file cannot be read without a Brotli decoder,
+            which Python does not have, so only a browser can measure it: begin with 1.0, open the
+            page, and it says above the map when the number is wrong and what it should be
   symbol    name, key, panel: what the diamond beside a stop's name means (when a stop carries it)
   dashed    key: what a dotted line means (when a line is dotted)
   decisions marker: a regular expression for a decision's id in the code;
@@ -45,16 +51,24 @@ file wins: a path, then a pattern, then the deepest folder.
 
 Worked out here, so never written by hand: the decisions found in a stop's files, which stops
 are interchanges and of which lines, where each line ends, the way every leg runs, where every
-name sits, and which tracked files nobody claimed.
+name sits, how large the map is (one unit clear of its outermost zones, because any more is room the
+page has to shrink for), and which tracked files nobody claimed.
 
 Nobody places the stops but you, so the layout is checked too: a name on a line, on a stop or on
 another name, a stop on a line that does not call there, two lines on top of each other, a stop,
 its name or a zone's words not clear inside their zone, two zones that overlap, anything past the
 edge of the map, and more crossings than the budget are all refused.
 
-# D-074-1: a line is a journey through the system, never a code layer; a zone says where a part runs; a part nearly every stop uses is a place or a symbol, so a stop on no line is refused unless it is marked a place, and a place on a line is refused.
-# D-074-2: every tracked file is on a stop or on the off-map list with a reason, and a miss is a refusal (exit 1), never a warning.
-# D-074-5: a zone is never divided into named neighbourhoods, which only repeat what the lines say; the screens where journeys end are a zone of their own at the far edge, so that no line doubles back.
+The owner's rulings this script holds a map to (the page's own are in template.html, the hooks' in
+hooks/pre-commit). They are settled; a repository does not reopen them by editing its copy:
+- A line is a journey through the system, never a code layer. A zone says where a part runs. A part
+  nearly every stop uses is a place or a symbol, so a stop on no line is refused unless it is marked
+  a place, and a place on a line is refused.
+- Every tracked file is on a stop or on the off-map list with a reason. A miss is a refusal (exit 1),
+  never a warning.
+- A zone is never divided into named neighbourhoods, which only repeat what the lines say. The
+  screens where journeys end are a zone of their own at the far edge, so that no line doubles back.
+- A line's colour comes from the fixed set below, never from the application's own palette.
 """
 import argparse
 import base64
@@ -68,12 +82,23 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+VERSION = 2
+# version -> what a data file written for the one before it has to change. A version that needs nothing
+# still has its (empty) entry, and every version moves the data file's "tool" on.
+NEEDS = {
+    2: ['take out "canvas": the size of the map is worked out from its zones',
+        'give each of the three fonts a "licence": the path of its licence text, kept beside the font',
+        'give the body and mono fonts a "fit" where they have none: 1.0, then open the page, which '
+        "says above the map when the number is wrong"],
+}
+
 HERE = Path(__file__).resolve().parent
 DEFAULT_MAP = "docs/map/map.json"
 TEMPLATE = HERE / "template.html"
 PAGE = "index.html"
 
-# D-074-4: a line's colour is a name from this fixed set, never a colour of the application's, whose own colours already mean something.
+# A line's colour is a name from this fixed set, never a colour of the application's, whose own colours
+# already mean something. Eight is also the most lines a map can hold and still be followed by eye.
 LINE_COLOURS = {
     "sky": "#6EC1F0", "orange": "#F07A3C", "pink": "#E08BC0", "green": "#5FCB6B",
     "yellow": "#F2E055", "teal": "#35C9C9", "violet": "#B8A1FF", "chalk": "#D9D3C4",
@@ -107,13 +132,13 @@ INSIDE = NAME[0] / 2
 
 # key -> (required, type) for every object in the data file; an unknown key is a miss.
 SHAPES = {
-    "map": {"title": (1, str), "intro": (1, str), "canvas": (1, list),
+    "map": {"tool": (1, int), "title": (1, str), "intro": (1, str),
             "crossings": (1, int), "theme": (1, dict), "symbol": (0, dict), "dashed": (0, dict),
             "decisions": (1, dict), "check_commands": (0, list), "zones": (1, list),
             "lines": (1, list), "stops": (1, dict), "off_map": (1, list)},
     "theme": {"css": (1, str), "block": (1, str), "tokens": (1, dict), "fonts": (1, dict)},
     "font": {"family": (1, str), "fallback": (1, str), "weight": (1, str), "file": (1, str),
-             "fit": (0, float)},
+             "licence": (1, str), "fit": (0, float)},
     "symbol": {"name": (1, str), "key": (1, str), "panel": (1, str)},
     "dashed": {"key": (1, str)},
     "decisions": {"marker": (1, str), "history": (0, str)},
@@ -199,6 +224,22 @@ def load(text, name):
 
 # ---------------------------------------------------------------- the shape of the data file
 
+def version_misses(m):
+    """What stands between this data file and this version of the tool. A newer tool can read old data
+    and draw it wrongly without a word, so the two are held together by a number."""
+    written = m.get("tool", 1) if isinstance(m, dict) else VERSION  # version 1 did not ask for it
+    if type(written) is not int or written == VERSION:
+        return []
+    if written > VERSION:
+        return ["the data file is written for version %d of the map tool, but ops/map/ holds version %d: "
+                "take the newer tool from its home" % (written, VERSION)]
+    changes = [change for v in range(written + 1, VERSION + 1) for change in NEEDS[v]]
+    return ["the data file is written for version %d of the map tool, and ops/map/ holds version %d"
+            % (written, VERSION),
+            *["  %s" % change for change in changes],
+            '  %s "tool": %d' % ("then set" if changes else "nothing else changes: set", VERSION)]
+
+
 def shape_misses(m):
     misses = []
 
@@ -233,7 +274,9 @@ def shape_misses(m):
 
     if not check("map", m, "the map"):
         return misses
-    numbers(m["canvas"], 4, "canvas")
+    for part in ("zones", "lines", "stops"):
+        if not m[part]:
+            misses.append('the map has no "%s"' % part)
     if check("theme", m["theme"], "theme"):
         for c in PAGE_COLOURS:
             if not isinstance(m["theme"]["tokens"].get(c), str):
@@ -242,7 +285,10 @@ def shape_misses(m):
             if f not in m["theme"]["fonts"]:
                 misses.append('theme has no "%s" font' % f)
             else:
-                check("font", m["theme"]["fonts"][f], "font %s" % f)
+                font = m["theme"]["fonts"][f]
+                if check("font", font, "font %s" % f) and f != "display" and "fit" not in font:
+                    misses.append('font %s has no "fit": set 1.0, then open the page, which says above '
+                                  "the map when the number is wrong" % f)
     for part in ("symbol", "dashed"):
         if part in m:
             check(part, m[part], part)
@@ -395,8 +441,15 @@ def claim_files(m, repo):
         else:
             misses.append("%s names a file that does not exist: %s" % (who, c))
 
+    page = "%s/%s" % (DEFAULT_MAP.rsplit("/", 1)[0], PAGE)
+    if page in names:
+        misses.append("%s is generated and must not be committed: add it to .gitignore and run "
+                      '"git rm --cached %s"' % (page, page))
+
     owner = {}
     for f in tracked:
+        if f == page:
+            continue
         found = sorted((c for c in claims if covers(c[0], f)), key=lambda c: width(c[0]))
         if not found:
             misses.append("%s is on no stop: add it to a stop's files, or to off_map with a reason" % f)
@@ -530,24 +583,35 @@ def read_theme(m, repo):
         else:
             props["--" + name] = value
     for name in PAGE_FONTS:
-        if not repo.holds(theme["fonts"][name]["file"]):
-            misses.append("theme: %s does not exist" % theme["fonts"][name]["file"])
+        font = theme["fonts"][name]
+        for part in ("file", "licence"):
+            if not repo.holds(font[part]):
+                misses.append("theme: %s does not exist" % font[part])
+        if repo.holds(font["file"]) and repo.read(font["file"])[:4] != b"wOF2":
+            misses.append("theme: %s is not a woff2 font" % font["file"])
     return props, misses
 
 
 def theme_css(m, props, repo):
-    faces = []
+    faces = {}  # one font may serve two roles, and is then sent once
     for name in PAGE_FONTS:
         font = m["theme"]["fonts"][name]
         data = base64.b64encode(repo.read(font["file"])).decode("ascii")
-        faces.append('@font-face { font-family: "%s"; font-weight: %s; '
-                     'src: url(data:font/woff2;base64,%s) format("woff2"); }'
-                     % (font["family"], font["weight"], data))
+        faces['@font-face { font-family: "%s"; font-weight: %s; '
+              'src: url(data:font/woff2;base64,%s) format("woff2"); }'
+              % (font["family"], font["weight"], data)] = True
         props["--" + name] = '"%s", %s' % (font["family"], font["fallback"])
     return "%s\n:root { %s }" % ("\n".join(faces), " ".join("%s: %s;" % p for p in props.items()))
 
 
 # ---------------------------------------------------------------- what code can work out
+
+def canvas_of(m):
+    """[x, y, width, height] of the map: one unit clear of its outermost zones."""
+    left, top = (min(z["box"][i] for z in m["zones"]) - 1 for i in (0, 1))
+    right, bottom = (max(z["box"][i] + z["box"][i + 2] for z in m["zones"]) + 1 for i in (0, 1))
+    return [left, top, right - left, bottom - top]
+
 
 def line_ends(line):
     """The stops no branch of this line goes on from."""
@@ -794,7 +858,7 @@ def layout_misses(m):
             if x < a + across and a < x + wide and y < b + down and b < y + high:
                 misses.append('the zones "%s" and "%s" overlap, so what stands there is in both'
                               % (z["name"], o["name"]))
-    left, top, wide, high = m["canvas"]
+    left, top, wide, high = canvas_of(m)
     drawn = [(what, box) for what, box, _ in texts]  # a stop is held by its zone, above
     for z in m["zones"]:
         x, y, across, down = z["box"]
@@ -910,7 +974,7 @@ def page_data(m, owner, repo):
     routes, marks = draw_routes(m)
     on_stops = sum(1 for sid, _ in owner.values() if sid)
     return {
-        "title": m["title"], "intro": m["intro"], "canvas": m["canvas"],
+        "title": m["title"], "intro": m["intro"], "canvas": canvas_of(m),
         "fit": {font: fit_of(m, font) for font in ("body", "mono")},
         "symbol": m.get("symbol"), "dashed": m.get("dashed"),
         "zones": m["zones"], "stops": stops, "routes": routes, "marks": marks,
@@ -960,7 +1024,7 @@ def main():
             m = load(path.read_bytes(), path)
         else:
             raise Refused("%s does not exist" % path)
-        misses = shape_misses(m)
+        misses = version_misses(m) or shape_misses(m)
     except Refused as e:
         m, misses = None, [str(e)]
     if not misses:  # the rest reads the file as if its shape were right
@@ -982,10 +1046,10 @@ def main():
 
     on_stops = sum(1 for sid, _ in owner.values() if sid)
     print("ok: %d %s files, %d on %d stops, %d off the map; %d lines, %d zones; "
-          "%d crossings of %d allowed"
+          "%d crossings of %d allowed; map tool version %d"
           % (len(repo.files), "staged" if args.staged else "tracked", on_stops, len(m["stops"]),
              len(repo.files) - on_stops, len(m["lines"]), len(m["zones"]),
-             crossings, m["crossings"]))
+             crossings, m["crossings"], VERSION))
     if not args.check:
         out = path.parent / PAGE
         write_page(m, page_data(m, owner, repo), props, repo, out)

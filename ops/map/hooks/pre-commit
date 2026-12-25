@@ -1,7 +1,8 @@
 #!/bin/sh
 # Refuse a commit that would leave the architecture map out of step with the files it describes.
-# Installed in .git/hooks/ by ops/map/install_hooks.py; edit it in ops/map/hooks/, never there.
-# D-074-3: this hook only checks and refuses; it never edits a file or the index. A global core.hooksPath runs its secrets check first and then this file: never set core.hooksPath in the repository, which would switch that check off.
+# It only checks and refuses: it never edits a file or the index. Any check the repository already has
+# runs before it and stops a commit by itself.
+# ops/map/install_hooks.py puts this where git runs it; edit neither copy (see ops/map/build_map.py).
 # The builder is itself taken from the index, so a half-edited copy on disk judges nobody's commit.
 builder=ops/map/build_map.py
 
@@ -16,13 +17,13 @@ if [ -z "$staged" ]; then
   git cat-file -e "HEAD:$builder" 2>/dev/null || exit 0
   refuse "this commit takes away $builder, which keeps the map true."
 fi
-command -v python >/dev/null 2>&1 ||
+py=$(command -v python || command -v python3) ||
   refuse "python is not on the PATH of this shell, so the map was not checked and nothing was committed."
 
 tmp=$(mktemp -d) || refuse "no temporary folder could be made, so the map was not checked."
 trap 'rm -rf "$tmp"' EXIT
 git checkout-index --prefix="$tmp/" -- "$builder" || refuse "the staged $builder could not be read."
-said=$(python -I "$tmp/$builder" --check --staged 2>&1)
+said=$("$py" -I "$tmp/$builder" --check --staged 2>&1)
 code=$?
 [ $code -eq 0 ] && exit 0
 printf '%s\n' "$said" >&2
