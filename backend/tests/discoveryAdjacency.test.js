@@ -100,12 +100,20 @@ describe('groupAdjacentNearMatches — empty-token guard', () => {
     const result = groupAdjacentNearMatches(rows);
     const names = result.map((r) => r.name);
 
-    // "Scenic Area" normalizes to "" and must stay a singleton, untouched
+    // "Scenic Area" shares no token with the others and must stay a singleton, untouched
     // by the Lotus Pond group forming around it.
     expect(names).toEqual(['Lotus Pond', 'Dragon and Tiger Pagodas (Lotus Pond)', 'Scenic Area']);
   });
 
-  it('leaves multiple empty-token rows as independent singletons, not grouped with each other', () => {
+  it('keeps a row whose name has no letters or numbers out of every group', () => {
+    const rows = [makeRow('Lotus Pond'), makeRow('!!!'), makeRow('Dragon and Tiger Pagodas (Lotus Pond)'), makeRow('???')];
+
+    const result = groupAdjacentNearMatches(rows);
+
+    expect(result.map((r) => r.name)).toEqual(['Lotus Pond', 'Dragon and Tiger Pagodas (Lotus Pond)', '!!!', '???']);
+  });
+
+  it('leaves rows named only in generic words as independent singletons, not grouped with each other', () => {
     const rows = [makeRow('Scenic Area'), makeRow('National Park'), makeRow('Old Town')];
 
     const result = groupAdjacentNearMatches(rows);

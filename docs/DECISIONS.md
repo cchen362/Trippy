@@ -448,3 +448,5 @@ From the brief `docs/superpowers/reviews/2026-12-27-trippy-saved-places-brief.md
 - **A saved place goes to a day with the city and country of the save,** not of the screen or the day, from the Saved tab and from Plan's Add.
 - **With one place waiting, Plan's block says "Add it here, or see it in Discover."** and its link reads "See it in Saved". The mockup drew only the case of four.
 - **A failed save is told on a line at the foot of the Discovery panel,** outside the list, so no card moves and the line is seen from any row.
+- **A failed add in Discovery is told on that same line, never on the page banner,** which the panel covers. `PlanTab` gives the panel its own `useStops` instance without `onError`, and tells the page banner only when the panel that asked was closed before the add failed.
+- **A name made only of generic words keeps them** ("Old Town" is `old town`, not empty), in both copies of `normalizeName`. No stored value was recomputed. Accepted cost: a city whose catalogue already holds such a place under the empty name can gain a second row of it at a later generation, because the new name no longer matches the stored one.

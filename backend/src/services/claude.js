@@ -738,13 +738,17 @@ function extractionShapeError(reason, rawText) {
 // have evidence about what a rewrite would merge before that's attempted).
 // Deliberately no NFD/diacritic folding here — that would change dedupe for
 // accented Latin names beyond this wave's scope.
+//
+// A name made only of those generic words ("Old Town", "City Centre") keeps
+// them: stripped to nothing, every such name would be the same place.
 export function normalizeName(str) {
-  return str
+  const collapse = (text) => text.replace(/\s+/g, ' ').trim();
+  const folded = str
     .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-    .replace(/\b(scenic area|& area|& park|national park|historic district|old town|city centre|city center)\b/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ');
+  const stripped = collapse(folded
+    .replace(/\b(scenic area|& area|& park|national park|historic district|old town|city centre|city center)\b/g, ''));
+  return stripped || collapse(folded);
 }
 
 // D-30-1 (Plan 30 W3 second pass): the two volume/selection lines of the discovery prompt are

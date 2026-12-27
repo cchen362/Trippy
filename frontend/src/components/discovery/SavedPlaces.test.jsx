@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, cleanup, act, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import DiscoveryPanel from './DiscoveryPanel.jsx';
 import { discoveryApi } from '../../services/discoveryApi.js';
@@ -94,6 +94,78 @@ const groups = (container) => [...container.querySelectorAll('.discovery-saved-g
 beforeEach(() => {
   vi.clearAllMocks();
   mockAi.value = { status: null, off: false, busy: false, actionError: null, reportRefusal: vi.fn(), resume: vi.fn() };
+});
+
+describe('a failed add in Discovery', () => {
+  let logged;
+  beforeEach(() => { logged = vi.spyOn(console, 'error').mockImplementation(() => {}); });
+  afterEach(() => logged.mockRestore());
+
+  const offline = () => Object.assign(new Error('Failed to fetch'), { code: 'NETWORK_ERROR' });
+  const addFirst = async (root = screen) => {
+    fireEvent.click(root.getAllByRole('button', { name: 'Add to day' })[0]);
+    await act(async () => { fireEvent.click(screen.getByText('Day 1')); });
+  };
+
+  it.each([
+    ['a Discovery card', undefined],
+    ['a Saved-tab card', SAVED_TAB_KEY],
+  ])('is said on the panel’s line from %s, and no card moves', async (_label, initialTab) => {
+    const onAddStop = vi.fn(() => Promise.reject(offline()));
+    const { saved } = makeSaved([entry(1, 'Mine Place'), entry(2, 'Their Place', [SAM])]);
+    const { container } = await renderPanel({ saved, initialTab, onAddStop });
+    const cards = [...container.querySelectorAll('.discovery-card')];
+
+    await addFirst();
+
+    expect(onAddStop).toHaveBeenCalledTimes(1);
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getByRole('status')).toHaveTextContent("Can't reach Trippy right now. Check your connection and try again.");
+    expect(screen.getByRole('status')).toHaveClass('discovery-panel-notice');
+    expect([...container.querySelectorAll('.discovery-card')]).toEqual(cards);
+    expect(screen.getAllByRole('button', { name: 'Add to day' })[0]).toBeEnabled();
+  });
+
+  it('clears the line when the next add works, and a working add says nothing', async () => {
+    const onAddStop = vi.fn().mockRejectedValueOnce(new Error('boom')).mockResolvedValue(undefined);
+    const { saved } = makeSaved([]);
+    await renderPanel({ saved, onAddStop });
+
+    await addFirst();
+    expect(screen.getByRole('status')).toHaveTextContent('Could not add that place.');
+    await addFirst();
+    expect(onAddStop).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('keeps the Surprise card open', async () => {
+    const { saved } = makeSaved([]);
+    await renderPanel({ saved, onAddStop: vi.fn(() => Promise.reject(offline())) });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Surprise me' }));
+    const spotlight = screen.getByText(/Your surprise/).parentElement;
+    await addFirst(within(spotlight));
+
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    expect(screen.getByText(/Your surprise/)).toBeInTheDocument();
+  });
+
+  it('is said for an "On the map" row too', async () => {
+    const { bookingsApi } = await import('../../services/bookingsApi.js');
+    bookingsApi.lookupPlaces.mockResolvedValue({ suggestions: [{ placeId: 'p1', mainText: 'Somewhere Else' }] });
+    bookingsApi.lookupHotelDetails.mockResolvedValue({ place: null });
+    const { saved } = makeSaved([]);
+    await renderPanel({ saved, onAddStop: vi.fn(() => Promise.reject(offline())) });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Find a place' }), { target: { value: 'Somewhere' } });
+    await screen.findByText('Somewhere Else');
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    await act(async () => { fireEvent.click(screen.getByText('Day 1')); });
+
+    expect(screen.getByRole('status')).toHaveTextContent("Can't reach Trippy right now.");
+    expect(screen.getByRole('button', { name: 'Add' })).toBeEnabled();
+  });
 });
 
 describe('the save mark in Discovery', () => {

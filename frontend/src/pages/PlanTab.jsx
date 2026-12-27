@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Plus } from 'lucide-react';
 import AddPlaceModal from '../components/timeline/AddPlaceModal.jsx';
@@ -12,6 +12,7 @@ import DiscoveryPanel from '../components/discovery/DiscoveryPanel.jsx';
 import { tripsApi } from '../services/tripsApi.js';
 import { bookingsApi } from '../services/bookingsApi.js';
 import { useMapData } from '../hooks/useMapData.js';
+import { useStops } from '../hooks/useStops.js';
 import { dayDisplayLabel } from '../utils/dayGeo.js';
 import { SAVED_TAB_KEY, savesWaitingForDay, stopFromSave } from '../utils/savedPlaces.js';
 import { useTripContext } from './TripPage.jsx';
@@ -35,10 +36,19 @@ export default function PlanTab() {
   const plan = useMemo(() => planTimeline({ days, bookings: bookings || [], journeys: journeys || [] }), [days, bookings, journeys]);
   const { mapConfig, mapConfigByDay } = useMapData(trip?.id);
   const dayMapConfig = mapConfigByDay[activeDay?.id] ?? mapConfig;
-  const { reorderStops, createStop, saving, deleteStop, updateStop } = stopActions;
+  const { reorderStops, createStop, deleteStop, updateStop } = stopActions;
+  // Plan 21 contract: no onError here, because the Discovery panel covers the page banner and
+  // shows a failed add itself.
+  const discoveryStops = useStops({ onChanged: refresh });
+  const saving = stopActions.saving || discoveryStops.saving;
 
   // Null while Discovery is closed; initialTab is set only when Plan opens it on the saves.
   const [discoveryView, setDiscoveryView] = useState(null);
+  const openViewRef = useRef(null);
+  useEffect(() => {
+    openViewRef.current = discoveryView;
+    return () => { openViewRef.current = null; };
+  }, [discoveryView]);
   const [addPlaceOpen, setAddPlaceOpen] = useState(false);
   // Held here, not in the block: switching day remounts the block and would offer Add again mid-add.
   const [addingSavedKey, setAddingSavedKey] = useState(null);
@@ -74,6 +84,17 @@ export default function PlanTab() {
     // Log locally too so the failure is never invisible (no silent swallow).
     console.error('[stops] delete failed:', err);
   });
+
+  // If the panel that asked is gone by the time the add fails, the page banner tells it instead.
+  const handleDiscoveryAdd = async (dayId, data) => {
+    const askedFrom = discoveryView;
+    try {
+      return await discoveryStops.createStop(dayId, data);
+    } catch (err) {
+      if (openViewRef.current !== askedFrom) reportError(err, 'Could not add that place.');
+      throw err;
+    }
+  };
 
   const handleAddPlace = (data) => createStop(activeDay.id, data);
 
@@ -203,7 +224,7 @@ export default function PlanTab() {
             trip={trip}
             days={days}
             activeDay={activeDay}
-            onAddStop={createStop}
+            onAddStop={handleDiscoveryAdd}
             onClose={() => setDiscoveryView(null)}
             discovery={discovery}
             onOpenCopilot={openCopilot}

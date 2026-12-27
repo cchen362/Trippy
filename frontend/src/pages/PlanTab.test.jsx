@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor, act } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
 import PlanTab from './PlanTab.jsx';
+import { stopsApi } from '../services/stopsApi.js';
 import { SAVED_TAB_KEY, stopFromSave } from '../utils/savedPlaces.js';
 
 afterEach(cleanup);
@@ -30,6 +31,8 @@ vi.mock('./TripPage.jsx', () => ({
   useTripContext: () => mockContext,
 }));
 
+vi.mock('../services/stopsApi.js', () => ({ stopsApi: { create: vi.fn() } }));
+
 vi.mock('../hooks/useMapData.js', () => ({
   useMapData: () => ({ mapConfig: null, mapConfigByDay: {} }),
 }));
@@ -47,15 +50,43 @@ vi.mock('../components/timeline/Timeline.jsx', () => ({
 }));
 vi.mock('../components/timeline/DayHeader.jsx', () => ({ default: ({ children }) => <div>{children}</div> }));
 vi.mock('../components/discovery/DiscoveryPanel.jsx', () => ({
-  default: ({ initialTab, saved, onClose }) => (
+  default: ({ initialTab, saved, onClose, onAddStop }) => (
     <div>
       <p>panel tab: {initialTab ?? 'default'}</p>
       <p>panel saves: {saved.entries?.length ?? 'none'}</p>
       <button type="button" onClick={onClose}>close-panel</button>
+      <button type="button" onClick={() => onAddStop('day-1', { title: 'A' }).catch(() => {})}>panel-add</button>
     </div>
   ),
 }));
 vi.mock('../components/timeline/DayTabs.jsx', () => ({ default: () => null }));
+
+describe('PlanTab — who tells of a failed Discovery add (Plan 21 contract)', () => {
+  const err = new Error('Network drop');
+  let fail;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    stopsApi.create.mockReturnValue(new Promise((_, reject) => { fail = () => reject(err); }));
+    render(<PlanTab />);
+    fireEvent.click(screen.getByRole('button', { name: 'DISCOVER' }));
+    fireEvent.click(screen.getByText('panel-add'));
+  });
+
+  it('leaves it to the open panel, never the page banner', async () => {
+    await act(async () => fail());
+    expect(stopsApi.create).toHaveBeenCalledWith('day-1', { title: 'A' });
+    // The shared createStop is the one wired to the banner.
+    expect(mockContext.stopActions.createStop).not.toHaveBeenCalled();
+    expect(mockContext.reportError).not.toHaveBeenCalled();
+  });
+
+  it('uses the page banner once when the panel was closed before the add failed', async () => {
+    fireEvent.click(screen.getByText('close-panel'));
+    await act(async () => fail());
+    expect(mockContext.reportError).toHaveBeenCalledTimes(1);
+    expect(mockContext.reportError).toHaveBeenCalledWith(err, 'Could not add that place.');
+  });
+});
 
 describe('PlanTab — move failure surfaces feedback (Wave 4 §4.2)', () => {
   beforeEach(() => {

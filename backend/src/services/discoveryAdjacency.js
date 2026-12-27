@@ -24,8 +24,8 @@ import { normalizeName } from './claude.js';
 
 // Splits a normalized name into its token set. Rows whose set comes back
 // EMPTY are never grouped with anything else and are excluded from the
-// relation entirely — normalizeName strips generic geographic suffixes
-// (e.g. "Scenic Area" alone normalizes to ""), and the empty set is
+// relation entirely — a name with no letter or number in it normalizes to
+// "", and the empty set is
 // trivially a subset of every other set. Without this guard, one such row
 // would test as "contained in" everything and collapse an entire category
 // into a single connected component.

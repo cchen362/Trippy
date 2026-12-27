@@ -197,6 +197,8 @@ function PlaceResultRow({ prediction, days, onAdd }) {
     setResolving(true);
     try {
       await onAdd(dayId, prediction);
+    } catch (error) {
+      console.error('[discovery] add from the map failed:', error);
     } finally {
       setResolving(false);
     }
@@ -327,8 +329,8 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
   const { tabs, moreCategories } = buildTabs(trip.interestTags, partialResults);
   const [activeCategory, setActiveCategory] = useState(initialTab === SAVED_TAB_KEY ? SAVED_TAB_KEY : tabs[0]);
 
-  // A failed save is told by this panel and never reaches the page banner (Plan 21 contract).
-  const [saveNotice, setSaveNotice] = useState(null);
+  // A failed save or add is told by this panel, which hides the page banner (Plan 21 contract).
+  const [panelNotice, setPanelNotice] = useState(null);
 
   const { openCity, closeCity } = saved;
   const savedCityId = JSON.stringify([committedDestination, committedCountry]);
@@ -340,7 +342,7 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
   // D-44-11 (Plan 44): the Saved tab asks for whatever city is on screen.
   useEffect(() => {
     let stale = false;
-    setSaveNotice(null);
+    setPanelNotice(null);
     setSavedLoad(null);
     openCity(committedDestination, committedCountry).then(
       () => {
@@ -384,13 +386,13 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
 
     const onToggle = async () => {
       if (pending) return;
-      setSaveNotice(null);
+      setPanelNotice(null);
       try {
         if (look === 'mine') await saved.unsave(entry);
         else await saved.save(item);
       } catch (err) {
         console.error('[DiscoveryPanel] failed to change a save', err);
-        setSaveNotice(friendlyError(err, null, look === 'mine' ? 'Could not remove that save.' : 'Could not save that place.'));
+        setPanelNotice(friendlyError(err, null, look === 'mine' ? 'Could not remove that save.' : 'Could not save that place.'));
       }
     };
 
@@ -513,7 +515,7 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
       setCommittedCountry(null);
       discover(destination.trim(), null);
       setActiveCategory(tabs[0]);
-      setSaveNotice(null);
+      setPanelNotice(null);
       setDestinationEditing(false);
     }
   };
@@ -533,7 +535,7 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
 
   const handleCategorySelect = (key) => {
     setSelectedDetailKey(null);
-    setSaveNotice(null);
+    setPanelNotice(null);
     setActiveCategory(key);
     const scroller = resultsScrollerRef.current;
     if (!scroller) return;
@@ -554,9 +556,21 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
     setSearchQuery(event.target.value);
   };
 
+  // Every add in this panel goes through here. It rethrows, so the control that asked can reset
+  // and the surprise card stays open.
+  const addStop = async (dayId, data) => {
+    setPanelNotice(null);
+    try {
+      await onAddStop(dayId, data);
+    } catch (err) {
+      setPanelNotice(friendlyError(err, null, 'Could not add that place.'));
+      throw err;
+    }
+  };
+
   const handleAddToDay = async (dayId, suggestion) => {
     if (suggestion.save) {
-      await onAddStop(dayId, stopFromSave(suggestion.save));
+      await addStop(dayId, stopFromSave(suggestion.save));
       return;
     }
 
@@ -570,7 +584,7 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
       ? committedCountry
       : (activeDay?.resolvedCountry ?? null);
 
-    await onAddStop(dayId, stopFromPlace(suggestion, {
+    await addStop(dayId, stopFromPlace(suggestion, {
       city: committedDestination.trim(),
       country: resolvedLocationCountry,
     }));
@@ -593,7 +607,7 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
     const name = place?.name || prediction.mainText || prediction.text;
 
     if (place && Number.isFinite(place.lat) && Number.isFinite(place.lng)) {
-      await onAddStop(dayId, {
+      await addStop(dayId, {
         title: name,
         type: 'experience',
         note: place.address || '',
@@ -609,7 +623,7 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
         locationQuery: name,
       });
     } else {
-      await onAddStop(dayId, {
+      await addStop(dayId, {
         title: name,
         locationQuery: name,
         type: 'experience',
@@ -1265,7 +1279,7 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
         </AnimatePresence>
       </div>
 
-      {saveNotice && <p role="status" className="discovery-panel-notice">{saveNotice}</p>}
+      {panelNotice && <p role="status" className="discovery-panel-notice">{panelNotice}</p>}
       </motion.div>
     </MotionConfig>
   );
