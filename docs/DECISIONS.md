@@ -416,3 +416,13 @@ After Discovery, the owner approved the same change for Logistics ("YES the Obsi
 - **`D-074-10`: `map.json` names the version of the tool it was brought up to,** and the check refuses any other with a list of what to change.
 
 Settled for Trippy on 2026-12-26, from a proposal in words: eight lines (Booking, Place, Discovery, Co-pilot, Assistant, Money, Sharing, and the dotted AI pause) and six bands. The forms you start from and the screens you end at are two bands, although both are on your phone, so that no line doubles back.
+
+### Saved places — owner rulings (2026-12-28, Plan 44, pre-implementation)
+
+From the brief `docs/superpowers/reviews/2026-12-27-trippy-saved-places-brief.md` and the owner's answers on 2026-12-28. Nothing is built. The Phase 1 mockup is `docs/superpowers/mockups/plan44-saved-places.html`, and Plan 44 is written only after the owner approves it.
+
+- **D-44-1: a save is open to everyone on the trip.** A save belongs to one person and one city, and every member of a trip sees every member's saves for that trip's cities, with the names of who saved each. This replaces the brief's "private by default". There is no sharing control, no per-trip share link and no "you both saved this" match rule: the names on a card are all of it. The reasons: Trippy is invite-only among people who travel together, nothing in Discovery is sensitive, and a private save would have been the first per-person secret inside a trip, needing a filter and a leak test on every screen and tool that reads saves. A "Just me" switch on a save was considered and not built; add it only if hiding a place (a surprise dinner) becomes a real need, and it needs no storage change. Saves still never reach the public share page or anyone who is not on the trip. Do not re-propose private saves or the match rule without a new reason.
+- **D-44-2: the Saved list is the first tab in Discovery,** for the city on screen, with the same cards and the same "Add to day". No new bottom tab and no separate sheet.
+- **D-44-3: Trippy brings saves back to the traveller.** Owner direction: a save with no day must be prompted where the day is planned, or saves pile up unused. The prompt counts what is saved and not yet in the plan, so it goes away by itself. Its design is in the mockup, pending approval.
+- **D-44-4: "Shape my days" is unavailable while a person's AI is paused,** shown in place like every other AI action (D-43-10). No AI-free grouping is built.
+- **D-44-5: the README's "route optimiser" line is reworded in the release that ships Shape,** not before. "Does not silently rearrange an itinerary" stays, because Shape is a reviewed proposal.
