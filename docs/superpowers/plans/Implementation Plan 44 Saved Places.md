@@ -1,8 +1,8 @@
 # Implementation Plan 44 — Saved Places (Phase 1: Save)
 
-**Status:** **WRITTEN 2026-12-28. W0 (the mockup) is COMPLETE and approved by the owner as drawn on 2026-12-28. W1 to W3 are not started. One owner question is open (Q-44-1, §3); W1 does not depend on it, W2 does.** No product code exists yet.
+**Status:** **WRITTEN 2026-12-28. W0 (the mockup) is COMPLETE and approved by the owner as drawn on 2026-12-28. W1 to W3 are not started. The one owner question, Q-44-1, was ruled the same day (D-44-12, §3). Nothing is open.** No product code exists yet.
 
-**Origin.** The brief `docs/superpowers/reviews/2026-12-27-trippy-saved-places-brief.md` (read its section 10 first) and the owner's rulings of 2026-12-28, D-44-1 to D-44-11 in `docs/DECISIONS.md`. The owner's direction for the screens: "if I have saved places for the city/destination, there should be a way or design to prompt that… by bringing it to them, or they might just end up with a bunch of saves in different cities."
+**Origin.** The brief `docs/superpowers/reviews/2026-12-27-trippy-saved-places-brief.md` (read its section 10 first) and the owner's rulings of 2026-12-28, D-44-1 to D-44-12 in `docs/DECISIONS.md`. The owner's direction for the screens: "if I have saved places for the city/destination, there should be a way or design to prompt that… by bringing it to them, or they might just end up with a bunch of saves in different cities."
 
 **Scope in one sentence:** a traveller keeps a Discovery place for later with one tap, everyone on the trip sees what is saved and by whom, the saved places for a city are listed in Discovery's first tab, and Plan shows them again on the days spent in that city.
 
@@ -33,7 +33,7 @@
 
 **Cost.** One migration (044) with one new table. One new backend module and route file. One new hook on the trip page, which adds one small request when a trip opens (a database read, no provider call). The Discovery card gains one control; Plan gains one line or one block per day. No new dependency, no new provider, no model call.
 
-**What it cannot do.** It does not notice a place saved under one city and visited under another unless the place is added to a day (Q-44-1 decides how that reads). It does not tell anyone that a save was added or removed. It does not order or group the saves; that is Phase 2.
+**What it cannot do.** It does not notice a place saved under one city and visited under another unless the place is added to a day. It does not tell anyone that a save was added or removed. It does not order or group the saves; that is Phase 2.
 
 ---
 
@@ -50,7 +50,7 @@ Read from the code at `203b46e` on 2026-12-28. Line numbers are for orientation;
 
 **How a card becomes a stop today**
 - **F-44-6.** "Add to day" builds an ordinary stop from the card's fields in `handleAddToDay` (`DiscoveryPanel.jsx:528`) and sends it through `createStop`. It has two shapes: a verified place with coordinates is sent pinned, any other is sent by name for the server to resolve. It never calls `lookupGroundedPlace`.
-- **F-44-7.** A card reads "In trip · Day N" when a stop with the same normalised title sits on a day **whose city is the card's city** (`SuggestionCard.jsx:92`). Days of other cities are not looked at, and a stop sent to the client carries no city of its own (`mapStop`, `services/stops.js`). No decision marker governs this rule. See Q-44-1.
+- **F-44-7.** A card reads "In trip · Day N" when a stop with the same normalised title sits on a day **whose city is the card's city** (`SuggestionCard.jsx:92`). Days of other cities are not looked at, and a stop sent to the client carries no city of its own (`mapStop`, `services/stops.js`). No decision marker governed this rule. D-44-12 changes it.
 - **F-44-8.** At 375px the card's four actions use 287 of 305px (87 + 76 + 44 + 56, three 8px gaps), measured in the mockup frames, which have no scrollbar. Below 720px a half-width card cannot hold the four on one line (`frontend/src/index.css`, the 720px comment). From 1024px the grid has three columns of a fixed 236px row.
 
 **Where the pieces live**
@@ -81,6 +81,7 @@ Read from the code at `203b46e` on 2026-12-28. Line numbers are for orientation;
 | D-44-9 | An empty day shows up to three saved places with a one-tap Add to that day |
 | D-44-10 | A day with stops shows one line under its date |
 | D-44-11 | Inside a trip, the Saved tab for any city on screen lists what the trip's people saved for it, whether or not a day is set to that city |
+| D-44-12 | A place is in the trip when a stop of the same name is on any day of the trip, not only on days of the place's own city |
 
 The mockup `docs/superpowers/mockups/plan44-saved-places.html` is the reference for every screen. Its `new-css` block holds the rules to add to `frontend/src/index.css`, and each frame id is named in §2.7.
 
@@ -154,7 +155,7 @@ Every response is `{ places: [entry] }`, or the one entry for a write:
 
 ### 2.6 "In trip"
 
-One function decides whether a place is in the plan, for the Discovery card, the two groups of the Saved tab and Plan's count. It is moved out of `SuggestionCard.jsx` into `frontend/src/utils/placeInTrip.js` so the three cannot drift. **What it matches is Q-44-1.** The plan is written for the recommended answer: a stop of the same normalised title on any day of the trip.
+One function decides whether a place is in the plan, for the Discovery card, the two groups of the Saved tab and Plan's count. It is moved out of `SuggestionCard.jsx` into `frontend/src/utils/placeInTrip.js` so the three cannot drift. **It matches a stop of the same normalised title on any day of the trip (D-44-12).** This also changes today's Discovery cards: a place added to a day of another city now reads "In trip" with that day.
 
 ### 2.7 The screens
 
@@ -192,7 +193,7 @@ Saves live outside `getTripDetail` (F-44-12), so by construction they are not in
 
 ---
 
-## 3. Owner question
+## 3. Owner question (ruled)
 
 ### Q-44-1 — When does a place count as "in the trip"?
 
@@ -208,7 +209,7 @@ Saves live outside `getTripDetail` (F-44-12), so by construction they are not in
 
 **Recommended: A.** The app already lets you add a place from one city to a day of another, so it should then say the place is added. The same-name case is rare and its cost is a wrong "In trip" label, not lost data.
 
-**Asked on 2026-12-28; the owner asked why the place is not counted, and has not yet chosen.** W2 is written for A and changes one function if B is chosen.
+**Ruled 2026-12-28: A (D-44-12).** The owner's words on first reading: "if it's added in the Plan but not counted, why?"
 
 ---
 
@@ -236,11 +237,11 @@ Saves live outside `getTripDetail` (F-44-12), so by construction they are not in
 
 ### W2 — The screens (frontend)
 
-**Status:** not started. **Needs Q-44-1 before step 1.**
+**Status:** not started.
 
 **Orchestrator:** Opus 5.6 at high effort, for the design floor and for the browser pass. The orchestrator itself moves the mockup's `new-css` block into `frontend/src/index.css` first, since both subagents read it and neither should write it. Sonnet A then does step 1 alone, because step 2 and step 3 both build on it. After that Sonnet A does step 2 and Sonnet B does step 3 at the same time: A touches only `components/discovery/`, B only `pages/PlanTab.jsx` and `components/timeline/`.
 
-1. **Foundation.** `services/savedPlacesApi.js`; `hooks/useSavedPlaces.js` in `TripPage.jsx` and the outlet context (§2.7); `utils/placeInTrip.js` (moved out of `SuggestionCard.jsx`, with Q-44-1's answer); `utils/stopFromPlace.js` (moved out of `DiscoveryPanel.jsx`); `utils/savedPlaces.js` for the city match, the not-planned count and the savers' names; the service-worker rule for the list. Unit tests for each. `SuggestionCard` and `DiscoveryPanel` use the two moved functions with no change in what they send or show, held by their existing tests.
+1. **Foundation.** `services/savedPlacesApi.js`; `hooks/useSavedPlaces.js` in `TripPage.jsx` and the outlet context (§2.7); `utils/placeInTrip.js` (moved out of `SuggestionCard.jsx`, matching any day, D-44-12); `utils/stopFromPlace.js` (moved out of `DiscoveryPanel.jsx`); `utils/savedPlaces.js` for the city match, the not-planned count and the savers' names; the service-worker rule for the list. Unit tests for each. `SuggestionCard` and `DiscoveryPanel` use the two moved functions. What they send does not change; what the card shows changes only as D-44-12 says, and the card's test for a stop on a day of another city is rewritten to expect "In trip".
 2. **Discovery.** The mark on the card and in the wide-screen Details header; the "Saved by" line in Details; the Saved tab, its two groups, its empty state and the unlisted card; an `initialTab` prop on `DiscoveryPanel`; the notice line for a failed save.
 3. **Plan.** `components/timeline/PlanSavedLine.jsx` under the date and `PlanSavedBlock.jsx` on an empty day; `PlanTab` opens Discovery on Saved from both.
 4. **Browser pass** by the orchestrator at 375px and at desktop width, on an invented trip with two dev users: the acceptance scenario of §5. Subagent reports and green tests do not count.
@@ -287,7 +288,7 @@ Dev users **A** and **B** are both on "Kyoto and Osaka" (invented, six days, fou
 - **Following the catalogue.** A pin verified after the save is served and written into the copy; an archived row serves the copy with `listed: true`; a suppressed row serves the copy with `listed: false` and stays so after the row is deleted; a destination deleted and generated again is followed again by name.
 - **Boundaries.** `tests/sharePrivacy.test.js` seeds a save as a private marker. A new assertion in the MCP suite that `get_trip` holds no save. The whole feature runs under `tests/setup/noNetwork.js`, which is the proof that it calls no provider.
 - **Migration.** Ordered application on a copy of the production database; row counts unchanged.
-- **Frontend.** `placeInTrip` (both answers of Q-44-1 are one test table); `stopFromPlace` gives byte-for-byte what `handleAddToDay` sent before the move, for a verified and an unverified place; the savers' names; the mark's three looks and its labels; a failed save puts the mark back and shows one line; the Saved tab's groups, empty state and unlisted card; Plan's line at one, many and zero, and the block on an empty day. `fieldTextFloor.test.js` still passes (no new field).
+- **Frontend.** `placeInTrip`: a stop on a day of the place's city, a stop on a day of another city (D-44-12), a different name, and the same name written with other punctuation; `stopFromPlace` gives byte-for-byte what `handleAddToDay` sent before the move, for a verified and an unverified place; the savers' names; the mark's three looks and its labels; a failed save puts the mark back and shows one line; the Saved tab's groups, empty state and unlisted card; Plan's line at one, many and zero, and the block on an empty day. `fieldTextFloor.test.js` still passes (no new field).
 - **Browser.** §5 at 375px and desktop. Green tests are not the proof.
 
 ## 7. Affected files (expected)
