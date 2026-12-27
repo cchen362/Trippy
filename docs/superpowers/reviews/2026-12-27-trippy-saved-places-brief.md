@@ -4,7 +4,7 @@ Written 2026-12-27 against `main` at `9836a8a`. This is input for an implementat
 
 **Status, 2026-12-28:** the owner answered every question and changed one decision. Section 10 lists what no longer holds; read it before sections 3 to 8. The rulings are D-44-1 to D-44-5 in `docs/DECISIONS.md`.
 
-**Mockup:** `docs/superpowers/mockups/plan44-saved-places.html`, drawn 2026-12-28 and waiting for the owner's review. Plan 44 is not written yet.
+**Mockup:** `docs/superpowers/mockups/plan44-saved-places.html`, approved by the owner as drawn on 2026-12-28 (D-44-6 to D-44-10). **Plan:** `docs/superpowers/plans/Implementation Plan 44 Saved Places.md`, which supersedes this brief wherever the two differ.
 
 ## Your task in this session
 
