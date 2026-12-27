@@ -5,6 +5,9 @@ import '@testing-library/jest-dom/vitest';
 import DiscoveryPanel from './DiscoveryPanel.jsx';
 import { discoveryApi } from '../../services/discoveryApi.js';
 import { bookingsApi } from '../../services/bookingsApi.js';
+import {
+  VERIFIED_PLACE, UNVERIFIED_PLACE, VERIFIED_JSON, UNVERIFIED_JSON,
+} from '../../utils/stopFromPlace.fixtures.js';
 
 // Vitest doesn't register a global `afterEach` unless `test.globals` is set
 // (this project's vitest.config.js doesn't), so @testing-library/react's
@@ -62,6 +65,21 @@ function makeDiscovery({ partialResults = {}, completedCategories = new Set(), l
   };
 }
 
+// Builds the `saved` prop (the shape of TripPage's useSavedPlaces), holding the given entries.
+function makeSaved({ entries = [], ...overrides } = {}) {
+  return {
+    forCity: vi.fn(() => entries),
+    entryOf: vi.fn((placeId) => entries.find((entry) => entry.place.id === placeId)),
+    pendingOf: vi.fn(() => undefined),
+    openCity: vi.fn(() => Promise.resolve()),
+    closeCity: vi.fn(),
+    save: vi.fn(() => Promise.resolve()),
+    unsave: vi.fn(() => Promise.resolve()),
+    refresh: vi.fn(() => Promise.resolve()),
+    ...overrides,
+  };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   mockAi.value = aiValue();
@@ -81,6 +99,7 @@ describe('DiscoveryPanel co-pilot entry-point forwarding', () => {
     });
     render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -129,6 +148,7 @@ describe('DiscoveryPanel — honest tabs and hero count (Wave 4 §4.2)', () => {
 
     render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -155,6 +175,7 @@ describe('DiscoveryPanel — honest tabs and hero count (Wave 4 §4.2)', () => {
 
     render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -176,6 +197,7 @@ describe('DiscoveryPanel — show more affordance (Wave 4 §4.3)', () => {
 
     const { rerender } = render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -189,6 +211,7 @@ describe('DiscoveryPanel — show more affordance (Wave 4 §4.3)', () => {
 
     rerender(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -210,6 +233,7 @@ describe('DiscoveryPanel — show more decline notice (W1.5)', () => {
 
     render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -238,6 +262,7 @@ describe('DiscoveryPanel — show more decline notice (W1.5)', () => {
 
     render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -271,6 +296,7 @@ describe('DiscoveryPanel — trusted add-to-trip (Wave 4 §4.4)', () => {
 
     render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -316,6 +342,7 @@ describe('DiscoveryPanel — trusted add-to-trip (Wave 4 §4.4)', () => {
 
     render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -350,6 +377,7 @@ describe('DiscoveryPanel — cross-city country selection (Wave 5 §5.2)', () =>
 
     render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -376,6 +404,7 @@ describe('DiscoveryPanel — cross-city country selection (Wave 5 §5.2)', () =>
 
     render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -434,6 +463,7 @@ describe('DiscoveryPanel — city and country resolve from the SAME day (Plan 26
 
     render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={trip}
         days={[goodDay, rejectedDay]}
         activeDay={rejectedDay}
@@ -459,6 +489,7 @@ describe('DiscoveryPanel — report flow (Wave 4 §4.3)', () => {
 
     render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -486,6 +517,7 @@ describe('DiscoveryPanel — report flow (Wave 4 §4.3)', () => {
 
     render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -516,6 +548,7 @@ describe('DiscoveryPanel — Option 1b destination and control contract (Plan 14
 
     render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -557,6 +590,7 @@ describe('DiscoveryPanel — Option 1b destination and control contract (Plan 14
 
     render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -591,6 +625,7 @@ describe('DiscoveryPanel — Option 1b destination and control contract (Plan 14
 
     render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -638,6 +673,7 @@ describe('DiscoveryPanel — Option 1b destination and control contract (Plan 14
 
     render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -682,6 +718,7 @@ describe('DiscoveryPanel — Option 1b result-flow and detail cleanup (Plan 14 W
   it('shows a clean retry message instead of exposing provider error details', () => {
     render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -701,6 +738,7 @@ describe('DiscoveryPanel — Option 1b result-flow and detail cleanup (Plan 14 W
     const discovery = makeDiscovery({ partialResults, completedCategories, loading: false });
     const { rerender } = render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -716,6 +754,7 @@ describe('DiscoveryPanel — Option 1b result-flow and detail cleanup (Plan 14 W
 
     rerender(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -739,6 +778,7 @@ describe('DiscoveryPanel — Option 1b result-flow and detail cleanup (Plan 14 W
 
     render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -770,6 +810,7 @@ describe('DiscoveryPanel — Option 1b result-flow and detail cleanup (Plan 14 W
 
     render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -802,6 +843,7 @@ describe('DiscoveryPanel — presentation follow-up', () => {
 
     render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -829,6 +871,7 @@ describe('DiscoveryPanel — presentation follow-up', () => {
 
     render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -860,6 +903,7 @@ describe('DiscoveryPanel — presentation follow-up', () => {
 
     render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -901,6 +945,7 @@ describe('DiscoveryPanel — presentation follow-up', () => {
 
     render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={trip}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -938,6 +983,7 @@ describe('DiscoveryPanel — inline country confirmation (Plan 26 W4.5, F-26-26)
 
     render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -982,6 +1028,7 @@ describe('DiscoveryPanel — inline country confirmation (Plan 26 W4.5, F-26-26)
 
     render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={TRIP}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -1006,6 +1053,7 @@ describe('DiscoveryPanel — curation manifest (D-35-2, Plan 35 W2)', () => {
   function renderPanel(state, trip = TRIP) {
     return render(
       <DiscoveryPanel
+        saved={makeSaved()}
         trip={trip}
         days={DAYS}
         activeDay={DAYS[0]}
@@ -1160,7 +1208,7 @@ describe('DiscoveryPanel — curation manifest (D-35-2, Plan 35 W2)', () => {
 describe('DiscoveryPanel while AI is off (D-43-10, Plan 43)', () => {
   const stored = { essentials: [{ id: 1, name: 'Essential A', description: 'Core place' }] };
   const panel = (discovery) => (
-    <DiscoveryPanel trip={TRIP} days={DAYS} activeDay={DAYS[0]} onAddStop={vi.fn()} onClose={vi.fn()} discovery={discovery} onOpenCopilot={vi.fn()} />
+    <DiscoveryPanel saved={makeSaved()} trip={TRIP} days={DAYS} activeDay={DAYS[0]} onAddStop={vi.fn()} onClose={vi.fn()} discovery={discovery} onOpenCopilot={vi.fn()} />
   );
 
   it('puts the paused line where Show more was, with no decline notice', () => {
@@ -1204,5 +1252,32 @@ describe('DiscoveryPanel while AI is off (D-43-10, Plan 43)', () => {
     rerender(panel(discovery));
     expect(discovery.discover).toHaveBeenCalledTimes(1);
     expect(discovery.discover).toHaveBeenCalledWith('Testville', 'TV');
+  });
+});
+
+describe('DiscoveryPanel — the stop "Add to day" sends, byte for byte', () => {
+  it.each([
+    ['verified', VERIFIED_PLACE, 'JP', VERIFIED_JSON],
+    ['unverified', UNVERIFIED_PLACE, null, UNVERIFIED_JSON],
+  ])('sends the pinned bytes for a %s place', async (_label, place, country, expected) => {
+    const days = [{ id: 'day-1', date: '2026-07-10', dayIndex: 0, resolvedCity: 'Kyoto', resolvedCountry: country, stops: [] }];
+    const onAddStop = vi.fn().mockResolvedValue(undefined);
+    render(
+      <DiscoveryPanel
+        saved={makeSaved()}
+        trip={{ ...TRIP, destinations: ['Kyoto'] }}
+        days={days}
+        activeDay={days[0]}
+        onAddStop={onAddStop}
+        onClose={vi.fn()}
+        discovery={makeDiscovery({ partialResults: { essentials: [place] }, completedCategories: new Set(['essentials']) })}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /add to day/i }));
+    fireEvent.click(screen.getByText('Day 1'));
+
+    await waitFor(() => expect(onAddStop).toHaveBeenCalled());
+    expect(JSON.stringify(onAddStop.mock.calls[0][1])).toBe(expected);
   });
 });

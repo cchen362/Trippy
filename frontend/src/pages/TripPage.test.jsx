@@ -20,7 +20,9 @@ afterEach(cleanup);
 // mockDiscover are stable references across renders within a test, letting
 // individual tests override useTrip's return value and assert on discover()
 // calls — the previous inline-factory mocks couldn't do either.
-const { mockUseTrip, mockDiscover, mockAi, mockRemoveTrip } = vi.hoisted(() => ({
+const { mockUseTrip, mockDiscover, mockAi, mockRemoveTrip, mockSaved, mockUseSavedPlaces } = vi.hoisted(() => ({
+  mockSaved: { entries: null },
+  mockUseSavedPlaces: vi.fn(),
   mockUseTrip: vi.fn(),
   mockDiscover: vi.fn(),
   mockAi: { value: null },
@@ -53,6 +55,7 @@ beforeEach(() => {
   mockDiscover.mockClear();
   AI_ON.refresh.mockClear();
   mockAi.value = AI_ON;
+  mockUseSavedPlaces.mockReset().mockReturnValue(mockSaved);
 });
 
 vi.mock('../context/AuthContext.jsx', () => ({
@@ -94,6 +97,8 @@ vi.mock('../hooks/useDiscovery.js', () => ({
     discover: mockDiscover, showMore: vi.fn(), getDestination: vi.fn(() => ({})), isAnyLoading: false, reset: vi.fn(),
   }),
 }));
+
+vi.mock('../hooks/useSavedPlaces.js', () => ({ useSavedPlaces: (...args) => mockUseSavedPlaces(...args) }));
 
 vi.mock('../services/tripsApi.js', () => ({
   tripsApi: { remove: mockRemoveTrip, update: vi.fn(), detail: vi.fn() },
@@ -316,5 +321,32 @@ describe('TripPage — a paused AI (Plan 43)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Confirm delete' }));
     expect(await screen.findByText('Trips home stub')).toBeInTheDocument();
     expect(AI_ON.refresh).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('TripPage — saved places in the outlet context (Plan 44)', () => {
+  it('hands the tabs one namespaced `saved` object, never flat-spread', async () => {
+    const detail = { trip: {}, days: [], bookings: [] };
+    mockUseTrip.mockReturnValue({ ...DEFAULT_TRIP_STATE, detail });
+    let context;
+    function ContextOutlet() {
+      context = useOutletContext();
+      return <p>outlet</p>;
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/trips/trip-1/plan']}>
+        <Routes>
+          <Route path="/trips/:tripId" element={<TripPage />}>
+            <Route path="plan" element={<ContextOutlet />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    await screen.findByText('outlet');
+    expect(context.saved).toBe(mockSaved);
+    expect(context).not.toHaveProperty('entries');
+    expect(mockUseSavedPlaces).toHaveBeenCalledWith('trip-1', detail);
   });
 });

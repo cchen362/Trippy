@@ -1,7 +1,10 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
-import { Search, Sparkles, X } from 'lucide-react';
+import { Bookmark, Search, Sparkles, X } from 'lucide-react';
 import SuggestionCard from './SuggestionCard.jsx';
+import SuggestionGrid from './SuggestionGrid.jsx';
+import SavedPlaces from './SavedPlaces.jsx';
+import { suggestionDetailKey } from './suggestionDetailKey.js';
 import DayPicker from './DayPicker.jsx';
 import AiResumeButton from '../ai/AiResumeButton.jsx';
 import { useAiStatus } from '../../context/AiStatusContext.jsx';
@@ -11,6 +14,11 @@ import { discoveryApi } from '../../services/discoveryApi.js';
 import { canonicalGeoKey } from '../../utils/geoIdentity.js';
 import { discoveryCountryForDay } from '../../utils/dayGeo.js';
 import { normalizeName } from '../../utils/placeNames.js';
+import { CATEGORY_LABELS } from '../../utils/discoveryCategories.js';
+import { daysHoldingPlace } from '../../utils/placeInTrip.js';
+import { stopFromPlace } from '../../utils/stopFromPlace.js';
+import { SAVED_TAB_KEY, savedLook, saversLabel, stopFromSave } from '../../utils/savedPlaces.js';
+import { friendlyError } from '../../utils/apiError.js';
 
 const TAG_TO_CATEGORY = {
   'food & drink': 'food',
@@ -27,19 +35,8 @@ const TAG_TO_CATEGORY = {
   'off the beaten path': 'hidden_gems',
 };
 
-const CATEGORY_LABELS = {
-  essentials: 'Essentials',
-  culture: 'Culture',
-  food: 'Food',
-  nature: 'Nature',
-  nightlife: 'Nightlife',
-  hidden_gems: 'Hidden Gems',
-  architecture: 'Architecture',
-  wellness: 'Wellness',
-  _more: 'More',
-};
-
 const MORE_TAB_KEY = '_more';
+const TAB_LABELS = { ...CATEGORY_LABELS, [MORE_TAB_KEY]: 'More' };
 
 // Builds the reachable tab list plus, separately, the set of categories that
 // only surface under the terminal "More" tab (Wave 4 §4.2/Q3-04). Every
@@ -59,7 +56,7 @@ function buildTabs(interestTags, partialResults) {
   }
   if (categories.length === 1) {
     for (const cat of Object.keys(CATEGORY_LABELS)) {
-      if (cat !== MORE_TAB_KEY && !seen.has(cat)) {
+      if (!seen.has(cat)) {
         categories.push(cat);
         seen.add(cat);
       }
@@ -83,11 +80,8 @@ function categoriesForTabKey(key, moreCategories) {
 }
 
 function pickSurprise(partialResults, days) {
-  const addedNames = new Set(
-    (days ?? []).flatMap((d) => (d.stops ?? []).map((s) => normalizeName(s.title ?? ''))),
-  );
   const pool = Object.values(partialResults).flat().filter(
-    (s) => s?.name && !addedNames.has(normalizeName(s.name)),
+    (s) => s?.name && daysHoldingPlace(days, s.name).length === 0,
   );
   if (pool.length === 0) return null;
   return pool[Math.floor(Math.random() * pool.length)];
@@ -105,55 +99,6 @@ function suggestionMatchesQuery(suggestion, query) {
     suggestion?.description,
   ];
   return haystacks.some((h) => typeof h === 'string' && h.toLowerCase().includes(q));
-}
-
-function suggestionDetailKey(suggestion) {
-  if (suggestion?.id != null) return `id:${suggestion.id}`;
-  return `name:${canonicalGeoKey(suggestion?.name ?? '')}`;
-}
-
-// Shared card grid: wraps each SuggestionCard in a motion.div inside
-// AnimatePresence so a successful report animates the card out (Wave 4
-// §4.3) instead of it just vanishing on the next render.
-function SuggestionGrid({
-  items,
-  days,
-  destination,
-  onAddToDay,
-  onReport,
-  onOpenCopilot,
-  selectedDetailKey,
-  onDetailSelection,
-  showMore,
-  scopeKey,
-}) {
-  return (
-    <div className="discovery-register-grid">
-      <AnimatePresence key={scopeKey}>
-        {items.map((suggestion, idx) => (
-          <motion.div
-            key={suggestion.id ?? suggestion.name ?? idx}
-            className="discovery-register-grid-item"
-            layout
-            exit={{ opacity: 0, scale: 0.92 }}
-            transition={{ duration: 0.2 }}
-          >
-            <SuggestionCard
-              suggestion={suggestion}
-              days={days}
-              destination={destination}
-              onAddToDay={onAddToDay}
-              onReport={onReport}
-              onOpenCopilot={onOpenCopilot}
-              detailsOpen={selectedDetailKey === suggestionDetailKey(suggestion)}
-              onDetailsChange={(open) => onDetailSelection(open ? suggestionDetailKey(suggestion) : null)}
-            />
-          </motion.div>
-        ))}
-      </AnimatePresence>
-      {showMore}
-    </div>
-  );
 }
 
 // D-35-2 (Plan 35 W2): a cold wait is always explained, never a bare skeleton.
@@ -289,7 +234,25 @@ function PlaceResultRow({ prediction, days, onAdd }) {
   );
 }
 
-export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClose, discovery, onOpenCopilot }) {
+const tabStyle = (isActive) => ({
+  fontFamily: "'DM Mono', monospace",
+  fontSize: 11, letterSpacing: '0.16em',
+  textTransform: 'uppercase',
+  color: isActive ? '#f0ebe3' : 'rgba(240,234,216,0.45)',
+  background: 'none', border: 'none',
+  borderBottom: isActive ? '2px solid #c9a050' : '2px solid transparent',
+  padding: '16px 18px 14px',
+  cursor: 'pointer', whiteSpace: 'nowrap',
+  display: 'flex', alignItems: 'center', gap: 7,
+});
+
+const tabCountStyle = (isActive) => ({
+  fontSize: 9,
+  color: isActive ? '#c9a050' : 'rgba(201,160,80,0.35)',
+  letterSpacing: '0.08em',
+});
+
+export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClose, discovery, onOpenCopilot, saved, initialTab }) {
   // City and country must come from the SAME source. Two independent `??`
   // chains (one walking activeDay -> days[0] -> trip.destinations, the other
   // walking the equivalent country fallbacks) can pair one day's city with a
@@ -362,12 +325,76 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
       );
 
   const { tabs, moreCategories } = buildTabs(trip.interestTags, partialResults);
-  const [activeCategory, setActiveCategory] = useState(tabs[0]);
+  const [activeCategory, setActiveCategory] = useState(initialTab === SAVED_TAB_KEY ? SAVED_TAB_KEY : tabs[0]);
+
+  // A failed save is told by this panel and never reaches the page banner (Plan 21 contract).
+  const [saveNotice, setSaveNotice] = useState(null);
+
+  const { openCity, closeCity } = saved;
+  const savedCityId = JSON.stringify([committedDestination, committedCountry]);
+  const [savedLoad, setSavedLoad] = useState(null);
+  const currentLoad = savedLoad?.cityId === savedCityId ? savedLoad : null;
+  const savedStatus = currentLoad?.status ?? 'loading';
+  const savedEntries = saved.forCity(committedDestination, committedCountry);
+
+  // D-44-11 (Plan 44): the Saved tab asks for whatever city is on screen.
+  useEffect(() => {
+    let stale = false;
+    setSaveNotice(null);
+    setSavedLoad(null);
+    openCity(committedDestination, committedCountry).then(
+      () => {
+        if (!stale) setSavedLoad({ cityId: savedCityId, status: 'ready' });
+      },
+      (err) => {
+        console.error('[DiscoveryPanel] failed to load saved places', err);
+        if (!stale) setSavedLoad({ cityId: savedCityId, status: 'failed', error: err });
+      },
+    );
+    return () => { stale = true; };
+  }, [committedDestination, committedCountry, savedCityId, openCity]);
+
+  useEffect(() => () => closeCity(), [closeCity]);
 
   const handleReportPlace = async (placeId) => {
     await discoveryApi.reportPlace(placeId, trip.id);
     setReportedIds((prev) => new Set(prev).add(placeId));
     setSelectedDetailKey((selected) => selected === `id:${placeId}` ? null : selected);
+    try {
+      await saved.refresh();
+    } catch (err) {
+      // The report itself went through, so this must not read as a failed report.
+      console.error('[DiscoveryPanel] failed to reload saved places after a report', err);
+    }
+  };
+
+  const markFor = (item) => {
+    // A saved card may be drawn from its last known version, which the store must not override.
+    const entry = item.save ?? saved.entryOf(item.id);
+    const pending = saved.pendingOf(item);
+    const look = savedLook(entry, pending);
+    const others = saversLabel(entry?.savedBy.filter((saver) => !saver.isYou));
+    // A place that has left the catalogue (no id) can be removed but not saved.
+    const disabled = item.id == null && look !== 'mine';
+
+    let label;
+    if (look === 'mine') label = 'Saved by you. Remove';
+    else if (look === 'others') label = disabled ? `Saved by ${others}` : `Saved by ${others}. Save it too`;
+    else label = disabled ? 'No longer saved' : 'Save for this trip';
+
+    const onToggle = async () => {
+      if (pending) return;
+      setSaveNotice(null);
+      try {
+        if (look === 'mine') await saved.unsave(entry);
+        else await saved.save(item);
+      } catch (err) {
+        console.error('[DiscoveryPanel] failed to change a save', err);
+        setSaveNotice(friendlyError(err, null, look === 'mine' ? 'Could not remove that save.' : 'Could not save that place.'));
+      }
+    };
+
+    return { look, label, disabled, onToggle, savers: saversLabel(entry?.savedBy) };
   };
 
   // Country confirmation (Plan 26 W4.5, F-26-26). Every time a fresh
@@ -486,6 +513,7 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
       setCommittedCountry(null);
       discover(destination.trim(), null);
       setActiveCategory(tabs[0]);
+      setSaveNotice(null);
       setDestinationEditing(false);
     }
   };
@@ -505,6 +533,7 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
 
   const handleCategorySelect = (key) => {
     setSelectedDetailKey(null);
+    setSaveNotice(null);
     setActiveCategory(key);
     const scroller = resultsScrollerRef.current;
     if (!scroller) return;
@@ -526,8 +555,10 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
   };
 
   const handleAddToDay = async (dayId, suggestion) => {
-    const isVerifiedWithCoordinates = suggestion.provenance === 'verified'
-      && Number.isFinite(suggestion.lat) && Number.isFinite(suggestion.lng);
+    if (suggestion.save) {
+      await onAddStop(dayId, stopFromSave(suggestion.save));
+      return;
+    }
 
     // If the user searched a different destination than the active day's own
     // resolved scope, the searched destination's country is the correct one
@@ -539,50 +570,10 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
       ? committedCountry
       : (activeDay?.resolvedCountry ?? null);
 
-    if (isVerifiedWithCoordinates) {
-      // Trusted fast path (Wave 4 §4.4) — same shape handleAddPlaceResult
-      // uses for a resolved Google Places pick, skipping a redundant
-      // server-side geocode for a place the verification pipeline already
-      // confirmed real coordinates for.
-      await onAddStop(dayId, {
-        title: suggestion.name,
-        type: 'experience',
-        note: suggestion.description,
-        lat: suggestion.lat,
-        lng: suggestion.lng,
-        coordinateSystem: 'wgs84',
-        coordinateSource: 'places',
-        locationStatus: 'resolved',
-        providerId: suggestion.placeRef,
-        locationQuery: suggestion.name,
-        locationCity: committedDestination.trim(),
-        locationCountry: resolvedLocationCountry,
-        localName: suggestion.localName,
-        locationAliases: [suggestion.localName, ...(Array.isArray(suggestion.aliases) ? suggestion.aliases : [])].filter(Boolean),
-        duration: suggestion.estimatedDuration,
-        source: 'discovery',
-        provenance: suggestion.provenance,
-        photoQuery: suggestion.photoQuery,
-        sceneType: suggestion.sceneType,
-      });
-      return;
-    }
-
-    await onAddStop(dayId, {
-      title: suggestion.name,
-      type: 'experience',
-      note: suggestion.description,
-      locationQuery: suggestion.name,
-      locationCity: committedDestination.trim(),
-      locationCountry: resolvedLocationCountry,
-      localName: suggestion.localName,
-      locationAliases: [suggestion.localName, ...(Array.isArray(suggestion.aliases) ? suggestion.aliases : [])].filter(Boolean),
-      duration: suggestion.estimatedDuration,
-      source: 'discovery',
-      provenance: suggestion.provenance,
-      photoQuery: suggestion.photoQuery,
-      sceneType: suggestion.sceneType,
-    });
+    await onAddStop(dayId, stopFromPlace(suggestion, {
+      city: committedDestination.trim(),
+      country: resolvedLocationCountry,
+    }));
   };
 
   // Adds a place picked from the "On the map" Google Places results. Resolves
@@ -658,7 +649,11 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
   // Gates the inline country confirmation (Plan 26 W4.5, F-26-26) — placed
   // ahead of every other results-region branch below, including the "enter a
   // destination" empty state, which it must never render underneath.
-  const showCountryPrompt = !error && !isSearching && notice?.code === 'country_required';
+  // While the Saved tab is up nothing that belongs to the catalogue is drawn, so it works when
+  // Discovery has failed or AI is paused (D-43-6).
+  const savedView = activeCategory === SAVED_TAB_KEY && !isSearching && Boolean(committedDestination.trim());
+  const savedCount = savedEntries?.length ?? 0;
+  const showCountryPrompt = !savedView && !error && !isSearching && notice?.code === 'country_required';
   const searchMatches = isSearching
     ? Object.values(partialResults).flat().filter((s) => suggestionMatchesQuery(s, searchQuery))
     : [];
@@ -673,14 +668,15 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
   const lastMoreCategory = [...moreCategories].reverse().find((cat) => (partialResults[cat]?.length ?? 0) > 0);
 
   useEffect(() => {
-    if (selectedDetailKey && !visibleDetailKeys.includes(selectedDetailKey)) setSelectedDetailKey(null);
+    // Details of a saved card belong to the Saved tab's own list, not to the catalogue's.
+    if (selectedDetailKey && !selectedDetailKey.startsWith('saved:') && !visibleDetailKeys.includes(selectedDetailKey)) setSelectedDetailKey(null);
     // The signature intentionally tracks availability across category, search,
     // report, streaming, and Surprise without making the effect depend on a
     // freshly allocated array.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedDetailKey, visibleDetailKeySignature]);
 
-  const neverStored = off && !anyResults && !loading && !isSearching && !error && notice?.code === 'ai_paused';
+  const neverStored = !savedView && off && !anyResults && !loading && !isSearching && !error && notice?.code === 'ai_paused';
 
   let showMoreTile = null;
   if (anyResults && !isSearching) {
@@ -848,6 +844,17 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
       {/* Category and search controls */}
       <div className="discovery-register-controls">
         <div className="discovery-register-tabs">
+          {/* D-44-2 (Plan 44): Saved is always the first tab, outside the catalogue's own tabs and counts. */}
+          <button
+            type="button"
+            className="discovery-tab-btn discovery-tab-saved"
+            onClick={() => handleCategorySelect(SAVED_TAB_KEY)}
+            style={tabStyle(activeCategory === SAVED_TAB_KEY)}
+          >
+            <Bookmark size={11} strokeWidth={1.6} aria-hidden="true" />
+            Saved
+            {savedCount > 0 && <span style={tabCountStyle(activeCategory === SAVED_TAB_KEY)}>{savedCount}</span>}
+          </button>
           {tabs.map((key) => {
           const tabCategories = categoriesForTabKey(key, moreCategories);
           const isActive = activeCategory === key;
@@ -859,19 +866,9 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
               key={key}
               className="discovery-tab-btn"
               onClick={() => handleCategorySelect(key)}
-              style={{
-                fontFamily: "'DM Mono', monospace",
-                fontSize: 11, letterSpacing: '0.16em',
-                textTransform: 'uppercase',
-                color: isActive ? '#f0ebe3' : 'rgba(240,234,216,0.45)',
-                background: 'none', border: 'none',
-                borderBottom: isActive ? '2px solid #c9a050' : '2px solid transparent',
-                padding: '16px 18px 14px',
-                cursor: 'pointer', whiteSpace: 'nowrap',
-                display: 'flex', alignItems: 'center', gap: 7,
-              }}
+              style={tabStyle(isActive)}
             >
-              {CATEGORY_LABELS[key] ?? key}
+              {TAB_LABELS[key] ?? key}
               {isLoading ? (
                 <span style={{
                   width: 5, height: 5, borderRadius: '50%',
@@ -880,11 +877,7 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
                   animation: 'trippyPulse 1.4s ease-in-out infinite',
                 }} />
               ) : count > 0 ? (
-                <span style={{
-                  fontSize: 9,
-                  color: isActive ? '#c9a050' : 'rgba(201,160,80,0.35)',
-                  letterSpacing: '0.08em',
-                }}>
+                <span style={tabCountStyle(isActive)}>
                   {count}
                 </span>
               ) : null}
@@ -956,7 +949,26 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
         aria-label="Discovery results"
         className="discovery-register-results"
       >
-        {error && (
+        {savedView && (
+          <SavedPlaces
+            // The order is fixed at mount, so it is taken again once the city's own list has settled.
+            key={`${savedCityId}:${savedStatus !== 'loading'}`}
+            entries={savedEntries}
+            city={committedDestination.trim()}
+            status={savedStatus}
+            loadError={currentLoad?.error}
+            onBrowse={() => handleCategorySelect('essentials')}
+            days={days}
+            onAddToDay={handleAddToDay}
+            onReport={handleReportPlace}
+            onOpenCopilot={onOpenCopilot}
+            selectedDetailKey={selectedDetailKey}
+            onDetailSelection={setSelectedDetailKey}
+            markFor={markFor}
+          />
+        )}
+
+        {!savedView && error && (
           <p style={{
             fontFamily: "'DM Mono', monospace",
             fontSize: 11, color: '#e05a5a',
@@ -1014,12 +1026,12 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
               <SuggestionGrid
                 items={searchMatches}
                 days={days}
-                destination={committedDestination}
                 onAddToDay={handleAddToDay}
                 onReport={handleReportPlace}
                 onOpenCopilot={onOpenCopilot}
                 selectedDetailKey={selectedDetailKey}
                 onDetailSelection={setSelectedDetailKey}
+                markFor={markFor}
                 scopeKey={`search:${searchQuery.trim().toLowerCase()}`}
               />
             )}
@@ -1068,7 +1080,7 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
         )}
 
         {/* D-35-2 (Plan 35 W2): the curation manifest replaces the old skeleton while the active tab is cold. */}
-        {!off && !error && !isSearching && !categoryLoaded && loading && (
+        {!savedView && !off && !error && !isSearching && !categoryLoaded && loading && (
           <CurationManifest
             city={committedDestination.trim() || defaultDestination}
             progress={progress}
@@ -1093,7 +1105,7 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
           </>
         )}
 
-        {!error && !isSearching && (categoryLoaded || (off && anyResults && !loading)) && activeItems.length === 0 && (
+        {!savedView && !error && !isSearching && (categoryLoaded || (off && anyResults && !loading)) && activeItems.length === 0 && (
           <p style={{
             fontFamily: "'Cormorant Garamond', serif",
             fontSize: 20, color: 'var(--cream-mute)',
@@ -1103,7 +1115,7 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
           </p>
         )}
 
-        {off && !error && !isSearching && !loading && anyResults && activeItems.length === 0 && activeCategory !== MORE_TAB_KEY && (
+        {!savedView && off && !error && !isSearching && !loading && anyResults && activeItems.length === 0 && activeCategory !== MORE_TAB_KEY && (
           <PausedNotice />
         )}
 
@@ -1112,12 +1124,12 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
             <SuggestionGrid
               items={activeItems}
               days={days}
-              destination={committedDestination}
               onAddToDay={handleAddToDay}
               onReport={handleReportPlace}
               onOpenCopilot={onOpenCopilot}
               selectedDetailKey={selectedDetailKey}
               onDetailSelection={setSelectedDetailKey}
+              markFor={markFor}
               showMore={showMoreTile}
               scopeKey={`category:${activeCategory}`}
             />
@@ -1145,12 +1157,12 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
                   <SuggestionGrid
                     items={items}
                     days={days}
-                    destination={committedDestination}
                     onAddToDay={handleAddToDay}
                     onReport={handleReportPlace}
                     onOpenCopilot={onOpenCopilot}
                     selectedDetailKey={selectedDetailKey}
                     onDetailSelection={setSelectedDetailKey}
+                    markFor={markFor}
                     showMore={cat === lastMoreCategory ? showMoreTile : null}
                     scopeKey={`more:${cat}`}
                   />
@@ -1161,7 +1173,7 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
           </div>
         )}
 
-        {!error && !isSearching && !loading && !anyResults && !showCountryPrompt && !neverStored && (
+        {!savedView && !error && !isSearching && !loading && !anyResults && !showCountryPrompt && !neverStored && (
           <p style={{
             fontFamily: "'Cormorant Garamond', serif",
             fontSize: 20, color: 'rgba(240,234,216,0.35)',
@@ -1202,8 +1214,8 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
 
                 <SuggestionCard
                   suggestion={surprisePick}
+                  mark={markFor(surprisePick)}
                   days={days}
-                  destination={committedDestination}
                   onAddToDay={async (dayId, suggestion) => {
                     await handleAddToDay(dayId, suggestion);
                     setSurprisePick(null);
@@ -1253,6 +1265,7 @@ export default function DiscoveryPanel({ trip, days, activeDay, onAddStop, onClo
         </AnimatePresence>
       </div>
 
+      {saveNotice && <p role="status" className="discovery-panel-notice">{saveNotice}</p>}
       </motion.div>
     </MotionConfig>
   );

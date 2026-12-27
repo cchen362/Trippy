@@ -1,6 +1,6 @@
 # Implementation Plan 44 — Saved Places (Phase 1: Save)
 
-**Status:** **WRITTEN 2026-12-28. W0 (the mockup) is COMPLETE and approved by the owner as drawn on 2026-12-28. W1 (the backend) is COMPLETE 2026-12-28, committed locally and not deployed. W2 and W3 are not started. The one owner question, Q-44-1, was ruled the same day (D-44-12, §3). Nothing is open.** No screen exists yet.
+**Status:** **WRITTEN 2026-12-28. W0 (the mockup) is COMPLETE and approved by the owner as drawn on 2026-12-28. W1 (the backend) and W2 (the screens) are COMPLETE 2026-12-28, committed locally, not pushed and not deployed. W3 (deploy and the owner's pass) is not started. The one owner question, Q-44-1, was ruled the same day (D-44-12, §3). Nothing is open.**
 
 **Origin.** The brief `docs/superpowers/reviews/2026-12-27-trippy-saved-places-brief.md` (read its section 10 first) and the owner's rulings of 2026-12-28, D-44-1 to D-44-12 in `docs/DECISIONS.md`. The owner's direction for the screens: "if I have saved places for the city/destination, there should be a way or design to prompt that… by bringing it to them, or they might just end up with a bunch of saves in different cities."
 
@@ -241,7 +241,14 @@ Saves live outside `getTripDetail` (F-44-12), so by construction they are not in
 
 ### W2 — The screens (frontend)
 
-**Status:** not started.
+**Status:** COMPLETE 2026-12-28, not pushed and not deployed (W3).
+- **Verified.** The frontend suite passes (1,089 tests in 100 files) and the production build passes. The acceptance scenario of §5 was run in Chromium by script, with invented users on an invented trip, four times: at 375px and at 1280px, each with AI on and with AI paused by hand (step 13). Every check passed (71 at 375px, 73 at 1280px, where the Details header also carries the mark). The runs also covered the empty state, a failed save, Surprise, a place of one city added to a day of another (D-44-12), no sideways scroll, 44px targets and a clean console. The twelve mockup frames of the chosen design were compared side by side with the same screens.
+- **The offline rule was proven on the production build** in Chromium with its service worker running: the list was in `trippy-saved-places` after a save, and Plan still showed the saved place after a reload with the network off.
+- **Not verified.** A real phone, iOS Safari, a screen reader, and production data. In step 1, "closing and reopening the app" was checked as a second signed-in browser.
+- **Differences from the mockup.** The group label stands above the cards even when there is one group; the frame for an unlisted place drew none. The mark is the icon set's own bookmark, whose corners are slightly rounder than the drawn one. The wording for a single waiting place, and the line for a failed save, were not drawn.
+- **Added to the file list of §7.** In `components/discovery/`: `SaveMark.jsx`, `SavedPlaces.jsx`, `suggestionDetailKey.js`, and `SuggestionGrid.jsx`, which moved out of `DiscoveryPanel.jsx` because the Saved tab draws the same grid. `utils/discoveryCategories.js` holds the category names Discovery and Plan share.
+- **Also fixed.** Plan said "Saving order..." while a place was being added to an empty day, which has no order. It now says it only on a day with stops.
+- What else the build settled is in `docs/DECISIONS.md`.
 
 **Orchestrator:** Opus 5.6 at high effort, for the design floor and for the browser pass. The orchestrator itself moves the mockup's `new-css` block into `frontend/src/index.css` first, since both subagents read it and neither should write it. Sonnet A then does step 1 alone, because step 2 and step 3 both build on it. After that Sonnet A does step 2 and Sonnet B does step 3 at the same time: A touches only `components/discovery/`, B only `pages/PlanTab.jsx` and `components/timeline/`.
 

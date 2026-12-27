@@ -18,6 +18,7 @@ import { useAiStatus } from '../context/AiStatusContext.jsx';
 import { useBookings } from '../hooks/useBookings.js';
 import { useCopilot } from '../hooks/useCopilot.js';
 import { useDiscovery } from '../hooks/useDiscovery.js';
+import { useSavedPlaces } from '../hooks/useSavedPlaces.js';
 import { useStops } from '../hooks/useStops.js';
 import { useTrip } from '../hooks/useTrip.js';
 import { bookingsApi } from '../services/bookingsApi.js';
@@ -59,6 +60,7 @@ export default function TripPage() {
   const [editSaving, setEditSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const discovery = useDiscovery(tripId, { onAiRefused: ai.reportRefusal });
+  const saved = useSavedPlaces(tripId, tripState.detail);
 
   useEffect(() => {
     if (tripId) window.localStorage.setItem('trippy:lastTripId', tripId);
@@ -217,7 +219,7 @@ export default function TripPage() {
         <ErrorBanner message={pageError} onDismiss={() => setPageError(null)} className="mb-6" />
         <ChunkErrorBoundary variant="inline" resetKey={location.pathname}>
           <Suspense fallback={<TabLoadingFallback />}>
-            <Outlet context={{ ...tripState, stopActions, bookingActions, discovery, live: isLive, reportError, openCopilot, setCopilotButtonHidden }} />
+            <Outlet context={{ ...tripState, stopActions, bookingActions, discovery, saved, live: isLive, reportError, openCopilot, setCopilotButtonHidden }} />
           </Suspense>
         </ChunkErrorBoundary>
       </main>

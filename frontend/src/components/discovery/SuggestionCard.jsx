@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Flag, X } from 'lucide-react';
 import { useIsPresent } from 'framer-motion';
 import DayPicker from './DayPicker.jsx';
-import { canonicalGeoKey } from '../../utils/geoIdentity.js';
+import SaveMark from './SaveMark.jsx';
+import { daysHoldingPlace } from '../../utils/placeInTrip.js';
 import { normalizeName } from '../../utils/placeNames.js';
 
 function parseLocalDateParts(dateStr) {
@@ -14,11 +15,12 @@ export default function SuggestionCard({
   suggestion,
   days,
   onAddToDay,
-  destination,
   onReport,
   onOpenCopilot,
   detailsOpen: controlledDetailsOpen,
   onDetailsChange,
+  mark,
+  savedLine,
 }) {
   const {
     id, name, localName, description, whyItFits, whyItMatches,
@@ -82,6 +84,9 @@ export default function SuggestionCard({
     setReporting(true);
     try {
       await onReport(id);
+      // A saved card stays on screen after its report, so the controls must not stay locked.
+      setReporting(false);
+      setReportStage('idle');
     } catch (error) {
       console.error('[discovery] report failed:', error);
       setReporting(false);
@@ -89,18 +94,7 @@ export default function SuggestionCard({
     }
   };
 
-  const normalizedDestination = canonicalGeoKey(destination ?? '');
-  const normalizedName = normalizeName(name);
-  const relevantDays = normalizedDestination
-    ? (days ?? []).filter((day) => canonicalGeoKey(day.resolvedCity ?? day.city ?? '') === normalizedDestination)
-    : (days ?? []);
-  const addedToDayIds = new Set(
-    relevantDays.flatMap((day) =>
-      (day.stops ?? [])
-        .filter((stop) => normalizeName(stop.title) === normalizedName)
-        .map(() => day.id)),
-  );
-  const matchingDays = (days ?? []).filter((day) => addedToDayIds.has(day.id));
+  const matchingDays = daysHoldingPlace(days, name);
   const isInTrip = matchingDays.length > 0;
   const compactDays = matchingDays.map((day) => `Day ${(day.dayIndex ?? 0) + 1}`).join(' · ');
 
@@ -121,7 +115,7 @@ export default function SuggestionCard({
   };
 
   return (
-    <article className={`discovery-card${detailsOpen ? ' discovery-card-selected' : ''}`}>
+    <article className={`discovery-card${detailsOpen ? ' discovery-card-selected' : ''}${savedLine?.unlisted ? ' is-unlisted' : ''}`}>
       <div className="discovery-card-summary">
         <div className="discovery-card-heading">
           <h3 className="discovery-card-title discovery-clamp-2">{displayName}</h3>
@@ -130,10 +124,21 @@ export default function SuggestionCard({
           ) : estimatedDuration ? (
             <span className="discovery-card-duration">{estimatedDuration}</span>
           ) : null}
+          {mark && <SaveMark mark={mark} />}
         </div>
 
         {description && <p className="discovery-card-description discovery-clamp-2">{description}</p>}
-        {whyText && (
+        {/* D-44-8 (Plan 44): a saved card swaps the insight line for the category and savers; Details keeps the insight. */}
+        {savedLine ? (
+          <p className="discovery-card-saved-by">
+            {savedLine.unlisted ? 'No longer listed · check before you go' : (
+              <>
+                {savedLine.category}
+                {mark?.savers && <> · saved by <b>{mark.savers}</b></>}
+              </>
+            )}
+          </p>
+        ) : whyText && (
           <p className="discovery-card-insight discovery-clamp-1">
             <span aria-hidden="true">✦</span> {whyText}
           </p>
@@ -173,7 +178,7 @@ export default function SuggestionCard({
             </button>
           )}
 
-          {id != null && onReport && (
+          {id != null && onReport && !savedLine?.unlisted && (
             <div ref={reportRef} className={`discovery-card-report${reportStage === 'confirming' ? ' is-confirming' : ''}`}>
               {reportStage === 'idle' ? (
                 <button
@@ -224,6 +229,7 @@ export default function SuggestionCard({
         >
           <div className="discovery-card-detail-header">
             <h4>{displayName}</h4>
+            {mark && <SaveMark mark={mark} />}
             <button type="button" onClick={() => setDetailsOpen(false)} aria-label="Close details">
               <X size={18} />
             </button>
@@ -258,6 +264,7 @@ export default function SuggestionCard({
                 ))}
               </div>
             )}
+            {mark?.savers && <p className="discovery-card-detail-saved">Saved by {mark.savers}</p>}
           </div>
         </section>
       )}

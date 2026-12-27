@@ -1096,6 +1096,43 @@ select {
   .discovery-card-actions button { letter-spacing: 0.03em; }
 }
 
+/* Plan 44: the save mark, one 44px target in the card heading (D-44-6, Plan 44). */
+.discovery-card-save { flex-shrink: 0; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; margin: -10px -13px -14px -9px; padding: 0; border: 0; background: none; color: var(--cream-mute); cursor: pointer; }
+.discovery-card-save svg { width: 17px; height: 17px; }
+.discovery-card-save:hover { color: var(--cream-dim); }
+.discovery-card .discovery-card-save:focus-visible { outline: 1px solid var(--gold-line); outline-offset: -8px; }
+.discovery-card-save.is-others, .discovery-card-save.is-mine { color: var(--gold); }
+.discovery-card-save.is-mine svg { fill: currentColor; }
+/* From 1024px the Details panel is apart from its card, so it carries the mark too. */
+.discovery-card-detail-header .discovery-card-save { display: none; margin: 0 -10px 0 0; color: var(--cream-mute); }
+@media (min-width: 1024px) { .discovery-card-detail-header .discovery-card-save { display: flex; } }
+.discovery-card-detail-header .discovery-card-save.is-others, .discovery-card-detail-header .discovery-card-save.is-mine { color: var(--gold); }
+.discovery-card-detail-saved { margin: 10px 0 0; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.08em; }
+
+/* A card with no report flag: the flag's wrapper is what pushes Details to the right edge. */
+.discovery-card-add-wrap + .discovery-card-details-trigger,
+.discovery-card-copilot + .discovery-card-details-trigger { margin-left: auto; }
+
+/* The Saved tab. */
+.discovery-tab-saved svg { width: 11px; height: 11px; margin-right: -1px; }
+.discovery-saved-group { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.22em; line-height: 1.5; text-transform: uppercase; white-space: nowrap; }
+.discovery-saved-group b { color: var(--cream-dim); font-weight: 400; }
+.discovery-saved-group::after { content: ''; flex: 1; height: 1px; background: var(--obsidian-divider); }
+.discovery-register-grid + .discovery-saved-group { margin-top: 28px; }
+.discovery-card-saved-by { margin: 0; overflow: hidden; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.16em; line-height: 22px; text-overflow: ellipsis; text-transform: uppercase; white-space: nowrap; }
+.discovery-card-saved-by b { color: var(--cream-dim); font-weight: 400; }
+.discovery-card.is-unlisted .discovery-card-title { color: var(--cream-dim); }
+.discovery-card.is-unlisted .discovery-card-saved-by { color: var(--cream-dim); }
+.discovery-saved-empty { max-width: 320px; padding: 34px 4px 0; }
+.discovery-saved-empty h3 { margin: 0; color: var(--cream); font-family: 'Playfair Display', serif; font-size: 24px; font-style: italic; font-weight: 400; line-height: 1.2; }
+.discovery-saved-empty p { margin: 12px 0 0; color: var(--cream-dim); font-family: 'Cormorant Garamond', serif; font-size: 18px; line-height: 1.45; }
+.discovery-saved-empty p svg { display: inline-block; width: 14px; height: 14px; margin: 0 2px -1px; color: var(--cream-dim); }
+.discovery-saved-empty button { min-height: 44px; margin-top: 10px; padding: 0; border: 0; background: none; color: var(--cream-dim); cursor: pointer; font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; }
+
+/* A failed save, told at the foot of the panel: outside the scroller, so no card moves and it is seen from any row. */
+.discovery-panel-notice { flex-shrink: 0; margin: 0; padding: 12px 16px; border-top: 1px solid var(--obsidian-divider); color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 10.5px; letter-spacing: 0.05em; line-height: 1.6; text-align: center; }
+@media (min-width: 1024px) { .discovery-panel-notice { padding: 12px 32px; text-align: left; } }
+
 /* A Google Places match under "On the map". */
 .discovery-place-row {
   display: flex;
@@ -1926,6 +1963,22 @@ button.logistics-card:active {
   .plan-line-title { font-size: 20px; }
   .plan-line-body { font-size: 17px; }
 }
+
+/* Plan: saved places brought back to the day (D-44-3). */
+.plan-saved-link { display: inline-flex; align-items: center; gap: 9px; min-height: 44px; margin: 4px 0 -14px; padding: 0; border: 0; background: none; color: var(--cream-dim); cursor: pointer; font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.18em; line-height: 1.5; text-align: left; text-transform: uppercase; }
+.plan-saved-link svg { flex-shrink: 0; width: 12px; height: 12px; }
+.plan-saved-link:hover { color: var(--cream); }
+.plan-saved-link:focus-visible { outline: 1px solid var(--gold-line); outline-offset: 2px; }
+.plan-saved { max-width: 620px; }
+.plan-saved .plan-line-body { margin-top: 8px; }
+.plan-saved-list { margin: 14px 0 0; padding: 0; list-style: none; border-bottom: 1px solid var(--ink-border); }
+.plan-saved-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: center; padding: 11px 0 12px; border-top: 1px solid var(--ink-border); }
+.plan-saved-list .plan-line-title { margin: 0; }
+.plan-saved-list .plan-line-meta { margin-top: 4px; }
+.plan-saved-add { display: inline-flex; align-items: center; min-height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.plan-saved-add span { padding: 6px 13px; border: 1px solid var(--ink-border-strong); border-radius: 999px; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; white-space: nowrap; }
+.plan-saved-add:hover span { border-color: var(--gold-line); color: var(--cream); }
+.plan-saved .plan-line-button { margin-top: 4px; }
 
 /* Plan 42 W3 — the shared page: masthead, outline, day rows and the desktop two panes (components/share). */
 /* The page. body already pads left and right by the safe areas, so only the bottom is added here. */

@@ -108,6 +108,22 @@ export default defineConfig({
             },
           },
           {
+            // Plan 44: saved places, private per-trip data like /facts. No networkTimeoutSeconds: after a save the list is
+            // read again, and a cached answer on a slow network would put the mark back. The cache serves only when the network fails.
+            urlPattern: ({ url, request }) => (
+              request.method === 'GET' &&
+              /^\/api\/trips\/[^/]+\/saved-places$/.test(url.pathname)
+            ),
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'trippy-saved-places',
+              expiration: {
+                maxEntries: 60,
+                maxAgeSeconds: 7 * 24 * 60 * 60,
+              },
+            },
+          },
+          {
             // Map provider config (Google Maps vs AMap) — cache so offline
             // Today-tab usage doesn't silently fall back to Google Maps deep
             // links when AMap is the configured provider (e.g. in China).

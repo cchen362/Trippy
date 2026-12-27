@@ -118,7 +118,7 @@ function Harness() {
   const tripState = useTrip('t1');
   const stopActions = useStops({ onChanged: tripState.refresh });
   const bookingActions = useBookings({ tripId: 't1', onChanged: tripState.refresh });
-  ctx = { ...tripState, stopActions, bookingActions, discovery: {}, live: false, reportError: vi.fn() };
+  ctx = { ...tripState, stopActions, bookingActions, discovery: {}, saved: { entries: null }, live: false, reportError: vi.fn() };
   if (tripState.loading) return <p>loading-screen</p>;
   return <PlanTab />;
 }

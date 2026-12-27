@@ -4,12 +4,16 @@ import { Plus } from 'lucide-react';
 import AddPlaceModal from '../components/timeline/AddPlaceModal.jsx';
 import DayHeader from '../components/timeline/DayHeader.jsx';
 import DayTabs from '../components/timeline/DayTabs.jsx';
+import PlanSavedBlock from '../components/timeline/PlanSavedBlock.jsx';
+import PlanSavedLine from '../components/timeline/PlanSavedLine.jsx';
 import Timeline from '../components/timeline/Timeline.jsx';
-import { planTimeline } from '../components/timeline/planJourneys.js';
+import { placeLines, planTimeline } from '../components/timeline/planJourneys.js';
 import DiscoveryPanel from '../components/discovery/DiscoveryPanel.jsx';
 import { tripsApi } from '../services/tripsApi.js';
 import { bookingsApi } from '../services/bookingsApi.js';
 import { useMapData } from '../hooks/useMapData.js';
+import { dayDisplayLabel } from '../utils/dayGeo.js';
+import { SAVED_TAB_KEY, savesWaitingForDay, stopFromSave } from '../utils/savedPlaces.js';
 import { useTripContext } from './TripPage.jsx';
 
 export default function PlanTab() {
@@ -26,14 +30,24 @@ export default function PlanTab() {
     openCopilot,
     bookings,
     journeys,
+    saved,
   } = useTripContext();
   const plan = useMemo(() => planTimeline({ days, bookings: bookings || [], journeys: journeys || [] }), [days, bookings, journeys]);
   const { mapConfig, mapConfigByDay } = useMapData(trip?.id);
   const dayMapConfig = mapConfigByDay[activeDay?.id] ?? mapConfig;
   const { reorderStops, createStop, saving, deleteStop, updateStop } = stopActions;
 
-  const [discoveryOpen, setDiscoveryOpen] = useState(false);
+  // Null while Discovery is closed; initialTab is set only when Plan opens it on the saves.
+  const [discoveryView, setDiscoveryView] = useState(null);
   const [addPlaceOpen, setAddPlaceOpen] = useState(false);
+  // Held here, not in the block: switching day remounts the block and would offer Add again mid-add.
+  const [addingSavedKey, setAddingSavedKey] = useState(null);
+
+  const waiting = useMemo(() => savesWaitingForDay(saved.entries, activeDay, days), [saved.entries, activeDay, days]);
+  const planOfDay = plan.get(activeDay?.id);
+  const visibleStops = (activeDay?.stops || []).filter((stop) => !planOfDay?.folded.has(stop.id));
+  const dayHasRows = placeLines(visibleStops, planOfDay?.lines).length > 0;
+  const openSaved = () => setDiscoveryView({ initialTab: SAVED_TAB_KEY });
 
   const handleReorder = async (orderedStopIds) => {
     if (!activeDay || orderedStopIds.length === 0) return;
@@ -62,6 +76,18 @@ export default function PlanTab() {
   });
 
   const handleAddPlace = (data) => createStop(activeDay.id, data);
+
+  // useStops has already sent a failure to the page banner, so it is only logged here.
+  const handleAddSaved = async (entry) => {
+    setAddingSavedKey(entry.key);
+    try {
+      await createStop(activeDay.id, stopFromSave(entry));
+    } catch (err) {
+      console.error('[stops] add from saved failed:', err);
+    } finally {
+      setAddingSavedKey(null);
+    }
+  };
 
   const handleCityOverride = async (date, cityOverride) => {
     await tripsApi.patchDayCityOverride(trip.id, date, cityOverride);
@@ -101,7 +127,7 @@ export default function PlanTab() {
           </button>
           <button
             type="button"
-            onClick={() => setDiscoveryOpen(true)}
+            onClick={() => setDiscoveryView({})}
             style={{
               fontFamily: "'DM Mono', monospace",
               fontSize: '11px',
@@ -149,23 +175,40 @@ export default function PlanTab() {
             day={activeDay}
             dayNumber={days.findIndex((day) => day.id === activeDayId) + 1}
             onCityOverride={handleCityOverride}
-            stopCount={(activeDay?.stops || []).length - (plan.get(activeDay?.id)?.folded.size ?? 0)}
+            stopCount={(activeDay?.stops || []).length - (planOfDay?.folded.size ?? 0)}
+          >
+            {waiting.length > 0 && dayHasRows && (
+              <PlanSavedLine count={waiting.length} city={dayDisplayLabel(activeDay)} onOpen={openSaved} />
+            )}
+          </DayHeader>
+          <Timeline day={activeDay} onReorder={handleReorder} saving={saving} onDelete={handleDeleteStop} onUpdate={updateStop} days={days} onMove={handleMove} onOpenCopilot={openCopilot} mapConfig={dayMapConfig} journeyPlan={planOfDay}
+            emptyDay={waiting.length > 0 && !dayHasRows ? (
+              <PlanSavedBlock
+                entries={waiting}
+                city={dayDisplayLabel(activeDay)}
+                date={activeDay.date}
+                addingKey={addingSavedKey}
+                onAdd={handleAddSaved}
+                onSeeAll={openSaved}
+              />
+            ) : null}
           />
-          <Timeline day={activeDay} onReorder={handleReorder} saving={saving} onDelete={handleDeleteStop} onUpdate={updateStop} days={days} onMove={handleMove} onOpenCopilot={openCopilot} mapConfig={dayMapConfig} journeyPlan={plan.get(activeDay?.id)} />
         </motion.div>
       </div>
 
       {/* Outside the spaced column: its margin pushed the full-screen Discovery panel 24px down the screen. */}
       <AnimatePresence>
-        {discoveryOpen && (
+        {discoveryView && (
           <DiscoveryPanel
             trip={trip}
             days={days}
             activeDay={activeDay}
             onAddStop={createStop}
-            onClose={() => setDiscoveryOpen(false)}
+            onClose={() => setDiscoveryView(null)}
             discovery={discovery}
             onOpenCopilot={openCopilot}
+            saved={saved}
+            initialTab={discoveryView.initialTab}
           />
         )}
       </AnimatePresence>

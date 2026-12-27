@@ -38,7 +38,6 @@ describe('SuggestionCard co-pilot entry point', () => {
         suggestion={SUGGESTION}
         days={[{ id: 'day-1', resolvedCity: 'Kyoto', stops: [] }]}
         onAddToDay={onAddToDay}
-        destination="Kyoto"
         onReport={onReport}
         onOpenCopilot={onOpenCopilot}
       />,
@@ -54,20 +53,11 @@ describe('SuggestionCard co-pilot entry point', () => {
   });
 });
 
-describe('SuggestionCard — "in trip" city scoping (Wave 5 §5.4)', () => {
-  it('matches a day resolved to a diacritic variant of the searched destination via canonicalGeoKey', () => {
-    // The old `normalizeName` only lowercases and strips punctuation — it does
-    // NOT strip combining diacritics, so "São Paulo" vs "Sao Paulo" would not
-    // have matched under it. canonicalGeoKey NFD-normalizes and strips
-    // diacritics, so this pair must now match.
+describe('SuggestionCard — "in trip" (D-44-12, Plan 44)', () => {
+  it('reads "In trip" with the day for a stop on a day of another city', () => {
     const days = [
-      {
-        id: 'day-1',
-        dayIndex: 0,
-        date: '2026-07-10',
-        resolvedCity: 'São Paulo',
-        stops: [{ title: 'Old Town' }],
-      },
+      { id: 'day-1', dayIndex: 0, date: '2026-07-10', resolvedCity: 'Kyoto', stops: [] },
+      { id: 'day-2', dayIndex: 1, date: '2026-07-11', resolvedCity: 'Osaka', stops: [{ title: 'Old Town' }] },
     ];
 
     render(
@@ -75,38 +65,13 @@ describe('SuggestionCard — "in trip" city scoping (Wave 5 §5.4)', () => {
         suggestion={SUGGESTION}
         days={days}
         onAddToDay={() => {}}
-        destination="Sao Paulo"
         onReport={() => {}}
       />,
     );
 
     expect(screen.getByText('In trip')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /added/i })).toBeInTheDocument();
-  });
-
-  it('does not match a day resolved to an unrelated city', () => {
-    const days = [
-      {
-        id: 'day-1',
-        dayIndex: 0,
-        date: '2026-07-10',
-        resolvedCity: 'Rio de Janeiro',
-        stops: [{ title: 'Old Town' }],
-      },
-    ];
-
-    render(
-      <SuggestionCard
-        suggestion={SUGGESTION}
-        days={days}
-        onAddToDay={() => {}}
-        destination="Sao Paulo"
-        onReport={() => {}}
-      />,
-    );
-
-    expect(screen.queryByText('In trip')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^add to day$/i })).toBeInTheDocument();
+    expect(screen.getByText(/Day 2/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /added/i })).toBeDisabled();
   });
 });
 
@@ -127,7 +92,6 @@ describe('SuggestionCard — per-suggestion pending state (Wave 4 §4.2)', () =>
         suggestion={SUGGESTION}
         days={[day]}
         onAddToDay={onAddToDay}
-        destination="Kyoto"
         onReport={() => {}}
       />,
     );
@@ -155,7 +119,6 @@ describe('SuggestionCard — per-suggestion pending state (Wave 4 §4.2)', () =>
         suggestion={SUGGESTION}
         days={[day]}
         onAddToDay={onAddToDay}
-        destination="Kyoto"
         onReport={() => {}}
       />,
     );
@@ -190,7 +153,6 @@ describe('SuggestionCard — Option 1b Details contract (Plan 14 Wave 1)', () =>
         suggestion={DETAILED_SUGGESTION}
         days={days}
         onAddToDay={onAddToDay}
-        destination="Chengdu"
         onReport={onReport}
         onOpenCopilot={onOpenCopilot}
       />,
@@ -225,7 +187,6 @@ describe('SuggestionCard — Option 1b Details contract (Plan 14 Wave 1)', () =>
         suggestion={DETAILED_SUGGESTION}
         days={days}
         onAddToDay={onAddToDay}
-        destination="Chengdu"
         onReport={onReport}
         onOpenCopilot={onOpenCopilot}
       />,
@@ -262,7 +223,6 @@ describe('SuggestionCard — Option 1b Details contract (Plan 14 Wave 1)', () =>
         suggestion={DETAILED_SUGGESTION}
         days={days}
         onAddToDay={onAddToDay}
-        destination="Chengdu"
         onReport={vi.fn()}
       />,
     );
@@ -303,7 +263,6 @@ describe('SuggestionCard — Option 1b Details contract (Plan 14 Wave 1)', () =>
         suggestion={{ ...DETAILED_SUGGESTION, provenance }}
         days={days}
         onAddToDay={vi.fn()}
-        destination="Chengdu"
         onReport={vi.fn()}
       />,
     );
@@ -340,7 +299,6 @@ describe('SuggestionCard — Option 1b Details contract (Plan 14 Wave 1)', () =>
         suggestion={DETAILED_SUGGESTION}
         days={inTripDays}
         onAddToDay={vi.fn()}
-        destination="Chengdu"
         onReport={vi.fn()}
       />,
     );
@@ -350,5 +308,80 @@ describe('SuggestionCard — Option 1b Details contract (Plan 14 Wave 1)', () =>
     expect(screen.getByText(/Day 3/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /added/i })).toBeDisabled();
     expect(screen.getByRole('button', { name: /^details/i })).toBeInTheDocument();
+  });
+});
+
+const MARK = { look: 'others', label: 'Saved by Sam. Save it too', disabled: false, savers: 'Sam', onToggle: () => {} };
+
+describe('SuggestionCard — saves (Plan 44)', () => {
+  it('draws the mark last in the heading and again before the close button, with "Saved by" last in Details', () => {
+    const onToggle = vi.fn();
+    const { container } = render(
+      <SuggestionCard
+        suggestion={DETAILED_SUGGESTION}
+        days={[{ id: 'day-1', dayIndex: 0, date: '2026-07-10', stops: [{ title: 'Panda Base' }] }]}
+        onAddToDay={() => {}}
+        mark={{ ...MARK, onToggle }}
+      />,
+    );
+
+    const mark = screen.getByRole('button', { name: 'Saved by Sam. Save it too' });
+    expect(container.querySelector('.discovery-card-heading').lastElementChild).toBe(mark);
+    expect(mark).toHaveClass('discovery-card-save', 'is-others');
+    expect(mark).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(mark);
+    expect(onToggle).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole('button', { name: /^details/i }));
+    const close = screen.getByRole('button', { name: /close details/i });
+    expect(close.previousElementSibling).toHaveClass('discovery-card-save');
+    expect(container.querySelector('.discovery-card-detail-scroll').lastElementChild).toHaveTextContent('Saved by Sam');
+  });
+
+  it('swaps the insight line for the category and savers, keeping the insight in Details', () => {
+    const { container } = render(
+      <SuggestionCard suggestion={DETAILED_SUGGESTION} days={[]} mark={MARK} savedLine={{ category: 'Food', unlisted: false }} />,
+    );
+
+    expect(container.querySelector('.discovery-card-insight')).toBeNull();
+    expect(container.querySelector('.discovery-card-saved-by')).toHaveTextContent('Food · saved by Sam');
+    fireEvent.click(screen.getByRole('button', { name: /^details/i }));
+    expect(screen.getByText('Local insight')).toBeInTheDocument();
+  });
+
+  it('shows only the category once nobody has it saved', () => {
+    const { container } = render(
+      <SuggestionCard suggestion={DETAILED_SUGGESTION} days={[]} mark={{ ...MARK, look: 'none', savers: '' }} savedLine={{ category: 'Food', unlisted: false }} />,
+    );
+
+    expect(container.querySelector('.discovery-card-saved-by').textContent).toBe('Food');
+  });
+
+  it('says a place is no longer listed, with no report flag and still addable', () => {
+    const { container } = render(
+      <SuggestionCard
+        suggestion={DETAILED_SUGGESTION}
+        days={[{ id: 'day-1', stops: [] }]}
+        onReport={() => {}}
+        mark={MARK}
+        savedLine={{ category: 'Food', unlisted: true }}
+      />,
+    );
+
+    expect(screen.getByText('No longer listed · check before you go')).toBeInTheDocument();
+    expect(container.querySelector('article')).toHaveClass('is-unlisted');
+    expect(screen.queryByRole('button', { name: /report this place/i })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^add to day$/i })).toBeEnabled();
+  });
+
+  it('releases the report controls after a successful report, for a card that stays', async () => {
+    const onReport = vi.fn(() => Promise.resolve());
+    render(<SuggestionCard suggestion={SUGGESTION} days={[]} onReport={onReport} />);
+
+    fireEvent.click(screen.getByRole('button', { name: /report this place/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Closed' }));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: /report this place/i })).toBeEnabled());
+    expect(onReport).toHaveBeenCalledWith(1);
   });
 });

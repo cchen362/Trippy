@@ -94,7 +94,7 @@ function TimelineItem({
 
 const NO_FOLDED = new Set();
 
-export default function Timeline({ day, onReorder, saving, onDelete, onUpdate, days, onMove, onOpenCopilot, mapConfig, journeyPlan }) {
+export default function Timeline({ day, onReorder, saving, onDelete, onUpdate, days, onMove, onOpenCopilot, mapConfig, journeyPlan, emptyDay }) {
   const [expandedId, setExpandedId] = useState(null);
   const folded = journeyPlan?.folded || NO_FOLDED;
   const visibleStops = (day?.stops || []).filter((stop) => !folded.has(stop.id));
@@ -149,7 +149,9 @@ export default function Timeline({ day, onReorder, saving, onDelete, onUpdate, d
           );
         })}
       </Reorder.Group>
-      {saving && (
+      {emptyDay}
+      {/* An empty day has no order to save; a write there is a place being added. */}
+      {saving && items.length > 0 && (
         <p className="mt-4 font-mono text-[11px] tracking-[0.22em] uppercase" style={{ color: 'var(--cream-mute)' }}>
           Saving order...
         </p>

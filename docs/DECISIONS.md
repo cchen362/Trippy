@@ -419,11 +419,11 @@ Settled for Trippy on 2026-12-26, from a proposal in words: eight lines (Booking
 
 ### Saved places — owner rulings (2026-12-28, Plan 44, pre-implementation)
 
-From the brief `docs/superpowers/reviews/2026-12-27-trippy-saved-places-brief.md` and the owner's answers on 2026-12-28. The backend (W1) is built; the screens (W2) are not. The owner approved the Phase 1 mockup `docs/superpowers/mockups/plan44-saved-places.html` as drawn on 2026-12-28 (D-44-6 to D-44-10). The plan is `docs/superpowers/plans/Implementation Plan 44 Saved Places.md`.
+From the brief `docs/superpowers/reviews/2026-12-27-trippy-saved-places-brief.md` and the owner's answers on 2026-12-28. The backend (W1) and the screens (W2) are built; neither is deployed (W3). The owner approved the Phase 1 mockup `docs/superpowers/mockups/plan44-saved-places.html` as drawn on 2026-12-28 (D-44-6 to D-44-10). The plan is `docs/superpowers/plans/Implementation Plan 44 Saved Places.md`.
 
 - **D-44-1: a save is open to everyone on the trip.** A save belongs to one person and one city, and every member of a trip sees every member's saves for that trip's cities, with the names of who saved each. This replaces the brief's "private by default". There is no sharing control, no per-trip share link and no "you both saved this" match rule: the names on a card are all of it. The reasons: Trippy is invite-only among people who travel together, nothing in Discovery is sensitive, and a private save would have been the first per-person secret inside a trip, needing a filter and a leak test on every screen and tool that reads saves. A "Just me" switch on a save was considered and not built; add it only if hiding a place (a surprise dinner) becomes a real need, and it needs no storage change. Saves still never reach the public share page or anyone who is not on the trip. Do not re-propose private saves or the match rule without a new reason.
 - **D-44-2: the Saved list is the first tab in Discovery,** for the city on screen, with the same cards and the same "Add to day". No new bottom tab and no separate sheet.
-- **D-44-3: Trippy brings saves back to the traveller.** Owner direction: a save with no day must be prompted where the day is planned, or saves pile up unused. The prompt counts what is saved and not yet in the plan, so it goes away by itself. Its design is in the mockup, pending approval.
+- **D-44-3: Trippy brings saves back to the traveller.** Owner direction: a save with no day must be prompted where the day is planned, or saves pile up unused. The prompt counts what is saved and not yet in the plan, so it goes away by itself. Its design is D-44-9 and D-44-10.
 - **D-44-4: "Shape my days" is unavailable while a person's AI is paused,** shown in place like every other AI action (D-43-10). No AI-free grouping is built.
 - **D-44-5: the README's "route optimiser" line is reworded in the release that ships Shape,** not before. "Does not silently rearrange an itinerary" stays, because Shape is a reviewed proposal.
 - **D-44-6: the save mark sits in the card heading,** right of the duration or "In trip" chip, as one 44px target. It is not a fifth action in the row under the card: at phone width the four actions use 287 of 305px. The title gives up 32px of width. Putting the mark in the row in place of the report flag was drawn and not chosen.
@@ -440,3 +440,11 @@ From the brief `docs/superpowers/reviews/2026-12-27-trippy-saved-places-brief.md
 - **When people hold different copies of a place that has left the catalogue, the newest copy is shown.** A place reads `listed: false` when any one saver's copy carries `unlisted_at`.
 - **Saving a place that is not `active` is refused with 409 even for someone who already saved it.** Their save is untouched.
 - **Accepted limit: a trip with two cities of the same name in two countries lists saves for the first one only** in its own list, because a trip's destinations are kept one per name everywhere (`mergeDestinationPairs`). Asking for the city with its country returns the other.
+
+**Settled by the W2 build (2026-12-28).** Details the plan left open, not owner rulings:
+
+- **The offline copy of the list is served only when the network fails,** with no 3-second timeout, unlike `/detail` and `/facts`. The list is read again after every save, so a timed-out answer from the cache would put the mark back to how it was before the tap.
+- **A place that has left the catalogue cannot be saved again,** because the server refuses it. The mark on a trip-mate's save of such a place is disabled, and removing your own save of one cannot be undone.
+- **A saved place goes to a day with the city and country of the save,** not of the screen or the day, from the Saved tab and from Plan's Add.
+- **With one place waiting, Plan's block says "Add it here, or see it in Discover."** and its link reads "See it in Saved". The mockup drew only the case of four.
+- **A failed save is told on a line at the foot of the Discovery panel,** outside the list, so no card moves and the line is seen from any row.

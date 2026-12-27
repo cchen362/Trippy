@@ -4,7 +4,7 @@ import GoldRule from '../common/GoldRule.jsx';
 import { dayDisplayLabel } from '../../utils/dayGeo.js';
 
 // D-40-33 (Plan 40 W4): stopCount is the stops the day's timeline shows; a journey's folded legs are not counted.
-export default function DayHeader({ day, dayNumber, onCityOverride, stopCount }) {
+export default function DayHeader({ day, dayNumber, onCityOverride, stopCount, children }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
@@ -104,6 +104,7 @@ export default function DayHeader({ day, dayNumber, onCityOverride, stopCount })
         {' · '}
         {shownStops} {shownStops === 1 ? 'stop' : 'stops'}
       </p>
+      {children}
     </div>
   );
 }

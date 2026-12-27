@@ -49,3 +49,18 @@ describe('Timeline with a journey', () => {
     expect(arrival.compareDocumentPosition(hotel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });
+
+describe('Timeline while a write is running', () => {
+  const show = (day) => render(
+    <MemoryRouter><Timeline day={day} saving days={[day]} onReorder={() => {}} onDelete={() => {}} onUpdate={() => {}} onMove={() => {}} onOpenCopilot={() => {}} mapConfig={null} emptyDay={<p>the empty day</p>} /></MemoryRouter>,
+  );
+
+  it('names the order only when the day has one', () => {
+    show(days[1]);
+    expect(screen.getByText('Saving order...')).toBeInTheDocument();
+    cleanup();
+    show({ id: 'd2', date: '2027-01-25', stops: [] });
+    expect(screen.getByText('the empty day')).toBeInTheDocument();
+    expect(screen.queryByText('Saving order...')).not.toBeInTheDocument();
+  });
+});
