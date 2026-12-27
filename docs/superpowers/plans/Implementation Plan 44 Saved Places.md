@@ -1,6 +1,6 @@
 # Implementation Plan 44 — Saved Places (Phase 1: Save)
 
-**Status:** **WRITTEN 2026-12-28. W0 (the mockup) is COMPLETE and approved by the owner as drawn on 2026-12-28. W1 (the backend) and W2 (the screens) are COMPLETE 2026-12-28, committed locally, not pushed and not deployed. W3 (deploy and the owner's pass) is not started. The one owner question, Q-44-1, was ruled the same day (D-44-12, §3). Nothing is open.**
+**Status:** **WRITTEN 2026-12-28. W0 (the mockup) is COMPLETE and approved by the owner as drawn on 2026-12-28. W1 (the backend) and W2 (the screens) are COMPLETE and were DEPLOYED 2026-12-28 with migration 044 (W3). The owner's production pass is the one thing open. The one owner question, Q-44-1, was ruled the same day (D-44-12, §3). Nothing is open.**
 
 **Origin.** The brief `docs/superpowers/reviews/2026-12-27-trippy-saved-places-brief.md` (read its section 10 first) and the owner's rulings of 2026-12-28, D-44-1 to D-44-12 in `docs/DECISIONS.md`. The owner's direction for the screens: "if I have saved places for the city/destination, there should be a way or design to prompt that… by bringing it to them, or they might just end up with a bunch of saves in different cities."
 
@@ -262,7 +262,12 @@ Saves live outside `getTripDetail` (F-44-12), so by construction they are not in
 
 ### W3 — Deploy and owner pass
 
-**Status:** not started.
+**Status:** DEPLOYED 2026-12-28. The owner's production pass is open; the plan closes when it passes.
+- **Deployed.** `main` at the commit "fix(discovery): show a failed add in the panel; keep generic-only names", which carries W1, W2 and two small Discovery fixes found during W2 (a failed "Add to day" is now told in the panel; a name made only of generic words such as "Old Town" keeps them). The rollback point is the commit before Plan 44, "feat(design): real ticket cuts, one lit card edge, carved form fields, a clear pin mover".
+- **Checked on the server.** A fresh backup was taken first and logged OK. `044_saved_places.sql` is the newest row of `_migrations`; `saved_places` exists and is empty; the integrity check is `ok`; the startup log shows the migration and no error; the health check answers; the saved-places address answers 401 without a session; the public address answers 200.
+- **Checked before the deploy, on the final code.** Backend 1,919 tests and frontend 1,113 tests, none failing; the production build; the map check; a secrets scan of the commits.
+- **Not verified.** Anything on a real phone or with real trip data: that is the owner's pass.
+- **Left open on purpose.** A day whose city and country come from different sources may not show Plan's reminder (`frontend/src/utils/savedPlaces.js`, `savesWaitingForDay`); not reproduced, and it needs a ruling on which country to trust. "The Old Town" and "The City Centre" still count as one name, because both reduce to "the".
 
 **Orchestrator:** Sonnet 5.6 at medium effort; it is the deploy skill and a click-script.
 
