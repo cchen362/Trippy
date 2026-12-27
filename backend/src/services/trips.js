@@ -764,13 +764,18 @@ function reconcileTripScopes(db, tripId, destinationPairs) {
   });
 }
 
-// Internal: the single ordered destination-pair list. Stored scopes first (position
-// order, deduped by canonicalGeoKey), then any day-derived city not already covered.
-// Carries the source scope object (so geo resolution can reach its bounds_json) and the
-// canonicalKey (so geo resolution can match a representative stop coordinate). The public
-// mergeDestinationsWithScopes and buildDestinationsGeo both fold over this one ordered
-// list, which is what guarantees destinationsGeo stays index-aligned with destinations.
-function mergeDestinationPairs(storedScopes, dayDerivedPairs) {
+/**
+ * The single ordered destination-pair list. Stored scopes first (position
+ * order, deduped by canonicalGeoKey), then any day-derived city not already covered.
+ * Carries the source scope object (so geo resolution can reach its bounds_json) and the
+ * canonicalKey (so geo resolution can match a representative stop coordinate).
+ * mergeDestinationsWithScopes and buildDestinationsGeo both fold over this one ordered
+ * list, which is what guarantees destinationsGeo stays index-aligned with destinations.
+ * Saved places reads it directly because each city here keeps its own country, an
+ * alignment mergeDestinationsWithScopes' two arrays lose.
+ * @returns {Array<{city: string, countryCode: string|null, canonicalKey: string, scope: object|null}>}
+ */
+export function mergeDestinationPairs(storedScopes, dayDerivedPairs) {
   const seenKeys = new Set();
   const pairs = [];
   for (const scope of storedScopes || []) {

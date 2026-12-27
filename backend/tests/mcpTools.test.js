@@ -7,8 +7,10 @@ import { Client } from '@modelcontextprotocol/client';
 import { initDb, getDb } from '../src/db/database.js';
 import { runMigrations } from '../src/db/migrations.js';
 import * as authService from '../src/services/auth.js';
-import { createTrip } from '../src/services/trips.js';
+import { createTrip, getTripDetail } from '../src/services/trips.js';
 import { createBooking } from '../src/services/bookings.js';
+import { getOrCreateDestination, insertPlaces } from '../src/db/discoveryCatalogue.js';
+import { savePlace, listSavedPlaces } from '../src/services/savedPlaces.js';
 import { inviteCollaborator } from '../src/services/collaboration.js';
 import { createToken } from '../src/services/integrationTokens.js';
 import { createTrippyMcpServer } from '../src/services/mcp/server.js';
@@ -234,6 +236,40 @@ describe('get_trip', () => {
       expect(result.structuredContent.bookings[0].title).toBe('Hotel Stay');
       expect(result.structuredContent.journeys).toEqual([]);
       expectTextMirrorsStructured(result);
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  });
+
+  // Plan 44 §2.8: saves live outside getTripDetail, so neither it nor get_trip carries one.
+  it('holds no saved place, although the trip has one', async () => {
+    const created = await createTrip(owner.id, {
+      title: 'Saves Trip', startDate: '2099-05-01', endDate: '2099-05-02',
+      destinations: [{ city: 'Kyoto', countryCode: 'JP' }],
+    });
+    const tripId = created.trip.id;
+    const destination = getOrCreateDestination(getDb(), { cityKey: 'kyoto', countryCode: 'JP', displayName: 'Kyoto' });
+    const [place] = insertPlaces(getDb(), destination.id, [
+      { category: 'essentials', name: 'MARK_SAVED_NAME', description: 'MARK_SAVED_TEXT' },
+    ], 0);
+    savePlace(tripId, owner.id, place.id);
+    expect(listSavedPlaces(tripId, owner.id).map((entry) => entry.place.name)).toEqual(['MARK_SAVED_NAME']);
+
+    const { client, server } = await connectClient(authInfoFor(owner.id, ['trips:read']));
+    try {
+      const result = await client.callTool({
+        name: 'get_trip', arguments: { tripId, include: ['days', 'bookings', 'stops'] },
+      });
+      expect(result.structuredContent.trip.id).toBe(tripId);
+      for (const text of [
+        result.content.map((part) => part.text).join('\n'),
+        JSON.stringify(result.structuredContent),
+        JSON.stringify(getTripDetail(tripId, owner.id)),
+      ]) {
+        expect(text).not.toContain('MARK_SAVED');
+        expect(text).not.toMatch(/savedBy|savedPlaces/);
+      }
     } finally {
       await client.close();
       await server.close();

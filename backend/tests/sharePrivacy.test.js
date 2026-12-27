@@ -186,6 +186,14 @@ async function seedTrip() {
   db.prepare("INSERT INTO copilot_messages (trip_id, user_id, role, content) VALUES (?, ?, 'user', ?)")
     .run(trip.id, owner.id, M('COPILOT'));
 
+  // D-44-1 (Plan 44): a save is open to the trip's people, never to a stranger with the share link.
+  db.prepare(`
+    INSERT INTO saved_places (user_id, city_key, country_code, city_name, normalized_name, name, local_name,
+      aliases_json, category, description, why_go, estimated_duration, opening_hours, provenance, copied_at, created_at)
+    VALUES (?, 'london', 'GB', 'London', ?, ?, ?, ?, 'essentials', ?, ?, ?, ?, 'pending', ?, ?)
+  `).run(owner.id, M('SAVEDKEY'), M('SAVEDNAME'), M('SAVEDLOCAL'), JSON.stringify([M('SAVEDALIAS')]), M('SAVEDTEXT'),
+    M('SAVEDWHY'), M('SAVEDDURATION'), M('SAVEDHOURS'), '2099-01-01T00:00:00.000Z', '2099-01-01T00:00:00.000Z');
+
   const { token } = createShareLink(owner.id, trip.id);
   return { trip, token, leg1, leg2, back, hotel, train, place };
 }
@@ -219,6 +227,10 @@ describe('by value: no private text reaches the public response', () => {
       stops: getDb().prepare('SELECT note FROM stops WHERE day_id IN (SELECT id FROM days WHERE trip_id = ?)').all(trip.id),
     });
     for (const marker of Object.values(DETAIL_MARKERS)) expect(stored).toContain(marker);
+    const savedRows = JSON.stringify(getDb().prepare("SELECT * FROM saved_places WHERE city_key = 'london'").all());
+    for (const name of ['KEY', 'NAME', 'LOCAL', 'ALIAS', 'TEXT', 'WHY', 'DURATION', 'HOURS']) {
+      expect(savedRows).toContain(M(`SAVED${name}`));
+    }
     expect(stored).toContain(M('CONFREF'));
     expect(stored).toContain(M('PAX'));
     expect(stopOf(hotel.id).note).toContain(M('HOTELREF'));

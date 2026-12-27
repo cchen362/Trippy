@@ -21,6 +21,7 @@ import {
 } from '../db/discoveryCatalogue.js';
 import { rankPlaces, orderCategories, buildFitLine } from '../services/discoveryRank.js';
 import { groupAdjacentNearMatches } from '../services/discoveryAdjacency.js';
+import { cataloguePlaceFields } from '../services/discoveryPlaceWire.js';
 import { canonicalGeoKey } from '../utils/geoIdentity.js';
 
 const router = Router();
@@ -29,28 +30,14 @@ router.use(requireAuth);
 
 // Serializes a stored discovery_places row back into the wire item shape old
 // and new clients both understand, plus the new Wave 3 additive fields.
-// lat/lng are only surfaced for verified rows (real resolver coordinates) —
-// unverified/pending rows still get null/null, replacing the previous
-// blanket-null behavior that predated verification.
+// cataloguePlaceFields surfaces lat/lng for verified rows only.
 function serializePlaceRow(row, prefs) {
   return {
     id: row.id,
-    name: row.name,
-    description: row.description,
+    ...cataloguePlaceFields(row),
     whyItFits: row.why_go,
-    estimatedDuration: row.estimated_duration,
-    openingHours: row.opening_hours,
-    localName: row.local_name,
-    aliases: JSON.parse(row.aliases_json || '[]'),
-    photoQuery: row.photo_query || null,
-    sceneType: row.scene_type || null,
-    lat: row.provenance === 'verified' ? row.lat : null,
-    lng: row.provenance === 'verified' ? row.lng : null,
     generatedAt: row.generated_at,
-    whyGo: row.why_go,
-    provenance: row.provenance,
     batch: row.batch,
-    placeRef: row.provider_place_id,
     fitLine: buildFitLine(row, prefs),
   };
 }

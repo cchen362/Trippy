@@ -1,6 +1,6 @@
 # Implementation Plan 44 — Saved Places (Phase 1: Save)
 
-**Status:** **WRITTEN 2026-12-28. W0 (the mockup) is COMPLETE and approved by the owner as drawn on 2026-12-28. W1 to W3 are not started. The one owner question, Q-44-1, was ruled the same day (D-44-12, §3). Nothing is open.** No product code exists yet.
+**Status:** **WRITTEN 2026-12-28. W0 (the mockup) is COMPLETE and approved by the owner as drawn on 2026-12-28. W1 (the backend) is COMPLETE 2026-12-28, committed locally and not deployed. W2 and W3 are not started. The one owner question, Q-44-1, was ruled the same day (D-44-12, §3). Nothing is open.** No screen exists yet.
 
 **Origin.** The brief `docs/superpowers/reviews/2026-12-27-trippy-saved-places-brief.md` (read its section 10 first) and the owner's rulings of 2026-12-28, D-44-1 to D-44-12 in `docs/DECISIONS.md`. The owner's direction for the screens: "if I have saved places for the city/destination, there should be a way or design to prompt that… by bringing it to them, or they might just end up with a bunch of saves in different cities."
 
@@ -223,7 +223,11 @@ Saves live outside `getTripDetail` (F-44-12), so by construction they are not in
 
 ### W1 — The store and its API (backend)
 
-**Status:** not started.
+**Status:** COMPLETE 2026-12-28, not pushed and not deployed (W3).
+- **Verified.** The backend suite passes (1,893 passed, 7 skipped). Migration 044 was applied to a copy of the production backup of 2026-12-27: it was the only one applied, the 29 existing tables beside `_migrations` kept their row counts and contents, integrity and foreign-key checks were clean, and a second run applied nothing. On a running server with invented users, two people on a trip saw each other's saves with both names, a third person got 404 on all three requests, and a save kept its fields after its catalogue row was archived, then reported, then its destination deleted. All of that ran with AI paused.
+- **Not verified.** Nothing in a browser: there is no screen until W2.
+- **Added to the file list of §7.** `backend/src/services/discoveryPlaceWire.js` holds the wire shape Discovery and saves share, so `routes/discovery.js` now reads it from there with the same output. `mergeDestinationPairs` in `services/trips.js` is exported, because it alone keeps each city with its own country.
+- **For W2.** A `POST` answers 201 for a new save and 200 for one already there; `DELETE` answers with the entry without the viewer, whose `savedBy` may be empty. Leave `countryCode` out when there is none: an empty value is a 400. What else the build settled is in `docs/DECISIONS.md`.
 
 **Orchestrator:** Opus 5.6 at high effort, because the list rule decides who sees whose saves and has to be traced by hand against §2.3, and the copy-on-read rule writes inside a read. One Sonnet 5.6 subagent writes the backend and its tests. No frontend file changes.
 
