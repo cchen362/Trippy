@@ -450,3 +450,15 @@ From the brief `docs/superpowers/reviews/2026-12-27-trippy-saved-places-brief.md
 - **A failed save is told on a line at the foot of the Discovery panel,** outside the list, so no card moves and the line is seen from any row.
 - **A failed add in Discovery is told on that same line, never on the page banner,** which the panel covers. `PlanTab` gives the panel its own `useStops` instance without `onError`, and tells the page banner only when the panel that asked was closed before the add failed.
 - **A name made only of generic words keeps them** ("Old Town" is `old town`, not empty), in both copies of `normalizeName`. No stored value was recomputed. Accepted cost: a city whose catalogue already holds such a place under the empty name can gain a second row of it at a later generation, because the new name no longer matches the stored one.
+
+## Plan 45 — MCP connector refinement (owner rulings 2026-12-29)
+
+Binding on Plan 45 (`docs/superpowers/plans/Implementation Plan 45 MCP Connector Refinement.md`). Ruled after a review that drove the owner's assistant through six real scenarios. Nothing is built yet, so no code carries these markers; each wave stamps its own.
+
+- **D-45-1: a booking can be changed over MCP, in place.** Delete-and-re-add lost an arrival time in a real run, and applying the delete first lost the booking.
+- **D-45-2: a trip can be created with no booking, and its title, dates and destinations changed, over MCP.**
+- **D-45-3: an assistant can read saved places,** as an opt-in section of `get_trip`. This amends Plan 44's "not in MCP `get_trip`" for that section only. Saves still never enter `getTripDetail`, `/detail`, the public share, the co-pilot or a fingerprint.
+- **D-45-4: an assistant can read costs and open repayments.** Read only: costs are still added and settled in the app, and a booking still accepts no `cost` field.
+- **D-45-5: MCP preview and result sentences are written for a person,** with dates in words and issues in sentences. The structured result keeps every code and ISO time. D-29-2 (the sentence names every issue) stands.
+- **D-45-6: no companion skill.** Guidance every client needs goes in the server's `instructions` and tool annotations, stated as facts (D-29-4). The review found no failure a skill would have prevented.
+- **Open:** Q-45-1 (document conditions over MCP, which would amend D-37-7 for one opt-in section), Q-45-2 (shortening a trip over days with stops), Q-45-3 (OAuth as Plan 46; D-28-1 stands until ruled).
