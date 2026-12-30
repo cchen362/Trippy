@@ -1,0 +1,238 @@
+{
+  "id": "nights-hokkaido-japanese",
+  "description": "Japanese plan: a two-night hotel, an undecided night, a reserved ryokan with no name, a night bus",
+  "tags": [
+    "nights",
+    "japanese",
+    "train",
+    "hotel-stay"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/nights-hokkaido-japanese.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-09-06",
+      "endDate": "2027-09-12",
+      "dayCount": 7,
+      "destinations": [
+        {
+          "city": [
+            "札幌",
+            "Sapporo"
+          ],
+          "countryCode": "JP"
+        },
+        {
+          "city": [
+            "旭川",
+            "Asahikawa"
+          ],
+          "countryCode": "JP"
+        },
+        {
+          "city": [
+            "登別",
+            "Noboribetsu"
+          ],
+          "countryCode": "JP"
+        },
+        {
+          "city": [
+            "函館",
+            "Hakodate"
+          ],
+          "countryCode": "JP"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "hotel",
+        "name": [
+          "JRタワーホテル日航札幌",
+          "JR Tower Hotel Nikko Sapporo"
+        ],
+        "startDate": "2027-09-06",
+        "endDate": "2027-09-08",
+        "startDay": 1,
+        "endDay": 3,
+        "confirmationRef": null,
+        "assumed": false,
+        "stayCase": true
+      },
+      {
+        "type": "hotel",
+        "name": [
+          "温泉旅館",
+          "旅館",
+          "登別の温泉旅館",
+          "登別"
+        ],
+        "startDate": "2027-09-09",
+        "endDate": "2027-09-10",
+        "startDay": 4,
+        "endDay": 5,
+        "confirmationRef": "DEMO01",
+        "assumed": true,
+        "stayCase": true
+      },
+      {
+        "type": "train",
+        "startDatetime": "2027-09-10T12:35",
+        "endDatetime": null,
+        "origin": [
+          "登別",
+          "Noboribetsu"
+        ],
+        "destination": [
+          "函館",
+          "Hakodate"
+        ],
+        "number": null,
+        "confirmationRef": null
+      },
+      {
+        "type": "hotel",
+        "name": [
+          "ラビスタ函館ベイ",
+          "La Vista Hakodate Bay"
+        ],
+        "startDate": "2027-09-10",
+        "endDate": "2027-09-11",
+        "startDay": 5,
+        "endDay": 6,
+        "confirmationRef": null,
+        "assumed": true,
+        "stayCase": true
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-09-06",
+        "places": [
+          {
+            "name": [
+              "大通公園",
+              "Odori Park"
+            ],
+            "time": "",
+            "city": "札幌"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-09-07",
+        "places": [
+          {
+            "name": [
+              "北海道大学植物園",
+              "Hokkaido University Botanic Garden"
+            ],
+            "time": "",
+            "city": "札幌"
+          },
+          {
+            "name": [
+              "小樽",
+              "Otaru"
+            ],
+            "time": "",
+            "city": "小樽"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-09-08",
+        "places": [
+          {
+            "name": [
+              "旭山動物園",
+              "Asahiyama Zoo"
+            ],
+            "time": "",
+            "city": "旭川"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-09-09",
+        "places": [
+          {
+            "name": [
+              "青い池",
+              "美瑛の青い池",
+              "Blue Pond"
+            ],
+            "time": "",
+            "city": "美瑛"
+          }
+        ]
+      },
+      {
+        "day": 5,
+        "date": "2027-09-10",
+        "places": [
+          {
+            "name": [
+              "地獄谷",
+              "Jigokudani"
+            ],
+            "time": "",
+            "city": "登別"
+          }
+        ]
+      },
+      {
+        "day": 6,
+        "date": "2027-09-11",
+        "places": [
+          {
+            "name": [
+              "函館朝市",
+              "Hakodate Morning Market"
+            ],
+            "time": "",
+            "city": "函館"
+          },
+          {
+            "name": [
+              "五稜郭",
+              "Goryokaku"
+            ],
+            "time": "",
+            "city": "函館"
+          }
+        ]
+      },
+      {
+        "day": 7,
+        "date": "2027-09-12",
+        "places": []
+      }
+    ],
+    "undated": [],
+    "allowed": [],
+    "mustNotBeStays": [],
+    "unnamedNights": [
+      "旭川",
+      "Asahikawa",
+      "夜行バス"
+    ],
+    "untimedJourneys": [
+      "小樽",
+      "旭川",
+      "札幌",
+      "帰宅"
+    ]
+  }
+}

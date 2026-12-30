@@ -129,7 +129,9 @@ function pairBookings(expected, actual) {
   for (const e of expected) {
     const candidates = [...free].filter((a) => a.type === e.type);
     const a = isStay(e)
-      ? candidates.find((c) => nearName(e.name, c.title) || nearName(e.name, c.details.localName ?? ''))
+      // A reserved stay may have no name ("our flat, booked"), so its reference is tried first.
+      ? candidates.find((c) => e.confirmationRef && c.confirmationRef === e.confirmationRef)
+        ?? candidates.find((c) => nearName(e.name, c.title) || nearName(e.name, c.details.localName ?? ''))
       : candidates.find((c) => e.number && numberOf(c) && sameNumber(e, c))
         ?? candidates.find((c) => endMatches(e.origin, c, 'origin') && endMatches(e.destination, c, 'destination'));
     if (!a) { missed.push(e); continue; }
@@ -173,7 +175,9 @@ export function scoreRecord(record) {
   if (out && !kindRight) failures.push(`answered ${out.kind}`);
   if (out?.kindsDisagree) failures.push('the two calls disagree on whether this is a plan');
 
-  const wantedPlaces = flatten(expected.days, expected.undated);
+  // The bookings-only profile never asks for places, so none is wanted of it.
+  const readsPlaces = record.profile !== 'bookings-only';
+  const wantedPlaces = readsPlaces ? flatten(expected.days, expected.undated) : [];
   const gotPlaces = out ? flatten(out.days, out.undated) : [];
   const { pairs, missing, extra } = pairPlaces(wantedPlaces, gotPlaces);
   const rightDay = pairs.filter((p) => p.e.home === p.a.home);

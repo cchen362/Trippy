@@ -30,8 +30,9 @@ import { config } from '../../src/config.js';
 import { assertAiAllowed } from '../../src/services/aiAccess.js';
 
 const WORKLOAD = 'plan';
-// W0's $10 was ruled with the plan; $8.09 of it was spent. The owner added about $3 for the second pass (Q-47-3).
-const PLAN_BUDGET_USD = 11;
+// W0's $10 was ruled with the plan; $8.09 of it was spent. The owner added about $3 for the
+// second pass (D-47-12; $2.55 spent) and about $2 for the third (D-47-13; $1.94 spent).
+const PLAN_BUDGET_USD = 12.8;
 // Above the dearest single plan measured ($0.134, 14 days and 79 places).
 const ITEM_RESERVE_USD = 0.15;
 const DIR = join(FIXTURES_DIR, WORKLOAD);

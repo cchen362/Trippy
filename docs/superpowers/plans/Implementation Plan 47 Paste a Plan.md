@@ -1,6 +1,6 @@
 # Implementation Plan 47 — Paste a Plan
 
-**Status:** **APPROVED 2026-12-31. W0 MEASURED 2026-12-31, with a second pass the same day; waiting for one owner ruling (Q-47-4, §4). Nothing in the product is built.** The owner ruled Q-47-3 "fix it first" (D-47-12): the reader no longer takes a town travelled to for a place, bar one row in 54 reads. The new test plans showed a second fault: a night in a town with no hotel named comes back as a hotel booking ("W0 second pass", §5). The owner ruled the scope and D-47-1 to D-47-11 on 2026-12-31 (§3). W1 has not started.
+**Status:** **APPROVED 2026-12-31. W0 COMPLETE 2026-12-31 after three passes: GO for W1, not started. Nothing in the product is built.** Two faults were found and ruled on: a night with no hotel named is no longer a booking (D-47-13, closed), and a town only travelled to is mostly no longer a place (D-47-12; terse notes still bring it back, and W1 closes that with the town slept in, §5 W1). One gate, "no place is added", is therefore still missed. The owner ruled the scope and D-47-1 to D-47-11 on 2026-12-31 (§3). No owner question is open (§4).
 
 **Origin.** The session that scoped sign-in for the connector (Plan 46, shelved by the owner 2026-12-31) ended on a different way to lower the barrier for a friend trying Trippy: plan the trip in the assistant they already use, copy the result, paste it into Trippy. No connection, no token.
 
@@ -76,7 +76,7 @@ A place carries two names (F-47-9): `name`, the place itself, which is what the 
 
 One call is preferred over two, because telling a stay from a meal at a hotel needs the whole plan. W0 decides: if the joined schema will not compile inside the D-34-5 budget, the bookings stay on `extractBookings` and a second call reads the places, both on the same input.
 
-**2.2 What counts as a booking (D-47-2).** A flight, train, bus or ferry the plan gives a time or number for. A hotel the plan has the traveller staying at ("check-in", "staying at", "hotel:"), whether or not a reference is printed. A stay runs to the next stay's first night, or to the trip's end when the plan names no other. A stay the reader worked out this way is marked assumed and says which line it came from. A meal, tea, bar or spa at a hotel is a place. A restaurant reservation is a place with a time.
+**2.2 What counts as a booking (D-47-2).** A flight, train, bus or ferry the plan gives a time or number for. A hotel the plan names and has the traveller staying at ("check-in", "staying at", "hotel:"), whether or not a reference is printed, or lodging it shows as already reserved (D-47-13). A stay runs to the day the traveller next sleeps somewhere else, booked or not, or to the trip's end. A stay the reader worked out this way is marked assumed and says which line it came from. A meal, tea, bar or spa at a hotel is a place. A restaurant reservation is a place with a time.
 
 **2.3 Review.** The existing two steps of New Trip become: paste, then review. Review shows the trip form (as today), the bookings (today's cards), the plan day by day, and "Saved for later". Every item can be removed before saving; a booking can be edited as today. Each place shows whether Trippy found it on the map; that check fills in row by row after the screen opens, through `previewStopLocation`. A place with no pin is kept and says so (D-47-5). With no dates in the plan, the form's start date is empty and required, and the days are laid from it.
 
@@ -108,19 +108,15 @@ The screen's layout is not designed here. W3 starts with a mockup the owner appr
 - **D-47-10: the review screen is approved as a mockup before it is built** (was Q-47-1). W3 starts with it.
 - **D-47-11: a pasted save shows to everyone on the trip, with the saver's name,** the same rule as every other save (D-44-1; was Q-47-2).
 - **D-47-12: a town the traveller only travels to is not a place** (was Q-47-3, ruled "fix it first"). A town they visit and leave again the same day is one. The reader's rule was changed and measured on new plans before W1.
+- **D-47-13: a night with no named place to stay is not a booking** (was Q-47-4, ruled "no booking"). A stay is a booking when the plan names the lodging or shows it as already reserved ("our flat, booked, ref DEMO01"). A flight, train, bus or ferry needs a clock time or a service number. The night is used for the day's city instead.
 
-W2 and W3 stamp D-47-2, D-47-3 and D-47-5 in the code they govern and add the Plan 44 amendment to `docs/DECISIONS.md`.
+W1 stamps D-47-12 and D-47-13, and W2 and W3 stamp D-47-2, D-47-3 and D-47-5, in the code they govern and add the Plan 44 amendment to `docs/DECISIONS.md`.
 
 ---
 
 ## 4. Owner questions
 
-**Q-47-4 (open): a night with no hotel named. What does Trippy make of it?** A plan can say where you sleep without saying at which hotel: "We sleep in Tekapo", "last two nights in Málaga, not booked yet". Today the reader makes a hotel booking called "Stay in Tekapo". You would open a new trip and see four hotel bookings you never made.
-
-- **(a) No booking without a named place to stay (recommended).** The nights are not lost: W1 uses the town to set each day's city, which is what they are good for. A flight, train, bus or ferry likewise needs a time or a number, a rule the reader already has and broke on one plan. Measured again before anything is built, about $2.
-- **(b) Keep it as a stay to fill in.** The review shows "Tekapo, 1 night, no hotel yet" as a reminder. It needs its own look, so that it never reads as something booked, in the review and in Logistics afterwards. More work in W3.
-
-Q-47-3 was answered on 2026-12-31 and is D-47-12. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
+None open. Q-47-4 was answered on 2026-12-31 and is D-47-13. Q-47-3 was answered on 2026-12-31 and is D-47-12. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
 
 ---
 
@@ -207,7 +203,7 @@ W0 spent **$8.09** of $10, against the $6 to $7 estimated before the first run. 
 | The six new plans: rows added | not run | 1 ("You'll reach Piran in time for sunset", 1 read of 3) |
 | Places kept, right day | 1,047 of 1,047 | 703 of 703 |
 
-The messy and the new plans ran three times, the orderly ones once. One messy read lost its connection and was not repeated. The gate is still missed by that one row; the review can remove it, and no more rules are proposed for it.
+The messy and the new plans ran three times, the orderly ones once. One messy read lost its connection and was not repeated. The gate is still missed by that one row (the third pass found more).
 
 **The second fault: a night with no hotel named becomes a hotel booking.** It is not caused by the new rule: on `messy-stays-at-the-end`, eight reads with the old wording and eight with the new gave one each. The first 25 plans held hardly any such nights, so the pass on "no booking invented" above was luck. The new plans hold many:
 
@@ -220,17 +216,33 @@ The messy and the new plans ran three times, the orderly ones once. One messy re
 | `towns-yunnan-chinese` | Kunming and Dali; Lijiang | 3 of 3; 1 of 3 |
 | `messy-stays-at-the-end` | Málaga, "not booked yet" | 2 of 3 |
 
-That is Q-47-4. Every real booking in these plans was still found and right. One smaller thing for W1: the city a traveller lands in and leaves at once (Athens, Christchurch) is listed among the trip's destinations.
+That was Q-47-4, now D-47-13. Every real booking in these plans was still found and right. One smaller thing for W1: the city a traveller lands in and leaves at once (Athens, Christchurch) is listed among the trip's destinations.
 
-The second pass cost $2.55, inside the "about $3" the owner agreed to. Plan 47 has spent $10.64 on measuring.
+The second pass cost $2.55, inside the "about $3" the owner agreed to. Plan 47 had then spent $10.64 on measuring.
 
-**Material:** 31 plans (19 orderly, 6 messy, 6 about towns), six of them also as screenshots and PDFs, four as Word and Excel files for W4, all in `backend/scripts/modelEval/fixtures/plan/`. The commands are in that harness's README. The run files are under the git-ignored `backend/data/model-eval/runs/plan/`.
+**W0 third pass (2026-12-31, D-47-13).** The ruling is applied by code, not by the reader's judgement. Better wording alone was tried first: it cleared New Zealand, Mexico, Yunnan and Málaga, but "Three nights on Naxos" still came back as a booking. So the reader now states two facts about each stay, the lodging's name as printed and whether it is already reserved, and `keepsBooking()` decides. A named stay with no check-out now ends when the traveller next sleeps anywhere else, booked or not. This was frozen before four new plans were read (`nights-*`: named, unnamed, and reserved but unnamed).
+
+| On the final version | Result |
+|---|---|
+| Nights with no hotel named that became bookings | **0**, in 49 reads of 35 plans (32 such bookings in 18 reads before) |
+| Real bookings kept | 108 of 108, one with its departure station left blank because the plan does not print it |
+| The new plans' stays: found, right first and last day | 36 of 36, 15 of them ended by an unnamed night |
+| Reserved stays with no name kept | 12 of 12 |
+
+In those 49 reads the code check never had to drop anything: having to give the name was enough. It stays as the guarantee. The four new plans were read three times on both halves; the other 31 were read on the bookings half only, the town plans twice and the rest once.
+
+**The travelled-to town is not closed.** `nights-norway-loose-notes` brought it back: "bus to flåm" in 3 reads of 3, "boat to balestrand" in 2 of 3. Since D-47-12's rule that is 7 extra rows in 84 reads (Flåm 3, Balestrand 2, Piran 2), always one short travel line in terse or headed plans. Every wanted place was still kept (327 of 327 in this pass). More wording is not proposed. W1 needs the town slept in for each day anyway, to set the day's city, and code can use it the same way as here: a place that is only the name of the town slept in is not a stop. That covers Balestrand and Piran, and Granada, Málaga and Rouen from the first pass. It does not cover Flåm, a change of trains.
+
+The third pass cost $1.94, of the "about $2" the owner agreed to. Plan 47 has spent $12.58 on measuring.
+
+**Material:** 35 plans (19 orderly, 6 messy, 6 about towns, 4 about nights), six of them also as screenshots and PDFs, four as Word and Excel files for W4, all in `backend/scripts/modelEval/fixtures/plan/`. The commands are in that harness's README. The run files are under the git-ignored `backend/data/model-eval/runs/plan/`.
 
 ### W1 — The reader and the save (backend)
 
 **Orchestrator:** Opus 5.6 at high effort, coding it itself. One writer: the reader's contract, the rules profile and the one-transaction save are tightly joined, and the region lock and the D-34 rules leave no room for a near miss.
 
-- `readPlan`, its schema, prompt and profile as W0 settled them; the D-34 tests extended to the new schema; `tests/aiRegionLock.test.js`.
+- First, the last piece of the reader: each day carries the town slept in (`""` when the plan does not say). It sets the day's city, and a place that is only that town's name is dropped by code (D-47-12, W0 third pass). Measured on the `towns-*`, `nights-*` and `messy-*` plans and on new ones before the rest is built; about $2.
+- `readPlan`, two calls, its schema, prompt, profile and `keepsBooking()` as W0 settled them (D-47-13, F-47-17); the D-34 tests extended to the new schema; `tests/aiRegionLock.test.js`.
 - The import artifact stores the read plan; the reuse of an identical upload still makes no model call.
 - The rules profile for a reviewed plan in `itineraryOps.js`.
 - The save: lookups with progress, then one transaction for trip, bookings and stops. Saves join in W2.

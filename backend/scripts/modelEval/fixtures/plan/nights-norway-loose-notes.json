@@ -1,0 +1,240 @@
+{
+  "id": "nights-norway-loose-notes",
+  "description": "Loose lower-case notes: night train, a paid flat with no name, a couch, untimed boats",
+  "tags": [
+    "nights",
+    "notes",
+    "train",
+    "hotel-stay"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/nights-norway-loose-notes.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-06-01",
+      "endDate": "2027-06-07",
+      "dayCount": 7,
+      "destinations": [
+        {
+          "city": [
+            "Oslo"
+          ],
+          "countryCode": "NO"
+        },
+        {
+          "city": [
+            "Bergen"
+          ],
+          "countryCode": "NO"
+        },
+        {
+          "city": [
+            "Balestrand"
+          ],
+          "countryCode": "NO"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "hotel",
+        "name": [
+          "thon hotel opera",
+          "Thon Hotel Opera"
+        ],
+        "startDate": "2027-06-01",
+        "endDate": "2027-06-02",
+        "startDay": 1,
+        "endDay": 2,
+        "confirmationRef": null,
+        "assumed": true,
+        "stayCase": true
+      },
+      {
+        "type": "train",
+        "startDatetime": "2027-06-02T23:25",
+        "endDatetime": "2027-06-03T07:00",
+        "origin": [
+          "Oslo"
+        ],
+        "destination": [
+          "Bergen"
+        ],
+        "number": null,
+        "confirmationRef": null
+      },
+      {
+        "type": "hotel",
+        "name": [
+          "flat in bergen",
+          "flat",
+          "Bergen"
+        ],
+        "startDate": "2027-06-03",
+        "endDate": "2027-06-05",
+        "startDay": 3,
+        "endDay": 5,
+        "confirmationRef": "DEMO01",
+        "assumed": false,
+        "stayCase": true
+      },
+      {
+        "type": "hotel",
+        "name": [
+          "kviknes hotel",
+          "Kviknes Hotel",
+          "Kviknes"
+        ],
+        "startDate": "2027-06-05",
+        "endDate": "2027-06-06",
+        "startDay": 5,
+        "endDay": 6,
+        "confirmationRef": null,
+        "assumed": true,
+        "stayCase": true
+      },
+      {
+        "type": "train",
+        "startDatetime": "2027-06-06T15:35",
+        "endDatetime": null,
+        "origin": [
+          "flåm",
+          "Flåm"
+        ],
+        "destination": [
+          "myrdal",
+          "Myrdal"
+        ],
+        "number": null,
+        "confirmationRef": null
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-06-01",
+        "places": []
+      },
+      {
+        "day": 2,
+        "date": "2027-06-02",
+        "places": [
+          {
+            "name": [
+              "vigeland park",
+              "Vigeland Park"
+            ],
+            "time": "",
+            "city": "Oslo"
+          },
+          {
+            "name": [
+              "akershus fortress",
+              "Akershus Fortress"
+            ],
+            "time": "",
+            "city": "Oslo"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-06-03",
+        "places": [
+          {
+            "name": [
+              "bryggen",
+              "Bryggen"
+            ],
+            "time": "",
+            "city": "Bergen"
+          },
+          {
+            "name": [
+              "mount fløyen",
+              "Mount Fløyen",
+              "Fløyen"
+            ],
+            "time": "",
+            "city": "Bergen"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-06-04",
+        "places": [
+          {
+            "name": [
+              "voss",
+              "Voss"
+            ],
+            "time": "",
+            "city": "Voss"
+          }
+        ]
+      },
+      {
+        "day": 5,
+        "date": "2027-06-05",
+        "places": [
+          {
+            "name": [
+              "fish market",
+              "Bergen Fish Market"
+            ],
+            "time": "",
+            "city": "Bergen"
+          },
+          {
+            "name": [
+              "st olaf's church",
+              "St Olaf's Church"
+            ],
+            "time": "",
+            "city": "Balestrand"
+          }
+        ]
+      },
+      {
+        "day": 6,
+        "date": "2027-06-06",
+        "places": [
+          {
+            "name": [
+              "stegastein viewpoint",
+              "Stegastein"
+            ],
+            "time": "",
+            "city": "Aurland"
+          }
+        ]
+      },
+      {
+        "day": 7,
+        "date": "2027-06-07",
+        "places": []
+      }
+    ],
+    "undated": [],
+    "allowed": [],
+    "mustNotBeStays": [],
+    "unnamedNights": [
+      "night train",
+      "couch"
+    ],
+    "untimedJourneys": [
+      "voss",
+      "balestrand",
+      "flåm",
+      "oslo",
+      "home"
+    ]
+  }
+}

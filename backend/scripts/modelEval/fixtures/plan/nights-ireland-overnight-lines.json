@@ -1,0 +1,237 @@
+{
+  "id": "nights-ireland-overnight-lines",
+  "description": "Assistant plan with an Overnight line per day: named, reserved-unnamed and unnamed nights",
+  "tags": [
+    "nights",
+    "chatty",
+    "train",
+    "hotel-stay"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/nights-ireland-overnight-lines.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-07-05",
+      "endDate": "2027-07-10",
+      "dayCount": 6,
+      "destinations": [
+        {
+          "city": [
+            "Dublin"
+          ],
+          "countryCode": "IE"
+        },
+        {
+          "city": [
+            "Kilkenny"
+          ],
+          "countryCode": "IE"
+        },
+        {
+          "city": [
+            "Cork"
+          ],
+          "countryCode": "IE"
+        },
+        {
+          "city": [
+            "Killarney"
+          ],
+          "countryCode": "IE"
+        },
+        {
+          "city": [
+            "Dingle"
+          ],
+          "countryCode": "IE"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "hotel",
+        "name": [
+          "The Shelbourne",
+          "Shelbourne Hotel",
+          "Shelbourne"
+        ],
+        "startDate": "2027-07-05",
+        "endDate": "2027-07-06",
+        "startDay": 1,
+        "endDay": 2,
+        "confirmationRef": null,
+        "assumed": true,
+        "stayCase": true
+      },
+      {
+        "type": "hotel",
+        "name": [
+          "Hayfield Manor"
+        ],
+        "startDate": "2027-07-07",
+        "endDate": "2027-07-08",
+        "startDay": 3,
+        "endDay": 4,
+        "confirmationRef": null,
+        "assumed": true,
+        "stayCase": true
+      },
+      {
+        "type": "hotel",
+        "name": [
+          "B&B in Killarney",
+          "B&B",
+          "your B&B in Killarney",
+          "Killarney"
+        ],
+        "startDate": "2027-07-08",
+        "endDate": "2027-07-09",
+        "startDay": 4,
+        "endDay": 5,
+        "confirmationRef": "DEMO01",
+        "assumed": true,
+        "stayCase": true
+      },
+      {
+        "type": "train",
+        "startDatetime": "2027-07-10T15:05",
+        "endDatetime": null,
+        "origin": [
+          "Tralee"
+        ],
+        "destination": [
+          "Dublin"
+        ],
+        "number": null,
+        "confirmationRef": null
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-07-05",
+        "places": [
+          {
+            "name": [
+              "Trinity College"
+            ],
+            "time": "",
+            "city": "Dublin"
+          },
+          {
+            "name": [
+              "Kilmainham Gaol"
+            ],
+            "time": "",
+            "city": "Dublin"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-07-06",
+        "places": [
+          {
+            "name": [
+              "Kilkenny Castle"
+            ],
+            "time": "",
+            "city": "Kilkenny"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-07-07",
+        "places": [
+          {
+            "name": [
+              "Rock of Cashel"
+            ],
+            "time": "",
+            "city": "Cashel"
+          },
+          {
+            "name": [
+              "English Market"
+            ],
+            "time": "",
+            "city": "Cork"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-07-08",
+        "places": [
+          {
+            "name": [
+              "Cobh"
+            ],
+            "time": "",
+            "city": "Cobh"
+          },
+          {
+            "name": [
+              "Blarney Castle"
+            ],
+            "time": "",
+            "city": "Blarney"
+          }
+        ]
+      },
+      {
+        "day": 5,
+        "date": "2027-07-09",
+        "places": [
+          {
+            "name": [
+              "Muckross House"
+            ],
+            "time": "",
+            "city": "Killarney"
+          },
+          {
+            "name": [
+              "Adare"
+            ],
+            "time": "",
+            "city": "Adare"
+          }
+        ]
+      },
+      {
+        "day": 6,
+        "date": "2027-07-10",
+        "places": [
+          {
+            "name": [
+              "Slea Head Drive",
+              "Slea Head"
+            ],
+            "time": "",
+            "city": "Dingle"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [],
+    "mustNotBeStays": [],
+    "unnamedNights": [
+      "Kilkenny",
+      "Dingle",
+      "home"
+    ],
+    "untimedJourneys": [
+      "Kilkenny",
+      "Cork"
+    ]
+  }
+}

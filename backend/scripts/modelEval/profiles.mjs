@@ -141,6 +141,8 @@ export const PROFILES = {
   plan: {
     'one-call': { model: SONNET_55, maxTokens: 32000, effort: 'medium', parts: ['all'] },
     'two-call': { model: SONNET_55, maxTokens: 32000, effort: 'medium', parts: ['bookings', 'places'] },
+    // Half of two-call, to measure a change to the bookings alone. Its place scores mean nothing.
+    'bookings-only': { model: SONNET_55, maxTokens: 32000, effort: 'medium', parts: ['bookings'] },
   },
 };
 

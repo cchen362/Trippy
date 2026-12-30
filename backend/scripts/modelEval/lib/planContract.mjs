@@ -71,6 +71,13 @@ const PLAN_DEFS = {
   }),
 };
 
+// What the plan says of a stay, for keepsBooking() to judge (D-47-13). Only the bookings request asks for
+// them: with these two the joined schema is refused as too large.
+const STAY_FACTS = {
+  lodgingName: { type: 'string', description: 'For a stay: the name of the hotel or lodging, as the plan prints it. "" when the plan gives none and only says the town, the island or the kind of lodging. "" for everything that is not a stay.' },
+  reserved: { enum: ['yes', 'no'], description: 'yes only when the plan shows this is already reserved: a reference, "booked", "paid", "confirmed".' },
+};
+
 const TRIP = object({
   title: { type: 'string', description: "The plan's own title, or a short one such as \"Lisbon, May 2027\"." },
   startDate: { ...DATE, description: 'The first day of the trip. "" when the plan gives no dates.' },
@@ -139,7 +146,7 @@ export const PLAN_OUTPUT_SCHEMA = planSchema({
 export const PLAN_BOOKINGS_SCHEMA = planSchema({
   head: HEAD,
   parts: { trip: TRIP, bookings: BOOKINGS },
-  defs: PLAN_DEFS,
+  defs: { ...PLAN_DEFS, booking: object({ ...PLAN_DEFS.booking.properties, ...STAY_FACTS }) },
 });
 
 export const PLAN_PLACES_SCHEMA = planSchema({
@@ -154,11 +161,11 @@ Rules:
 1. Classify the input in \`result.kind\`: \`plan\` when it holds at least one booking of the traveller's or one place they mean to visit (a full itinerary, a bare list of places and a booking confirmation all count); \`travel_no_plan\` when it is about travel but holds neither (a fare sale, a newsletter, visa advice); \`not_travel\` otherwise.
 2. Dates: today's date is given below. When the plan prints a year, use it. When it prints dates without a year, use the nearest future year in which they fit, weekdays included. When it prints no dates, leave every date "" (and startDatetime and endDatetime null) and number the days from 1. Never make up a date.
 3. A booking is one of these, and nothing else:
-   - a flight, train, bus or ferry the plan gives a clock time or a service number for. One it mentions with neither is not a booking and not a place.
-   - a hotel or other lodging the traveller sleeps at ("check in", "staying at", "hotel:", "2 nights at"), whether or not a reference is printed.
+   - a flight, train, bus or ferry, only when the plan gives it a clock time or a service number. Without either ("ferry over to Ostend", "train up after breakfast") it is not a booking and not a place, however certain the journey is.
+   - a hotel or other lodging the traveller sleeps at ("check in", "staying at", "hotel:", "2 nights at"), when the plan names it or shows it as already reserved, whether or not a reference is printed. A night the plan only puts in a town, or in lodging it neither names nor has reserved ("we sleep in Ghent", "two nights in Bruges, not booked yet", "some guesthouse"), is not a booking and not a place.
    - a car rental, transfer or ticket the plan shows as already reserved, as type "other".
 4. Judge a stay by meaning. A hotel named only for a meal, tea, a bar, a pool or a spa is a place on that day, never a stay. A restaurant reservation is a place with a time, never a booking.
-5. A stay runs from its check-in to its stated check-out. When the plan states no end, it runs to the day the next stay begins, or to the last day of the trip when no other stay follows. Set \`assumed\` to yes for a stay worked out this way and copy the line it came from into \`assumedFrom\`. One hotel over several nights is one booking. With a date but no clock time, use T15:00 for check-in and T11:00 for check-out and say so in \`assumptions\`.
+5. A stay runs from its check-in to its stated check-out. When the plan states no end, it runs to the day the traveller next sleeps somewhere else, whether or not that night is a booking, or to the last day of the trip when they sleep nowhere else. Set \`assumed\` to yes for a stay worked out this way and copy the line it came from into \`assumedFrom\`. One hotel over several nights is one booking. With a date but no clock time, use T15:00 for check-in and T11:00 for check-out and say so in \`assumptions\`.
 6. Booking values: NEVER invent one. Use null for anything the plan does not print, a reference above all, and leave out a \`details\` entry you have no value for. Put the airline code in \`details.carrierCode\` and only the number in \`details.flightNumber\`; a train's number goes in \`details.trainNumber\`. Put English city names in \`details\` and the original-script name in \`details.localName\`. Country codes are ISO 3166-1 alpha-2. Give originTz and destinationTz as IANA timezones when you are confident, else null. Put every printed detail (seat, cabin, terminal, room, baggage) under its own \`details\` key.
 7. A place is anywhere the plan has the traveller go: a sight, a museum, an area, a restaurant, a café, a market, a park, a viewpoint, a street stall, a photo spot, the town of a day trip. Keep every one, in the plan's order, on the day the plan puts it, even when it is vague or you do not recognise it. Two places in one line are two places. A place visited on two days is listed on both.
 8. Not a place: the hotel slept at, checking in or out, an airport or station the traveller only arrives at or leaves from, a line that names nowhere ("free time", "lunch nearby", "explore the old town"), and a town the traveller only moves on to, arrives in or returns to ("train to Ghent", "on to Bruges", "back to Brussels"): getting there is not visiting a place, even when the line says nothing else. A town they visit and leave again the same day is a place: a day trip, or a stop on the way.
@@ -230,6 +237,14 @@ export function classifyPlanResponse(message, { part, fileCount }) {
   return { outcome: 'complete', reason: null, value: checked.value };
 }
 
+// The owner's ruling on what is a booking (D-47-13), decided here and not by the model: a stay has a named
+// lodging or is already reserved; a journey has a clock time or a service number.
+export function keepsBooking(b) {
+  if (b.type === 'hotel') return b.lodgingName === undefined || b.lodgingName !== '' || b.reserved === 'yes' || Boolean(b.confirmationRef);
+  if (!['flight', 'train', 'bus', 'ferry'].includes(b.type)) return true;
+  return Boolean(b.startDatetime || b.endDatetime || b.startTime || b.endTime || b.details.flightNumber || b.details.trainNumber || b.confirmationRef);
+}
+
 // One plan out of one or two answers. The two requests of `two-call` classify separately; either one
 // holding something makes the input a plan, and the disagreement is kept so the score can show it.
 export function toPlan(values) {
@@ -237,13 +252,15 @@ export function toPlan(values) {
   const pick = (key, empty) => values.map((v) => v.result[key]).find((v) => v !== undefined) ?? empty;
   const head = values.find((v) => v.summary !== undefined);
   const days = pick('days', []);
+  const bookings = pick('bookings', []).map((b) => ({ ...b, details: Object.fromEntries(b.details.map((d) => [d.key, d.value])) }));
   return {
     kind: kinds.includes('plan') ? 'plan' : kinds[0],
     kindsDisagree: new Set(kinds).size > 1,
     summary: head.summary,
     language: head.language,
     trip: pick('trip', null),
-    bookings: pick('bookings', []).map((b) => ({ ...b, details: Object.fromEntries(b.details.map((d) => [d.key, d.value])) })),
+    bookings: bookings.filter(keepsBooking),
+    droppedBookings: bookings.filter((b) => !keepsBooking(b)),
     days: days.filter((d) => d.day !== ''),
     undated: days.filter((d) => d.day === '').flatMap((d) => d.places),
   };
