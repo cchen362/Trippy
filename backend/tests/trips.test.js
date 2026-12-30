@@ -192,6 +192,85 @@ describe('updateTrip — extension seeding from the adjacent day (Plan 6 Wave 1)
   });
 });
 
+// F-45-24 (Plan 45): each end of the range used to be moved by itself, so a trip moved clear of its old dates kept the gap.
+describe('updateTrip — both dates moved', () => {
+  const dates = (tripId) => getDb().prepare('SELECT date FROM days WHERE trip_id = ? ORDER BY date').all(tripId).map((d) => d.date);
+  const stored = (tripId) => ({
+    trip: getDb().prepare('SELECT * FROM trips WHERE id = ?').get(tripId),
+    days: getDb().prepare('SELECT * FROM days WHERE trip_id = ? ORDER BY date').all(tripId),
+    scopes: getDb().prepare('SELECT * FROM trip_scopes WHERE trip_id = ? ORDER BY position').all(tripId),
+    stops: getDb().prepare('SELECT s.* FROM stops s JOIN days d ON d.id = s.day_id WHERE d.trip_id = ? ORDER BY s.id').all(tripId),
+  });
+
+  // 8 to 11 April, opening in Chengdu and closing in Macau, so a seed shows which end it came from.
+  let tripId;
+  beforeEach(() => {
+    tripId = makeTrip({ startDate: '2026-04-08', endDate: '2026-04-11' }).trip.id;
+    getDb().prepare("UPDATE days SET city = 'Macau', city_country = 'MO' WHERE trip_id = ? AND date = '2026-04-11'").run(tripId);
+  });
+
+  it('later without overlap: one day per new date, seeded from the old last day', () => {
+    const updated = updateTrip(owner.id, tripId, { startDate: '2026-04-20', endDate: '2026-04-22' });
+
+    expect(updated.trip).toMatchObject({ startDate: '2026-04-20', endDate: '2026-04-22' });
+    expect(dates(tripId)).toEqual(['2026-04-20', '2026-04-21', '2026-04-22']);
+    for (const date of dates(tripId)) expect(rawDay(tripId, date)).toEqual({ city: 'Macau', city_country: 'MO' });
+  });
+
+  it('earlier without overlap: one day per new date, seeded from the old first day', () => {
+    const updated = updateTrip(owner.id, tripId, { startDate: '2026-03-30', endDate: '2026-04-01' });
+
+    expect(updated.trip).toMatchObject({ startDate: '2026-03-30', endDate: '2026-04-01' });
+    expect(dates(tripId)).toEqual(['2026-03-30', '2026-03-31', '2026-04-01']);
+    for (const date of dates(tripId)) expect(rawDay(tripId, date)).toEqual({ city: 'Chengdu', city_country: 'CN' });
+  });
+
+  it.each([
+    ['later', '2026-04-10', '2026-04-13', ['2026-04-10', '2026-04-11'], { city: 'Macau', city_country: 'MO' }],
+    ['earlier', '2026-04-06', '2026-04-09', ['2026-04-08', '2026-04-09'], { city: 'Chengdu', city_country: 'CN' }],
+  ])('%s with a partial overlap: the shared days stay the same rows with their stops', (_, startDate, endDate, shared, seed) => {
+    addStopOnDate(tripId, shared[0]);
+    const before = stored(tripId);
+
+    updateTrip(owner.id, tripId, { startDate, endDate });
+
+    const after = stored(tripId);
+    expect(after.days).toHaveLength(4);
+    expect([after.days[0].date, after.days[3].date]).toEqual([startDate, endDate]);
+    expect(after.days.filter((d) => shared.includes(d.date))).toEqual(before.days.filter((d) => shared.includes(d.date)));
+    expect(after.stops).toEqual(before.stops);
+    for (const day of after.days.filter((d) => !shared.includes(d.date))) expect(day).toMatchObject(seed);
+  });
+
+  it.each([
+    ['later without overlap', { startDate: '2026-04-20', endDate: '2026-04-22' }],
+    ['earlier without overlap', { startDate: '2026-03-30', endDate: '2026-04-01' }],
+    ['extended at one end and shortened over the stop at the other', { startDate: '2026-04-05', endDate: '2026-04-08' }],
+  ])('refuses to drop a day that holds a stop and leaves the whole trip unchanged: %s', (_, range) => {
+    addStopOnDate(tripId, '2026-04-09');
+    const before = stored(tripId);
+
+    expect(() => updateTrip(owner.id, tripId, {
+      ...range, title: 'Renamed', destinations: [{ city: 'Tokyo', countryCode: 'JP' }],
+    })).toThrow(expect.objectContaining({ status: 400, message: 'Cannot shorten trip — 2026-04-09 has stops. Remove them first.' }));
+
+    expect(stored(tripId)).toEqual(before);
+  });
+
+  it('refuses an end before the start and leaves the trip unchanged', () => {
+    const before = stored(tripId);
+    expect(() => updateTrip(owner.id, tripId, { endDate: '2026-04-07' }))
+      .toThrow(expect.objectContaining({ status: 400, message: 'endDate must be on or after startDate' }));
+    expect(stored(tripId)).toEqual(before);
+  });
+
+  it('the next date change clears days an earlier move left outside the trip', () => {
+    getDb().prepare("INSERT INTO days (trip_id, date, city) VALUES (?, '2026-04-05', 'Chengdu')").run(tripId);
+    updateTrip(owner.id, tripId, { endDate: '2026-04-12' });
+    expect(dates(tripId)).toEqual(['2026-04-08', '2026-04-09', '2026-04-10', '2026-04-11', '2026-04-12']);
+  });
+});
+
 describe('deriveDayGeo / listDaysForTrip resolvedCountry (Plan 6 Wave 2)', () => {
   it('China-only trip: every day resolves the seeded country (regression anchor)', () => {
     const trip = makeTrip();

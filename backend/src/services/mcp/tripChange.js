@@ -2,7 +2,7 @@
 // draft, and what becomes of every stop on a day the new dates drop. The stop operations are judged and written by
 // itineraryOps.js under MCP_RULES (D-39-7); the trip is written by updateTrip. Neither rule set is copied here.
 import { getDb } from '../../db/database.js';
-import { eachDate, getTripDetail, listTripScopes } from '../trips.js';
+import { daysAfter, getTripDetail, listTripScopes } from '../trips.js';
 import { MCP_RULES, computeLossWarnings, isPlainObject, judgeOperations, stripNullOptionals } from '../itineraryOps.js';
 import { canonicalGeoKey } from '../../utils/geoIdentity.js';
 import { countryCodeFromName } from '../../utils/countries.js';
@@ -26,20 +26,6 @@ export function normalizeDestinations(raw) {
 
 function invalid(issues, field, message) {
   issues.push({ severity: 'blocker', code: 'trip_change_invalid', field: `${FIELD}.${field}`, message });
-}
-
-// The trip's days: which ones the draft keeps, which it drops, and the dates it adds. Without a date change every
-// day is kept.
-export function daysAfter(tripRow, range) {
-  const days = getDb().prepare('SELECT id, date FROM days WHERE trip_id = ? ORDER BY date ASC, id ASC').all(tripRow.id);
-  const isDropped = (date) => (range.startDate > tripRow.start_date && date < range.startDate)
-    || (range.endDate < tripRow.end_date && date > range.endDate);
-  return {
-    kept: days.filter((day) => !isDropped(day.date)),
-    dropped: days.filter((day) => isDropped(day.date)),
-    // updateTrip only ever adds dates past the trip's present ends, so a gap inside them stays a gap.
-    added: eachDate(range.startDate, range.endDate).filter((date) => date < tripRow.start_date || date > tripRow.end_date),
-  };
 }
 
 export function readDayStops(dayId) {

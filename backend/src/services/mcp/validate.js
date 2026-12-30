@@ -7,7 +7,7 @@
 // apply.js re-runs this exact function before writing anything, so the two
 // call sites can never drift.
 import { getDb } from '../../db/database.js';
-import { assertTripAccess, eachDate } from '../trips.js';
+import { assertTripAccess, daysAfter, eachDate } from '../trips.js';
 import { defaultShowInItinerary } from '../bookings.js';
 import {
   BOOKING_TYPES,
@@ -21,7 +21,7 @@ import { BOOKING_DETAILS, unlistedDetailKeys } from '../bookingDetails.js';
 import { isRealDate } from '../../utils/wallClock.js';
 import { TYPE_REQUIRED_FIELDS, sameFold, suggestTimezoneForField } from './bookingRules.js';
 import { validateBookingChange } from './bookingChange.js';
-import { daysAfter, normalizeDestinations, readTripChange, settleDroppedStops } from './tripChange.js';
+import { normalizeDestinations, readTripChange, settleDroppedStops } from './tripChange.js';
 
 export const SOURCE_KINDS = ['screenshot', 'pdf', 'email_text', 'manual'];
 const SHA256_HEX = /^[0-9a-f]{64}$/i;

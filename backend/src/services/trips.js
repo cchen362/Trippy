@@ -1065,6 +1065,51 @@ export function createTrip(userId, input, { prewarmDiscovery = true } = {}) {
 
 const SUMMARY_CURRENCY_RE = /^[A-Z]{3}$/;
 
+// What new dates do to a trip's days, worked out against the whole range before anything is written: the days kept, the
+// days dropped, and the dates that need a day. The MCP preview reads the same answer.
+// Without a date change every day is kept.
+export function daysAfter(tripRow, { startDate, endDate }) {
+  const days = getDb().prepare('SELECT id, date, city, city_country FROM days WHERE trip_id = ? ORDER BY date ASC').all(tripRow.id);
+  if (startDate === tripRow.start_date && endDate === tripRow.end_date) return { kept: days, dropped: [], added: [] };
+  const inRange = (day) => day.date >= startDate && day.date <= endDate;
+  const held = new Set(days.map((day) => day.date));
+  return {
+    kept: days.filter(inRange),
+    dropped: days.filter((day) => !inRange(day)),
+    added: eachDate(startDate, endDate).filter((date) => !held.has(date)),
+  };
+}
+
+// Leaves the trip with exactly one day per date of the new range, or refuses. Runs inside the caller's transaction.
+function writeDateChange(db, tripRow, range) {
+  if (range.endDate < range.startDate) {
+    throw Object.assign(new Error('endDate must be on or after startDate'), { status: 400 });
+  }
+  const { kept, dropped, added } = daysAfter(tripRow, range);
+
+  const hasStop = db.prepare('SELECT 1 FROM stops WHERE day_id = ? LIMIT 1');
+  const blockedDay = dropped.find((day) => hasStop.get(day.id));
+  if (blockedDay) {
+    throw Object.assign(
+      new Error(`Cannot shorten trip — ${blockedDay.date} has stops. Remove them first.`),
+      { status: 400 },
+    );
+  }
+
+  // A new day takes the city of the nearest day before it, or of the first day when it opens before them all; never the
+  // trip's first destination, which a multi-city trip's last day has usually left behind. The days about to be dropped
+  // count here: when the trip moves clear of its old dates they are the only ones that know the city.
+  const existing = [...kept, ...dropped].sort((a, b) => a.date.localeCompare(b.date));
+  const insertDay = db.prepare('INSERT INTO days (trip_id, date, city, city_country) VALUES (?, ?, ?, ?)');
+  for (const date of added) {
+    const seed = existing.findLast((day) => day.date < date) ?? existing[0];
+    insertDay.run(tripRow.id, date, seed?.city || tripRow.title, seed?.city_country || null);
+  }
+
+  const dropDay = db.prepare('DELETE FROM days WHERE id = ?');
+  for (const day of dropped) dropDay.run(day.id);
+}
+
 // prewarmDiscovery: as for createTrip above; false when the caller's own transaction may still roll back.
 export function updateTrip(userId, tripId, input, { prewarmDiscovery = true } = {}) {
   const db = getDb();
@@ -1088,107 +1133,38 @@ export function updateTrip(userId, tripId, input, { prewarmDiscovery = true } = 
     ? normalizeArray(input.interestTags)
     : parseJson(existingRow.interest_tags, []);
 
-  // Destination chip-list edit (Plan 9 Wave 2 §2.2): reconciles the trip's persisted
-  // trip_scopes rows against the submitted chip list — days are NEVER rewritten by a
-  // chip edit (the old positional rename/removal heuristic that rewrote days.city/
-  // city_country on matching-seed days is removed; see git history for that block).
-  // When `destinations` isn't part of this input, no reconcile runs and getTripDetail's
-  // scope+day merge reflects whatever scopes already exist.
-  //
-  // Plan 6 owner decision 1: editing the chip list rewrites the SEED layer only. Days
-  // carrying an override, and every derivation layer above seed, are deliberately left
-  // untouched.
-  if (input.destinations !== undefined) {
-    const newPairs = normalizeDestinationPairs(input.destinations);
-    const reconcile = db.transaction(() => {
-      reconcileTripScopes(db, tripId, newPairs);
-    });
-    reconcile();
-  }
+  const range = {
+    startDate: input.startDate || existingRow.start_date,
+    endDate: input.endDate || existingRow.end_date,
+  };
 
-  let newEndDate = existingRow.end_date;
-  let newStartDate = existingRow.start_date;
-
-  if (input.startDate && input.startDate !== existingRow.start_date) {
-    if (input.startDate > existingRow.start_date) {
-      // Block shortening from the front if any removed day has stops
-      const blockedDay = db.prepare(`
-        SELECT d.date FROM days d
-        JOIN stops s ON s.day_id = d.id
-        WHERE d.trip_id = ? AND d.date < ?
-        ORDER BY d.date ASC LIMIT 1
-      `).get(tripId, input.startDate);
-
-      if (blockedDay) {
-        throw Object.assign(
-          new Error(`Cannot shorten trip — ${blockedDay.date} has stops. Remove them first.`),
-          { status: 400 },
-        );
-      }
-      db.prepare('DELETE FROM days WHERE trip_id = ? AND date < ?').run(tripId, input.startDate);
-      newStartDate = input.startDate;
-    } else {
-      // Extension backward — seed new days from the day that is currently first,
-      // not the trip's first destination (that day's city may have been overridden
-      // or derived from a later booking and no longer matches destinations[0]).
-      const firstDay = db.prepare('SELECT city, city_country FROM days WHERE trip_id = ? AND date = ?').get(tripId, existingRow.start_date);
-      const seedCity = firstDay?.city || existingRow.title;
-      const seedCountry = firstDay?.city_country || null;
-      const beforeCurrent = new Date(`${existingRow.start_date}T00:00:00Z`);
-      beforeCurrent.setUTCDate(beforeCurrent.getUTCDate() - 1);
-      const newDates = eachDate(input.startDate, beforeCurrent.toISOString().slice(0, 10));
-      const insertDay = db.prepare('INSERT INTO days (trip_id, date, city, city_country) VALUES (?, ?, ?, ?)');
-      for (const date of newDates) {
-        insertDay.run(tripId, date, seedCity, seedCountry);
-      }
-      newStartDate = input.startDate;
+  // One transaction, so a refused date change leaves the trip as it was, its destinations included.
+  db.transaction(() => {
+    // Destination chip-list edit (Plan 9 Wave 2 §2.2): reconciles the trip's persisted
+    // trip_scopes rows against the submitted chip list — days are NEVER rewritten by a
+    // chip edit (the old positional rename/removal heuristic that rewrote days.city/
+    // city_country on matching-seed days is removed; see git history for that block).
+    // When `destinations` isn't part of this input, no reconcile runs and getTripDetail's
+    // scope+day merge reflects whatever scopes already exist.
+    //
+    // Plan 6 owner decision 1: editing the chip list rewrites the SEED layer only. Days
+    // carrying an override, and every derivation layer above seed, are deliberately left
+    // untouched.
+    if (input.destinations !== undefined) {
+      reconcileTripScopes(db, tripId, normalizeDestinationPairs(input.destinations));
     }
-  }
 
-  if (input.endDate && input.endDate !== existingRow.end_date) {
-    if (input.endDate < existingRow.end_date) {
-      // Block shortening if any removed day has stops
-      const blockedDay = db.prepare(`
-        SELECT d.date FROM days d
-        JOIN stops s ON s.day_id = d.id
-        WHERE d.trip_id = ? AND d.date > ?
-        ORDER BY d.date DESC LIMIT 1
-      `).get(tripId, input.endDate);
+    writeDateChange(db, existingRow, range);
 
-      if (blockedDay) {
-        throw Object.assign(
-          new Error(`Cannot shorten trip — ${blockedDay.date} has stops. Remove them first.`),
-          { status: 400 },
-        );
-      }
-      db.prepare('DELETE FROM days WHERE trip_id = ? AND date > ?').run(tripId, input.endDate);
-      newEndDate = input.endDate;
-    } else {
-      // Extension forward — seed from the day that is currently last (fixes the prior
-      // defect of seeding from destinations[0], which is wrong once the trip's real
-      // last-day city has diverged from its first destination, e.g. a multi-city trip).
-      const lastDay = db.prepare('SELECT city, city_country FROM days WHERE trip_id = ? AND date = ?').get(tripId, existingRow.end_date);
-      const seedCity = lastDay?.city || existingRow.title;
-      const seedCountry = lastDay?.city_country || null;
-      const afterCurrent = new Date(`${existingRow.end_date}T00:00:00Z`);
-      afterCurrent.setUTCDate(afterCurrent.getUTCDate() + 1);
-      const newDates = eachDate(afterCurrent.toISOString().slice(0, 10), input.endDate);
-      const insertDay = db.prepare('INSERT INTO days (trip_id, date, city, city_country) VALUES (?, ?, ?, ?)');
-      for (const date of newDates) {
-        insertDay.run(tripId, date, seedCity, seedCountry);
-      }
-      newEndDate = input.endDate;
-    }
-  }
+    db.prepare(`
+      UPDATE trips SET title = ?, travellers = ?, interest_tags = ?, pace = ?, start_date = ?, end_date = ?, summary_currency = ?
+      WHERE id = ?
+    `).run(
+      title, travellers, JSON.stringify(interestTags), pace, range.startDate, range.endDate, summaryCurrency, tripId,
+    );
+  })();
 
-  db.prepare(`
-    UPDATE trips SET title = ?, travellers = ?, interest_tags = ?, pace = ?, start_date = ?, end_date = ?, summary_currency = ?
-    WHERE id = ?
-  `).run(
-    title, travellers, JSON.stringify(interestTags), pace, newStartDate, newEndDate, summaryCurrency, tripId,
-  );
-
-  // D-35-3: the scope-save path. Kicked once the reconcile has committed, and after the date edit so the
+  // D-35-3: the scope-save path. Kicked once the edit above has committed, dates included, so the
   // AI region lock reads the trip as saved; scopes already fresh or generating are skipped inside.
   if (prewarmDiscovery && input.destinations !== undefined) {
     prewarmTripScopes(db, listTripScopes(tripId), { tripId, actor: userId });
