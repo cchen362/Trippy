@@ -48,11 +48,11 @@ The in-trip Co-Pilot is a second set of eyes, not an autopilot. It can search th
 
 ## Connect Your Own AI Tools
 
-Trippy includes a hosted MCP endpoint for Claude Code, Codex CLI, MCP Inspector, and custom clients. Create a scoped personal token from **Account → Integrations**, then connect to `https://trippy.zyroi.com/mcp`. Tokens can grant trip reading, trip writing, and document uploads separately, and can be expired or revoked at any time.
+Your own assistant can read your trips and, if you allow it, change them. Open **Account → Integrations**, create a token, and the same screen gives the setup steps for Claude Code, Codex or any other tool that speaks MCP, with the address already filled in. A token can be limited to reading, can expire, and can be revoked at any time.
 
-An MCP client can list and inspect trips; preview and apply a new trip or one or more bookings; check an uncertain apply without creating duplicates; attach the original screenshot or PDF; and preview a booking deletion before it happens. Trip and booking changes use durable 30-minute previews, require explicit confirmation, apply atomically, and follow the same owner-or-collaborator access rules as the app. The client interprets source material—Trippy does not make a second AI call, and pasted email text is not retained. Every tool result is returned both as a plain-language summary that names any issue and as the full structured result in text, so clients that read only text get the same information as clients that parse structured output.
+An assistant can read the plan, bookings, saved places, costs and what your booking documents say. It can add, change and delete bookings, create a trip or change its dates, rearrange the stops of a day, and attach the original screenshot or PDF. Every change starts as a preview in plain words, is saved all at once or not at all, and follows the same access rules as the app. The assistant does its own reading: Trippy makes no AI call for any of it.
 
-MCP currently uses personal bearer tokens rather than OAuth, so OAuth-only Claude.ai and Claude Desktop connectors are not supported. Verified client configuration examples are in [Plan 28 Appendix B](docs/superpowers/plans/Implementation%20Plan%2028%20Hosted%20MCP.md#appendix-b--client-configuration-reference-keys-verified-in-w0-re-verified-in-w5-on-2026-09-16-against-claude-code-21273-codex-cli-01446-sdk-200).
+The setup steps, the three permissions and the limits are in [Connect an assistant to Trippy](docs/mcp.md). The Claude and ChatGPT apps connect by signing in, which Trippy does not offer yet.
 
 ## Yours, and Only Yours
 

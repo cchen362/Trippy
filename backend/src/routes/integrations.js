@@ -1,5 +1,7 @@
 import { Router } from 'express';
+import { config } from '../config.js';
 import { requireAuth } from '../middleware/auth.js';
+import { SCOPE_LIST } from '../services/mcp/scopes.js';
 import {
   createToken, listTokens, revokeToken, deleteToken,
 } from '../services/integrationTokens.js';
@@ -7,6 +9,12 @@ import {
 const router = Router();
 
 router.use(requireAuth);
+
+// Plan 45 §2, rules 3 and 6: what the Integrations panel needs to connect a client. The address is MCP_PUBLIC_URL, the value the
+// 401 is built from; null when the connector is off on this server.
+router.get('/setup', (req, res) => {
+  res.json({ address: config.mcpEnabled ? config.mcpPublicUrl : null, scopes: SCOPE_LIST });
+});
 
 // F-28-26: ?all=1 is honoured only for admins — a non-admin's ?all=1 is silently
 // ignored rather than rejected, so the same request shape works whether or not

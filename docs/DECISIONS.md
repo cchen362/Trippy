@@ -453,7 +453,7 @@ From the brief `docs/superpowers/reviews/2026-12-27-trippy-saved-places-brief.md
 
 ## Plan 45 — MCP connector refinement (owner rulings 2026-12-29)
 
-Binding on Plan 45 (`docs/superpowers/plans/Implementation Plan 45 MCP Connector Refinement.md`). Ruled after a review that drove the owner's assistant through six real scenarios. W1 and W2 (2026-12-30) and W3 (2026-12-31) are built, not deployed; their code carries D-45-1, D-45-2 and D-45-8 (W1), D-45-3, D-45-4 and D-45-7 (W2), and D-45-5 and D-45-6 (W3). Each later wave stamps its own.
+Binding on Plan 45 (`docs/superpowers/plans/Implementation Plan 45 MCP Connector Refinement.md`). Ruled after a review that drove the owner's assistant through six real scenarios. W1 and W2 (2026-12-30), W3 and W4 (2026-12-31) are built, not deployed; their code carries D-45-1, D-45-2 and D-45-8 (W1), D-45-3, D-45-4 and D-45-7 (W2), D-45-5 and D-45-6 (W3), and D-45-9 (W4).
 
 - **D-45-1: a booking can be changed over MCP, in place.** Delete-and-re-add lost an arrival time in a real run, and applying the delete first lost the booking. Delete-then-add stays possible: a new booking's draft no longer goes stale when the booking its preview named as a likely duplicate is deleted or edited first. Any other change to the trip's bookings still makes it stale.
 - **D-45-2: a trip can be created with no booking, and its title, dates and destinations changed, over MCP.**
@@ -464,6 +464,13 @@ Binding on Plan 45 (`docs/superpowers/plans/Implementation Plan 45 MCP Connector
 - **D-45-7 (2026-12-30): an assistant can read a booking's conditions,** as an opt-in section of `get_trip`. This amends D-37-7 for that section only: facts still never enter a default `get_trip`, `/detail`, the public share or the co-pilot context.
 - **D-45-8 (2026-12-30): shortening a trip over days that hold stops is never a bare refusal over MCP.** One draft carries the new dates and what becomes of each stop on a dropped day (moved to a kept day, or removed); a preview that leaves a stop unanswered returns those stops. The app's own rule is unchanged: no day with stops is dropped silently.
 - **D-45-9 (2026-12-30): sign-in (OAuth) for Claude.ai, Claude Desktop and ChatGPT is Plan 46.** D-28-1's "W4 is not planned" is reopened for it; personal tokens stay. Plan 45 is held to seven foundation rules (its §2) so Plan 46 touches no tool: the caller reaches a tool only as `{ userId, tokenId, scopes }`, the three scopes stay three with the new reads under `trips:read`, and nothing in the connector is written for one client.
+
+**Settled by the W4 build (2026-12-31).** Details the plan left open, not owner rulings:
+
+- **The address comes from `GET /api/integrations/setup`, not `/api/health`.** Health is public and never carried it; the panel's reader is signed in. The source is still `MCP_PUBLIC_URL`.
+- **`trips:write` covers the file a new booking was read from; `documents:write` is for a booking already saved.** That is what the tools have done since Plan 28. The words now say it; no scope changed.
+- **Claude Code's line uses `--scope user`,** or Trippy appears only in the folder where the line was typed. **Codex's step is a `config.toml` section with `http_headers`,** not an environment variable: it is the same on every system, and the command line and editor extension both read it.
+- **The screen says the Claude and ChatGPT apps connect by signing in, which Trippy does not offer yet.** It does not say they cannot use a token: on 2026-12-31 Anthropic's documentation says a custom connector can send a fixed `authorization` header on every plan. Not tried against Trippy. Plan 46's spike tries it first, because it may make sign-in unnecessary for Claude.
 
 **Settled by the W3 build (2026-12-31).** Details the plan left open, not owner rulings:
 

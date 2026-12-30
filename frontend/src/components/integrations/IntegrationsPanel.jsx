@@ -1,14 +1,12 @@
-import { useEffect, useState } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ChevronLeft } from 'lucide-react';
 import { integrationsApi } from '../../services/integrationsApi.js';
 import { friendlyError } from '../../utils/apiError.js';
 import ModalShell from '../shell/ModalShell.jsx';
-
-const SCOPES = [
-  { value: 'trips:read', label: 'trips:read — read your trips' },
-  { value: 'trips:write', label: 'trips:write — add bookings after a preview' },
-  { value: 'documents:write', label: 'documents:write — attach original screenshots' },
-];
+import ClientSetup from './ClientSetup.jsx';
+import CopyBlock from './CopyBlock.jsx';
+import TokenRow from './TokenRow.jsx';
+import { TOKEN_PLACEHOLDER } from './clients.js';
 
 const EXPIRY_OPTIONS = [
   { value: 30, label: '30 days' },
@@ -20,32 +18,14 @@ const EXPIRY_OPTIONS = [
 const DEFAULT_SCOPES = ['trips:read'];
 const DEFAULT_EXPIRY = 90;
 
-function formatDate(iso) {
-  if (!iso) return null;
-  return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-}
-
-// Small local "time ago" — this is the only place Trippy needs one, so it
-// lives here rather than as a shared util (grepped `frontend/src/utils` for
-// an existing "ago"/relative-time helper; none exists).
-function timeAgo(iso) {
-  if (!iso) return null;
-  const diffMs = Date.now() - new Date(iso).getTime();
-  const minutes = Math.round(diffMs / 60000);
-  if (minutes < 1) return 'just now';
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.round(hours / 24);
-  return `${days}d ago`;
-}
-
 function emptyForm() {
   return { name: '', scopes: [...DEFAULT_SCOPES], expiresInDays: DEFAULT_EXPIRY };
 }
 
 export default function IntegrationsPanel({ open, onRequestClose }) {
-  const [view, setView] = useState('list'); // 'list' | 'create' | 'reveal'
+  const [view, setView] = useState('list'); // 'list' | 'create' | 'reveal' | 'connect'
+  const [setup, setSetup] = useState(null); // null until loaded
+  const [connectName, setConnectName] = useState('');
   const [tokens, setTokens] = useState([]);
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -56,19 +36,20 @@ export default function IntegrationsPanel({ open, onRequestClose }) {
   const [confirmId, setConfirmId] = useState(null);
   const [form, setForm] = useState(emptyForm);
   const [revealToken, setRevealToken] = useState('');
-  const [copied, setCopied] = useState(false);
+  const bodyRef = useRef(null);
 
   const load = async () => {
     setLoading(true);
     setError('');
-    try {
-      const response = await integrationsApi.list();
-      setTokens(response.tokens || []);
-    } catch (err) {
-      setError(friendlyError(err));
-    } finally {
-      setLoading(false);
-    }
+    const [setupResult, listResult] = await Promise.allSettled([
+      integrationsApi.setup(),
+      integrationsApi.list(),
+    ]);
+    if (setupResult.status === 'fulfilled') setSetup(setupResult.value);
+    if (listResult.status === 'fulfilled') setTokens(listResult.value.tokens || []);
+    const failed = [listResult, setupResult].find((result) => result.status === 'rejected');
+    if (failed) setError(friendlyError(failed.reason));
+    setLoading(false);
   };
 
   useEffect(() => {
@@ -78,12 +59,18 @@ export default function IntegrationsPanel({ open, onRequestClose }) {
   useEffect(() => {
     if (!open) {
       setView('list');
+      setConnectName('');
       setConfirmId(null);
       setForm(emptyForm());
       setRevealToken('');
       setError('');
     }
   }, [open]);
+
+  // The sheet's scroll position outlives a view change; each view starts at its top.
+  useLayoutEffect(() => {
+    if (bodyRef.current) bodyRef.current.parentElement.scrollTop = 0;
+  }, [view]);
 
   const toggleScope = (value) => {
     setForm((current) => ({
@@ -142,16 +129,8 @@ export default function IntegrationsPanel({ open, onRequestClose }) {
     }
   };
 
-  const handleCopy = async () => {
-    if (!revealToken) return;
-    await navigator.clipboard?.writeText(revealToken);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1600);
-  };
-
   const handleDone = () => {
     setRevealToken('');
-    setCopied(false);
     setView('list');
     load();
   };
@@ -162,22 +141,43 @@ export default function IntegrationsPanel({ open, onRequestClose }) {
     setView('create');
   };
 
+  const openConnect = (name) => {
+    setConnectName(name);
+    setConfirmId(null);
+    setView('connect');
+  };
+
+  const scopes = setup?.scopes ?? [];
+  const scopeTitles = Object.fromEntries(scopes.map((scope) => [scope.name, scope.title]));
+  const createBlocked = saving || !form.name.trim() || form.scopes.length === 0;
+
   return (
     <ModalShell
       open={open}
       onRequestClose={onRequestClose}
       zBase={240}
       eyebrow="Integrations"
-      headline="Personal tokens"
+      headline="Connect an assistant"
       maxWidth="xl"
     >
+      <div ref={bodyRef} className="integration-panel">
       {view === 'list' && (
         <div className="space-y-5">
           <p className="font-body text-lg" style={{ color: 'var(--cream-dim)' }}>
-            A token lets a tool you trust — Claude Code, Codex, your own script — read
-            your trips and, with the right scope, add bookings. Each one is yours to
-            revoke, and to delete once revoked.
+            An assistant you trust can read your trips and, if you allow it, change them.
+            Each one connects with its own token, which you can revoke at any time.
           </p>
+
+          {setup && (setup.address ? (
+            <div>
+              <span className="modal-label">Address</span>
+              <CopyBlock value={setup.address} label="Copy address" />
+            </div>
+          ) : (
+            <p className="font-body text-lg" style={{ color: 'var(--cream-dim)' }}>
+              Connecting is switched off on this server.
+            </p>
+          ))}
 
           {loading ? (
             <p className="font-mono text-[11px] tracking-[0.22em] uppercase" style={{ color: 'var(--cream-mute)' }}>
@@ -185,80 +185,36 @@ export default function IntegrationsPanel({ open, onRequestClose }) {
             </p>
           ) : tokens.length === 0 ? (
             <p className="font-body text-lg" style={{ color: 'var(--cream-mute)' }}>
-              Nothing connected yet. Create a token when you are ready to hand a tool
-              the keys.
+              Nothing connected yet. Create a token, and Trippy shows you how to connect with it.
             </p>
           ) : (
-            <div className="rounded-xl border px-4" style={{ borderColor: 'var(--ink-border)', background: 'rgba(255,255,255,0.02)' }}>
-              {tokens.map((tok) => {
-                const revoked = Boolean(tok.revokedAt);
-                return (
-                  <div
-                    key={tok.id}
-                    className="py-3 border-b last:border-b-0"
-                    style={{ borderColor: 'var(--ink-border)' }}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1" style={{ opacity: revoked ? 0.5 : 1 }}>
-                        <p className="font-body text-lg truncate" style={{ color: 'var(--cream)' }}>
-                          {tok.name}
-                        </p>
-                        <p className="font-mono text-[11px] truncate" style={{ color: 'var(--cream-dim)' }}>
-                          {tok.tokenPrefix}…
-                        </p>
-                        <div className="flex flex-wrap gap-2 mt-2">
-                          {tok.scopes.map((scope) => (
-                            <span key={scope} className="pill">{scope}</span>
-                          ))}
-                        </div>
-                        <p className="font-mono text-[10px] tracking-[0.18em] uppercase mt-2" style={{ color: 'var(--cream-mute)' }}>
-                          {revoked
-                            ? `revoked ${formatDate(tok.revokedAt)}`
-                            : `created ${formatDate(tok.createdAt)} · expires ${tok.expiresAt ? formatDate(tok.expiresAt) : 'never'} · last used ${tok.lastUsedAt ? timeAgo(tok.lastUsedAt) : 'never'}`}
-                        </p>
-                      </div>
-
-                      {confirmId === tok.id ? (
-                        <div className="flex items-center gap-2 flex-shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => setConfirmId(null)}
-                            className="font-mono text-[10px] tracking-[0.18em] uppercase"
-                            style={{ color: 'var(--cream-dim)' }}
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => (revoked ? handleDelete(tok.id) : handleRevoke(tok.id))}
-                            disabled={saving}
-                            className="modal-danger-text modal-danger-border px-3 py-2 rounded-full border font-mono text-[10px] tracking-[0.18em] uppercase"
-                            style={{ opacity: saving ? 0.45 : 1 }}
-                          >
-                            {saving ? (revoked ? 'Deleting…' : 'Revoking…') : 'Confirm?'}
-                          </button>
-                        </div>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setConfirmId(tok.id)}
-                          disabled={saving}
-                          className="modal-danger-text modal-danger-border px-3 py-2 rounded-full border font-mono text-[10px] tracking-[0.18em] uppercase flex-shrink-0"
-                          style={{ opacity: saving ? 0.45 : 1 }}
-                        >
-                          {revoked ? 'Delete' : 'Revoke'}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="integration-list">
+              {tokens.map((tok) => (
+                <TokenRow
+                  key={tok.id}
+                  token={tok}
+                  scopeTitles={scopeTitles}
+                  confirming={confirmId === tok.id}
+                  saving={saving}
+                  onConnect={setup ? () => openConnect(tok.name) : null}
+                  onAskConfirm={() => setConfirmId(tok.id)}
+                  onCancel={() => setConfirmId(null)}
+                  onRevoke={() => handleRevoke(tok.id)}
+                  onDelete={() => handleDelete(tok.id)}
+                />
+              ))}
             </div>
           )}
 
           {error && <p className="modal-danger-text font-mono text-[11px]">{error}</p>}
 
-          <button type="button" onClick={openCreate} className="modal-action w-full sm:w-auto">
+          <button
+            type="button"
+            onClick={openCreate}
+            disabled={!setup}
+            className="modal-action w-full sm:w-auto"
+            style={{ opacity: setup ? 1 : 0.5 }}
+          >
             New token
           </button>
         </div>
@@ -279,22 +235,27 @@ export default function IntegrationsPanel({ open, onRequestClose }) {
           </label>
 
           <div>
-            <span className="modal-label">Scopes</span>
-            <div className="space-y-2">
-              {SCOPES.map((scope) => (
-                <label
-                  key={scope.value}
-                  className="flex items-center gap-3 rounded-xl border px-4 py-3"
-                  style={{ borderColor: 'var(--ink-border)', color: 'var(--cream-dim)' }}
-                >
+            <span className="modal-label">What it may do</span>
+            <div className="integration-list">
+              {scopes.map((scope) => (
+                <label key={scope.name} className="integration-item flex items-start gap-3 px-4 py-3">
                   <input
                     type="checkbox"
-                    checked={form.scopes.includes(scope.value)}
-                    onChange={() => toggleScope(scope.value)}
-                    style={{ width: 18, height: 18, accentColor: 'var(--gold)' }}
+                    className="mt-1 shrink-0"
+                    checked={form.scopes.includes(scope.name)}
+                    onChange={() => toggleScope(scope.name)}
+                    style={{ width: 18, height: 18, accentColor: 'var(--cream)', colorScheme: 'dark' }}
                   />
-                  <span className="font-mono text-[11px] tracking-[0.18em] uppercase">
-                    {scope.label}
+                  <span className="min-w-0">
+                    <span className="block font-body text-lg leading-snug" style={{ color: 'var(--cream)' }}>
+                      {scope.title}
+                    </span>
+                    <span className="block font-body text-base leading-snug" style={{ color: 'var(--cream-dim)' }}>
+                      {scope.sentence}
+                    </span>
+                    <span className="block font-mono text-[10px] mt-1 break-all" style={{ color: 'var(--cream-mute)' }}>
+                      {scope.name}
+                    </span>
                   </span>
                 </label>
               ))}
@@ -311,9 +272,10 @@ export default function IntegrationsPanel({ open, onRequestClose }) {
                     key={String(opt.value)}
                     type="button"
                     onClick={() => setForm((current) => ({ ...current, expiresInDays: opt.value }))}
-                    className="rounded-xl border px-3 py-2 font-mono text-[10px] tracking-[0.18em] uppercase"
+                    aria-pressed={selected}
+                    className="min-h-[44px] rounded-xl border px-3 py-2 font-mono text-[10px] tracking-[0.18em] uppercase"
                     style={{
-                      borderColor: selected ? 'var(--gold)' : 'var(--ink-border)',
+                      borderColor: selected ? 'var(--gold)' : 'var(--obsidian-border)',
                       color: selected ? 'var(--gold)' : 'var(--cream-dim)',
                     }}
                   >
@@ -331,17 +293,16 @@ export default function IntegrationsPanel({ open, onRequestClose }) {
               type="button"
               onClick={() => setView('list')}
               disabled={saving}
-              className="font-mono text-[11px] tracking-[0.18em] uppercase w-full sm:w-auto"
-              style={{ color: 'var(--cream-dim)' }}
+              className="integration-btn integration-quiet w-full sm:w-auto"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={handleCreate}
-              disabled={saving || !form.name.trim() || form.scopes.length === 0}
+              disabled={createBlocked}
               className="modal-action w-full sm:w-auto"
-              style={{ opacity: saving || !form.name.trim() || form.scopes.length === 0 ? 0.5 : 1 }}
+              style={{ opacity: createBlocked ? 0.5 : 1 }}
             >
               {saving ? 'Creating…' : 'Create'}
             </button>
@@ -353,12 +314,7 @@ export default function IntegrationsPanel({ open, onRequestClose }) {
         <div className="space-y-5">
           <div>
             <p className="modal-label">Your new token</p>
-            <div
-              className="rounded-xl border px-4 py-3 font-mono text-sm break-all"
-              style={{ borderColor: 'var(--gold-line)', color: 'var(--cream)', background: 'rgba(255,255,255,0.02)' }}
-            >
-              {revealToken}
-            </div>
+            <CopyBlock value={revealToken} label="Copy token" primary />
           </div>
 
           <p className="font-body text-lg" style={{ color: 'var(--cream-dim)' }}>
@@ -366,26 +322,34 @@ export default function IntegrationsPanel({ open, onRequestClose }) {
             it again.
           </p>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-            <button
-              type="button"
-              onClick={handleCopy}
-              className="modal-action inline-flex items-center justify-center gap-2 w-full sm:w-auto"
-            >
-              {copied ? <Check size={15} /> : <Copy size={15} />}
-              {copied ? 'Copied' : 'Copy token'}
-            </button>
-            <button
-              type="button"
-              onClick={handleDone}
-              className="font-mono text-[11px] tracking-[0.18em] uppercase w-full sm:w-auto"
-              style={{ color: 'var(--cream-dim)' }}
-            >
-              Done
-            </button>
+          <div>
+            <p className="modal-label">Connect with it</p>
+            <ClientSetup address={setup?.address ?? null} token={revealToken} />
           </div>
+
+          <button type="button" onClick={handleDone} className="integration-btn integration-quiet w-full sm:w-auto">
+            Done
+          </button>
         </div>
       )}
+
+      {view === 'connect' && (
+        <div className="space-y-5">
+          <button type="button" onClick={() => setView('list')} className="integration-btn integration-quiet -ml-3">
+            <ChevronLeft size={14} aria-hidden="true" />
+            Back
+          </button>
+          <p className="font-body text-lg break-words" style={{ color: 'var(--cream)' }}>
+            {connectName}
+          </p>
+          <p className="font-body text-lg" style={{ color: 'var(--cream-dim)' }}>
+            Trippy cannot show this token again. Where a step says {TOKEN_PLACEHOLDER}, put the one
+            you copied. If you no longer have it, create a new token.
+          </p>
+          <ClientSetup address={setup?.address ?? null} />
+        </div>
+      )}
+      </div>
     </ModalShell>
   );
 }

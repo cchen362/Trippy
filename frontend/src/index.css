@@ -2166,3 +2166,22 @@ button.share-day-row:hover .share-day-chev { color: var(--cream); }
   .td-now-body { font-size: 19px; }
   .td-time { font-size: 38px; }
 }
+
+/* Connect an assistant (components/integrations). Nothing here is filled: the sheet is obsidian. */
+.integration-panel { padding-bottom: var(--safe-bottom); }
+.integration-panel button:focus-visible,
+.integration-panel input:focus-visible { outline: 1px solid var(--gold-line); outline-offset: 2px; }
+.integration-list { border: 1px solid var(--obsidian-border); border-radius: 0.75rem; }
+.integration-item + .integration-item { border-top: 1px solid var(--obsidian-divider); }
+.integration-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 12px; border-width: 1px; border-style: solid; border-radius: 999px; font-family: 'DM Mono', monospace; font-size: 10px; letter-spacing: 0.18em; text-transform: uppercase; }
+.integration-quiet { border-color: transparent; color: var(--cream-dim); }
+.integration-client { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0 16px; color: var(--cream); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.18em; text-align: left; text-transform: uppercase; }
+.integration-panel .integration-client:focus-visible { outline-offset: -3px; }
+.integration-client svg { flex-shrink: 0; color: var(--cream-dim); transition: transform 160ms; }
+.integration-client[aria-expanded="true"] svg { transform: rotate(180deg); }
+/* A long command wraps; it never scrolls sideways. */
+.integration-code { display: block; padding: 0.7rem 0.85rem; border: 1px solid var(--obsidian-border); border-radius: 0.75rem; background: var(--ink-deep); box-shadow: inset 0 2px 5px rgba(0,0,0,0.55); color: var(--cream); font-family: 'DM Mono', monospace; font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; user-select: all; }
+
+@media (prefers-reduced-motion: reduce) {
+  .integration-client svg { transition: none; }
+}

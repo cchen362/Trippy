@@ -1,6 +1,6 @@
 # Implementation Plan 45 — MCP Connector Refinement
 
-**Status:** **WRITTEN 2026-12-29, APPROVED 2026-12-30. W1 and W2 COMPLETE 2026-12-30, W3 COMPLETE 2026-12-31, none deployed; W4 is next. The owner ruled D-45-1 to D-45-6 on 2026-12-29 and D-45-7 to D-45-9 on 2026-12-30 (§3). No owner question is open.**
+**Status:** **WRITTEN 2026-12-29, APPROVED 2026-12-30. W1 and W2 COMPLETE 2026-12-30, W3 and W4 COMPLETE 2026-12-31, none deployed; W5 is next. The owner ruled D-45-1 to D-45-6 on 2026-12-29 and D-45-7 to D-45-9 on 2026-12-30 (§3). No owner question is open.**
 
 **Origin.** The connector review of 2026-12-29: six real conversations with the owner's assistant (Edward, GPT through his own MCP client) against production, every write card declined, and a scratch server on an invented trip for apply, upload and the failure cases. The owner's words on the result: the connector was built "quite basic in the beginning just to let it connect with Edward quickly, but it's time to refine and improve on this."
 
@@ -139,7 +139,7 @@ The preview states each change as *field: new (was old)*. Apply calls `updateBoo
 None open. Q-45-1 became D-45-7 (yes). Q-45-2 became D-45-8 (the owner asked for more than the recommendation: not a refusal that names the days, but one draft that settles the stops). Q-45-3 became D-45-9.
 
 **Carried to Plan 46's spike, not decided here**
-- What each app requires to connect today, measured against the real apps.
+- What each app requires to connect today, measured against the real apps. **Try the Claude app with a token first (F-45-35):** it may need no sign-in at all.
 - How a signed-in caller owns a draft and an upload ticket (F-45-22).
 - How a chat app with no shell sends a document (F-45-23).
 - Whether a chat app reads the second text block or the structured result (D-29-1).
@@ -226,6 +226,15 @@ None open. Q-45-1 became D-45-7 (yes). Q-45-2 became D-45-8 (the owner asked for
 - `IntegrationsPanel`: address, a list of clients each with its own setup steps (rule 7), scope words from the backend's one list (rule 3), expiry notice. Designed at 375px first.
 - `docs/mcp.md`: connecting each client, the scopes, what an assistant can and cannot do. The README points there, not at Plan 28.
 - **Done when:** a client is connected in a real session using only what the screen shows.
+
+**Status: COMPLETE 2026-12-31, not deployed.** On a scratch server with an invented trip, a token was created on the screen, and what its copy buttons gave was used unchanged: Claude Code (2.1.354) connected, and Codex (0.144.6) connected and listed the trip in a real session. The token was then revoked (the next call was refused, "has been revoked") and deleted. Seen at 375px and 1280px; nothing overflows at 320px. Backend: 2,001 passed, 7 skipped. Frontend: 1,137 passed, build clean. **Not covered:** a model-driven Claude Code turn (its command line has no sign-in on this machine; the connection check passed), the editor extension, and a real iPhone.
+
+- **The address and the scope words come from `GET /api/integrations/setup`,** not `/api/health` as §2 says: health never carried the address. The source is `MCP_PUBLIC_URL` (rule 6). The words live in `services/mcp/scopes.js` (rule 3).
+- **`documents:write` turned out narrower than its old label.** A new booking's own file goes with `trips:write`; the words now say so, and no scope changed.
+- **Codex keeps its own approval setting.** With it untouched, Codex reads trips without asking and holds every write for a yes, because of W3's `annotations`. Plan 28's Appendix B sets `approve`, which was for tests; the guide warns against it.
+- **F-45-34, fixed here.** `createdAt`, `lastUsedAt` and `revokedAt` were sent as UTC with no zone, so the panel read them as local time: a token used a minute ago said "8h ago" east of UTC. `toRecord` now sends them with `Z`.
+- **"Copied" is only said when something was copied.** Without clipboard access the old panel said it anyway, on the one screen where a token cannot be seen twice.
+- **F-45-35, for Plan 46.** Anthropic's documentation (read 2026-12-31) says a custom connector in the Claude app can send a fixed `authorization` header, on every plan. If that holds against Trippy, Claude needs a new entry on this screen and no sign-in. Not tried: it needs the public host and the owner's account. ChatGPT's own apps were not found to have an equivalent.
 
 ### W5 — Deploy and the owner's pass
 

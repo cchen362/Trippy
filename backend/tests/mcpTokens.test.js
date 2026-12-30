@@ -8,8 +8,10 @@ import { initDb, getDb } from '../src/db/database.js';
 import { runMigrations } from '../src/db/migrations.js';
 import * as authService from '../src/services/auth.js';
 import {
-  SCOPES, createToken, listTokens, revokeToken, deleteToken, verifyToken,
+  createToken, listTokens, revokeToken, deleteToken, verifyToken,
 } from '../src/services/integrationTokens.js';
+import { SCOPE_LIST, SCOPES } from '../src/services/mcp/scopes.js';
+import { config } from '../src/config.js';
 import integrationRoutes from '../src/routes/integrations.js';
 import { errorHandler } from '../src/middleware/errorHandler.js';
 
@@ -215,6 +217,57 @@ describe('deleteToken', () => {
 
   it('throws 404 when deleting an unknown id', () => {
     expect(() => deleteToken(owner.id, 'not-a-real-id')).toThrow('Token not found');
+  });
+});
+
+describe('what the panel shows of a token', () => {
+  it('sends every date as an absolute time, whatever zone the reader is in (F-45-34)', () => {
+    const { token, record } = createToken(owner.id, { name: 'dates', scopes: ['trips:read'] });
+    verifyToken(token);
+    revokeToken(owner.id, record.id);
+    const [listed] = listTokens(owner.id);
+    for (const field of ['createdAt', 'lastUsedAt', 'revokedAt']) {
+      expect(listed[field]).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/);
+      expect(Math.abs(Date.now() - Date.parse(listed[field]))).toBeLessThan(60_000);
+    }
+  });
+});
+
+describe('GET /api/integrations/setup', () => {
+  const stored = { mcpEnabled: config.mcpEnabled, mcpPublicUrl: config.mcpPublicUrl };
+  afterEach(() => Object.assign(config, stored));
+
+  async function getSetup({ signedIn = true } = {}) {
+    const app = express();
+    app.use(cookieParser());
+    app.use('/api/integrations', integrationRoutes);
+    app.use(errorHandler);
+    const server = app.listen(0);
+    try {
+      const headers = signedIn ? { Cookie: `auth_token=${authService.login('token-owner', 'password123').token}` } : {};
+      const res = await fetch(`http://localhost:${server.address().port}/api/integrations/setup`, { headers });
+      return { status: res.status, body: await res.json() };
+    } finally {
+      server.close();
+    }
+  }
+
+  it('gives the address from MCP_PUBLIC_URL and the one scope list', async () => {
+    Object.assign(config, { mcpEnabled: true, mcpPublicUrl: 'https://trippy.example/mcp' });
+    const { status, body } = await getSetup();
+    expect(status).toBe(200);
+    expect(body).toEqual({ address: 'https://trippy.example/mcp', scopes: SCOPE_LIST });
+    expect(body.scopes.map((scope) => scope.name)).toEqual(SCOPES);
+    expect(body.scopes.every((scope) => scope.title && scope.sentence)).toBe(true);
+  });
+
+  it('gives no address while the connector is off', async () => {
+    Object.assign(config, { mcpEnabled: false, mcpPublicUrl: 'https://trippy.example/mcp' });
+    expect((await getSetup()).body.address).toBeNull();
+  });
+
+  it('needs a signed-in person', async () => {
+    expect((await getSetup({ signedIn: false })).status).toBe(401);
   });
 });
 

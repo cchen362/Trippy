@@ -5,12 +5,7 @@
 // creation is the intended behaviour, not a bug: revoke and reissue.
 import { randomBytes, createHash, timingSafeEqual } from 'crypto';
 import { getDb } from '../db/database.js';
-
-// D-28-6: the fixed scope vocabulary a token can carry. trips:write and
-// documents:write are reserved for a later wave (W1 ships read tools only) but
-// are declared here now so token minting/UI never needs a second migration to
-// add a scope.
-export const SCOPES = ['trips:read', 'trips:write', 'documents:write'];
+import { SCOPES } from './mcp/scopes.js';
 
 export const TOKEN_PREFIX_LENGTH = 12; // 'trp_' + 8 chars
 
@@ -32,7 +27,8 @@ function sha256Hex(value) {
 // 'YYYY-MM-DD HH:MM:SS' UTC string with no timezone designator. Handing that
 // straight to `new Date(...)` makes V8 parse it as LOCAL time, silently
 // shifting it by the host's UTC offset — correct on a UTC host, wrong
-// everywhere else. expires_at is unaffected: it is always written as a JS
+// everywhere else. The panel reads these too, so toRecord sends them as ISO with
+// 'Z' (F-45-34, Plan 45). expires_at is unaffected: it is always written as a JS
 // `.toISOString()` value, which already carries 'Z'.
 function parseSqliteUtcDatetime(value) {
   return new Date(`${value.replace(' ', 'T')}Z`);
@@ -70,6 +66,10 @@ function validateExpiresInDays(expiresInDays) {
   return expiresInDays;
 }
 
+function toIso(value) {
+  return value ? parseSqliteUtcDatetime(value).toISOString() : null;
+}
+
 function toRecord(row) {
   return {
     id: row.id,
@@ -78,10 +78,10 @@ function toRecord(row) {
     name: row.name,
     tokenPrefix: row.token_prefix,
     scopes: JSON.parse(row.scopes_json),
-    createdAt: row.created_at,
+    createdAt: toIso(row.created_at),
     expiresAt: row.expires_at,
-    lastUsedAt: row.last_used_at,
-    revokedAt: row.revoked_at,
+    lastUsedAt: toIso(row.last_used_at),
+    revokedAt: toIso(row.revoked_at),
   };
 }
 
