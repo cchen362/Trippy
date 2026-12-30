@@ -1,6 +1,6 @@
 # Implementation Plan 47 — Paste a Plan
 
-**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 COMPLETE 2026-12-31, local, not deployed (§5, "W1 Part B result"); its live check on three plans passed. W2 COMPLETE 2026-12-31, local, not deployed (§5, "W2 result").** **W3 COMPLETE 2026-12-31, local, not deployed (§5, "W3 result"): New Trip reads a pasted plan, walks through it in four steps and saves it.** **W4 COMPLETE 2026-12-31, local, not deployed (§5, "W4 result"): one box takes text, screenshots, PDF, Word and Excel, in New Trip and Import, and a picture can be pasted into a booking. Next: W6 (deploy), or W5 once Q-47-16 is ruled.** A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-27 on 2026-12-31 (§3).
+**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 COMPLETE 2026-12-31 (§5, "W1 Part B result"); its live check on three plans passed. W2 COMPLETE 2026-12-31 (§5, "W2 result").** **W3 COMPLETE 2026-12-31 (§5, "W3 result"): New Trip reads a pasted plan, walks through it in four steps and saves it.** **W4 COMPLETE 2026-12-31 (§5, "W4 result"): one box takes text, screenshots, PDF, Word and Excel, in New Trip and Import, and a picture can be pasted into a booking. W0 to W4 DEPLOYED 2026-12-31 at `ad2530a` (§5, "W6 result"); the owner's pass on production is open. Next: W5, once Q-47-16 is ruled.** A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-27 on 2026-12-31 (§3).
 
 **Origin.** The session that scoped sign-in for the connector (Plan 46, shelved by the owner 2026-12-31) ended on a different way to lower the barrier for a friend trying Trippy: plan the trip in the assistant they already use, copy the result, paste it into Trippy. No connection, no token.
 
@@ -429,7 +429,7 @@ A save cut off between lookups left no trip, day, booking or stop behind, on all
 
 ### W4 — One box for everything, with Word and Excel
 
-**Status:** COMPLETE 2026-12-31, local, not deployed (approved the same day, D-47-22 to D-47-27).
+**Status:** COMPLETE 2026-12-31, deployed the same day (approved the same day, D-47-22 to D-47-27).
 
 **Orchestrator:** Opus 5.6 at high effort, coding it itself. The parts share the same few files, and clipboard and spreadsheet faults are silent: a wrong hour or a picture in place of text looks like a normal result. One Haiku 5.5 subagent writes the words of the new test files (D-47-23).
 
@@ -527,6 +527,15 @@ A save cut off between lookups left no trip, day, booking or stop behind, on all
 
 - One deploy after W1 to W3 pass together; W4 and W5 may follow in a second.
 - The owner's click-script on production, with an invented plan.
+
+#### W6 result (2026-12-31)
+
+- **Deployed:** `ad2530a`, W0 to W4 in one deploy, on the owner's go-ahead. W5 follows in its own.
+- **Rollback point:** `544112f`. **Backup:** `trippy-2026-12-30-174614.db` in `~/backups` (server clock), logged `OK`.
+- **No migration.** `045` stays the highest applied.
+- **Checked:** the health check answers with the database connected, both containers are up, the startup log is clean, the public address serves the same bundle that was built and tested here, and `POST /api/import/plans` answers 401 without a sign-in. Before the push: frontend 1,299 tests, backend 2,124 tests (10 skipped), the build, the map check, and a secrets scan of the 17 commits.
+- **One test was fixed before the deploy.** "a quiet job keeps its response alive" raced a 60 ms job against two 15 ms pings and lost on a busy computer. The job now ends after its second ping.
+- **Open:** the owner's pass on production.
 
 ---
 
