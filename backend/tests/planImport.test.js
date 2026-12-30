@@ -45,7 +45,15 @@ beforeAll(async () => {
   app.use(express.json({ limit: '16mb' }));
   app.use(cookieParser());
   app.use('/api', importRoutes);
-  app.get('/quiet', (req, res, next) => streamJob(res, next, () => new Promise((resolve) => { setTimeout(() => resolve({ ok: 1 }), 60); }), { keepAliveMs: 15 }));
+  // A job that says nothing and ends after the second ping, so that a busy computer cannot outrun a clock.
+  app.get('/quiet', (req, res, next) => streamJob(res, next, () => new Promise((resolve) => {
+    const write = res.write.bind(res);
+    let pings = 0;
+    res.write = (text) => {
+      if (text.startsWith(': ping') && (pings += 1) === 2) resolve({ ok: 1 });
+      return write(text);
+    };
+  }), { keepAliveMs: 15 }));
   app.use(errorHandler);
   server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
   baseUrl = `http://127.0.0.1:${server.address().port}`;
@@ -545,7 +553,7 @@ describe('saving the reviewed plan', () => {
 
 it('a quiet job keeps its response alive', async () => {
   const text = await (await fetch(`${baseUrl}/quiet`)).text();
-  expect(text.match(/: ping/g).length).toBeGreaterThan(1);
+  expect(text.match(/: ping/g).length).toBeGreaterThanOrEqual(2);
   expect(text.endsWith('data: {"type":"done","ok":1}\n\n')).toBe(true);
 });
 
