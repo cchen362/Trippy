@@ -8,7 +8,7 @@
 // combination still produce responses the parsers read correctly — known block types, text read only
 // from `text` blocks, usage present, a normal stop.
 //
-// COST: about $0.15 per run. The three plans are about $0.12 of it; the rest is 9 small requests of a few hundred
+// COST: about $0.20 per run. The three plans are about $0.14 of it; the rest is 9 small requests of a few hundred
 // output tokens on Sonnet, and a few thousand on the Haiku 5.5 facts read of the PDF. To run the plans alone, add
 // `-t "whole plan"`. NEVER part of `npm test`: the
 // whole suite is skipped, and makes zero API calls, unless LIVE_ANTHROPIC=1.

@@ -1,6 +1,6 @@
 # Implementation Plan 47 — Paste a Plan
 
-**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 BUILT 2026-12-31, local, not deployed (§5, "W1 Part B result"); its paid live check on three plans has not been run and needs the owner's OK. W2 not started.** The backend reads, checks and saves a pasted plan; no screen offers it. A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-14 on 2026-12-31 (§3).
+**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 COMPLETE 2026-12-31, local, not deployed (§5, "W1 Part B result"); its live check on three plans passed. W2 not started.** The backend reads, checks and saves a pasted plan; no screen offers it. A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-14 on 2026-12-31 (§3).
 
 **Origin.** The session that scoped sign-in for the connector (Plan 46, shelved by the owner 2026-12-31) ended on a different way to lower the barrier for a friend trying Trippy: plan the trip in the assistant they already use, copy the result, paste it into Trippy. No connection, no token.
 
@@ -240,7 +240,7 @@ The third pass cost $1.94, of the "about $2" the owner agreed to. Plan 47 has sp
 
 ### W1 — The reader and the save (backend)
 
-**Status:** Part A (the first bullet) measured 2026-12-31. Part B (the rest) built 2026-12-31; the live check on three plans is not run.
+**Status:** Part A (the first bullet) measured 2026-12-31. Part B (the rest) built 2026-12-31, and its live check on three plans passed the same day.
 
 **Orchestrator:** Opus 5.6 at high effort, coding it itself. One writer: the reader's contract, the rules profile and the one-transaction save are tightly joined, and the region lock and the D-34 rules leave no room for a near miss.
 
@@ -329,7 +329,9 @@ A save cut off between lookups left no trip, day, booking or stop behind, on all
 - **F-47-27. Splitting the scripts does not mend 太古里 Taikoo Li.** Both halves were asked on the free map: the English name gives a metro line, the Chinese one the whole city. It is pinned about 4 km from Daci Temple, which stands next to it. The review screen should let a place be removed or its pin be seen, not only say "found".
 - **F-47-28. Belgium's six places without a pin** are two walking tours and two tastings, each named by the tour (F-47-26), and two sights the plan names in English and the free map holds under their local names (Rubenshuis and Galeries Royales Saint-Hubert, both found when asked that way). Measured without the Google key, which production has.
 
-**Not verified.** The live check on three plans (about $0.12, not run). Photos: the scratch runs had no Unsplash key, so only the tests cover them. A read of a screenshot or PDF through the new code.
+**Live check (2026-12-31, with the owner's OK).** The finished `readPlan` read three W0 plans from the live model, once each, and all three passed: Lisbon in 11.0 s, the Lyon weekend with no year in 7.1 s, Kyoto by day numbers with no dates in 7.2 s. Each had the right dates and number of days, the right number of bookings of each type, a place on every day and the right town for the first night. The test does not compare every place or booking detail with the answer sheet. It cost $0.14, so Plan 47 has spent $14.51 of the $14.6.
+
+**Not verified.** Photos: the scratch runs had no Unsplash key, so only the tests cover them. A read of a screenshot or PDF through the new code.
 
 ### W2 — Saved holds any place (backend)
 
