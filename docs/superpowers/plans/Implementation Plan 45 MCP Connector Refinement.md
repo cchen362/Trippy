@@ -1,6 +1,6 @@
 # Implementation Plan 45 — MCP Connector Refinement
 
-**Status:** **WRITTEN 2026-12-29, APPROVED 2026-12-30. W1 and W2 COMPLETE 2026-12-30, W3 and W4 COMPLETE 2026-12-31, none deployed; W5 is next. The owner ruled D-45-1 to D-45-6 on 2026-12-29 and D-45-7 to D-45-9 on 2026-12-30 (§3). No owner question is open.**
+**Status:** **WRITTEN 2026-12-29, APPROVED 2026-12-30. W1 to W4 COMPLETE and DEPLOYED 2026-12-31 at `946492e`. W5 is open: Edward's restart after the deploy, and the owner's pass. The owner ruled D-45-1 to D-45-6 on 2026-12-29 and D-45-7 to D-45-9 on 2026-12-30 (§3). No owner question is open.**
 
 **Origin.** The connector review of 2026-12-29: six real conversations with the owner's assistant (Edward, GPT through his own MCP client) against production, every write card declined, and a scratch server on an invented trip for apply, upload and the failure cases. The owner's words on the result: the connector was built "quite basic in the beginning just to let it connect with Edward quickly, but it's time to refine and improve on this."
 
@@ -247,6 +247,8 @@ None open. Q-45-1 became D-45-7 (yes). Q-45-2 became D-45-8 (the owner asked for
   - His reader lays out an added booking only while its `plannedEffects` entry is exactly `{ bookingIndex, stop }`. A field added there turns every add card into the plain sentence: safe, but tell the owner first.
 - What W3 changes on his card: only the words of the warnings he already shows ("The arrival time was not given and stays 12:05 pm" for "endDatetime was not sent and stays 2027-04-08T12:05:00").
 - Plan 46 is written after the owner's pass, opening with its spike.
+
+**Status: DEPLOYED 2026-12-31 at `946492e`; the owner's pass is open.** No migration. The rollback commit is `1cc9c7d`, and a verified backup was taken just before. Checked through the public address: health, the 401 and its address, the setup route refusing a signed-out caller, and the new panel in the served build. The owner confirmed that Edward had restarted with `fa6896d` before the deploy. **He needs one more restart after it:** he reads the tool list once, when he connects (F-45-19).
 
 ---
 

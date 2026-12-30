@@ -453,7 +453,7 @@ From the brief `docs/superpowers/reviews/2026-12-27-trippy-saved-places-brief.md
 
 ## Plan 45 — MCP connector refinement (owner rulings 2026-12-29)
 
-Binding on Plan 45 (`docs/superpowers/plans/Implementation Plan 45 MCP Connector Refinement.md`). Ruled after a review that drove the owner's assistant through six real scenarios. W1 and W2 (2026-12-30), W3 and W4 (2026-12-31) are built, not deployed; their code carries D-45-1, D-45-2 and D-45-8 (W1), D-45-3, D-45-4 and D-45-7 (W2), D-45-5 and D-45-6 (W3), and D-45-9 (W4).
+Binding on Plan 45 (`docs/superpowers/plans/Implementation Plan 45 MCP Connector Refinement.md`). Ruled after a review that drove the owner's assistant through six real scenarios. W1 to W4 have been in production since 2026-12-31; their code carries D-45-1, D-45-2 and D-45-8 (W1), D-45-3, D-45-4 and D-45-7 (W2), D-45-5 and D-45-6 (W3), and D-45-9 (W4).
 
 - **D-45-1: a booking can be changed over MCP, in place.** Delete-and-re-add lost an arrival time in a real run, and applying the delete first lost the booking. Delete-then-add stays possible: a new booking's draft no longer goes stale when the booking its preview named as a likely duplicate is deleted or edited first. Any other change to the trip's bookings still makes it stale.
 - **D-45-2: a trip can be created with no booking, and its title, dates and destinations changed, over MCP.**
