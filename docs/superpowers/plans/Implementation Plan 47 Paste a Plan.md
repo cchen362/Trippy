@@ -1,6 +1,6 @@
 # Implementation Plan 47 — Paste a Plan
 
-**Status:** **WRITTEN 2026-12-31. Not approved, nothing built.** The owner ruled the scope and D-47-1 to D-47-9 on 2026-12-31 (§3). Two owner questions are open (§4). W0 is a measurement and gates every later wave.
+**Status:** **WRITTEN and APPROVED 2026-12-31. Nothing built.** The owner ruled the scope and D-47-1 to D-47-11 on 2026-12-31 (§3). No owner question is open (§4). W0 is a measurement and gates every later wave.
 
 **Origin.** The session that scoped sign-in for the connector (Plan 46, shelved by the owner 2026-12-31) ended on a different way to lower the barrier for a friend trying Trippy: plan the trip in the assistant they already use, copy the result, paste it into Trippy. No connection, no token.
 
@@ -80,7 +80,7 @@ One call is preferred over two, because telling a stay from a meal at a hotel ne
 
 **2.3 Review.** The existing two steps of New Trip become: paste, then review. Review shows the trip form (as today), the bookings (today's cards), the plan day by day, and "Saved for later". Every item can be removed before saving; a booking can be edited as today. Each place shows whether Trippy found it on the map; that check fills in row by row after the screen opens, through `previewStopLocation`. A place with no pin is kept and says so (D-47-5). With no dates in the plan, the form's start date is empty and required, and the days are laid from it.
 
-The screen's layout is not designed here. W3 starts with a mockup the owner approves (Q-47-1).
+The screen's layout is not designed here. W3 starts with a mockup the owner approves (D-47-10).
 
 **2.4 One save.** One server operation takes the reviewed plan and writes the trip, its bookings, its stops and its saves. Lookups run first and report progress as they go, so the response is never silent for long (F-47-8); the writes then happen in one transaction, so a failure leaves no half-made trip (F-47-2). Stops go through `itineraryOps` under a new rules profile for a reviewed plan, which carries `locationQuery` and `photoQuery` and makes no model call. The uploaded input is stored as an import artifact as today, so a booking's documents still show the file it came from (D-38-1).
 
@@ -105,6 +105,8 @@ The screen's layout is not designed here. W3 starts with a mockup the owner appr
 - **D-47-7: every test plan, booking and file is invented, and a cheaper model writes them.** The owner makes no fictitious booking by hand. No real booking, name or reference enters a fixture.
 - **D-47-8: pasting inside an existing trip is done by improving the co-pilot**, as the last build wave.
 - **D-47-9: the plan is number 47.** 46 stays with the shelved sign-in.
+- **D-47-10: the review screen is approved as a mockup before it is built** (was Q-47-1). W3 starts with it.
+- **D-47-11: a pasted save shows to everyone on the trip, with the saver's name,** the same rule as every other save (D-44-1; was Q-47-2).
 
 W2 and W3 stamp D-47-2, D-47-3 and D-47-5 in the code they govern and add the Plan 44 amendment to `docs/DECISIONS.md`.
 
@@ -112,11 +114,7 @@ W2 and W3 stamp D-47-2, D-47-3 and D-47-5 in the code they govern and add the Pl
 
 ## 4. Owner questions
 
-**Q-47-1. The review screen needs your approval as a mockup before it is built.**
-It is the one new screen, and it has to show up to forty items on a phone without reading as a form. Example: the Lisbon plan is 2 flights, 1 hotel, 23 places on 5 days and 3 saved for later. You gain a say in its look before any code; it costs one review round at the start of W3. Recommended: yes, with the mockup made from real screens of the app as in Plan 44.
-
-**Q-47-2. Does a pasted save show to trip-mates like any other save?**
-Plan 44 made every save visible to everyone on the trip, with the saver's name (D-44-1). Example: you paste a plan with "the ginjinha stall" undated, and your travel partner opens Saved for Lisbon. Recommended: yes, the same rule, because a second rule for one kind of save is a thing to explain and to get wrong.
+None open. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
 
 ---
 
@@ -162,7 +160,7 @@ Plan 44 made every save visible to everyone on the trip, with the saver's name (
 
 **Orchestrator:** Opus 5.6 at high effort for the mockup and the review; one Sonnet 5.6 subagent builds the screen from the approved mockup, briefed with the obsidian, field-size and safe-area rules. It can run beside W2: no file is shared.
 
-- The mockup, and the owner's approval (Q-47-1).
+- The mockup, and the owner's approval (D-47-10).
 - New Trip: paste, then review (§2.3), on `ModalShell`; progress while saving; the empty Trips screen says a plan can be pasted.
 - The pause-date line reads the plan's bookings and destinations (F-47-13).
 
