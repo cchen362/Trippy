@@ -24,7 +24,7 @@ export const BOOKING_TYPES = ['flight', 'train', 'bus', 'ferry', 'hotel', 'other
 // (as confirmArtifact does for client-edited bookings) is idempotent.
 const DATETIME_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/;
 
-function validateInputs(inputs) {
+export function validateInputs(inputs) {
   if (!Array.isArray(inputs) || inputs.length === 0) {
     throw Object.assign(new Error('At least one input is required'), { status: 400 });
   }
@@ -82,7 +82,7 @@ function validateInputs(inputs) {
   });
 }
 
-function assertArtifactAccess(userId, artifactId) {
+export function assertArtifactAccess(userId, artifactId) {
   const db = getDb();
   const row = db.prepare('SELECT * FROM import_artifacts WHERE id = ?').get(artifactId);
   if (!row) {
@@ -100,29 +100,66 @@ function assertArtifactAccess(userId, artifactId) {
   throw Object.assign(new Error('Import artifact not found'), { status: 404 });
 }
 
-function findCachedArtifact(userId, tripId, fileHashes) {
-  const db = getDb();
-  const sortedHashes = [...fileHashes].sort();
+// A stored plan (Plan 47) is an import artifact whose extracted_json has a `plan` key; it is null until the plan is read.
+export const IS_PLAN_SQL = "json_type(extracted_json, '$.plan') IS NOT NULL";
 
-  const candidates = db.prepare(`
+// The newest of `candidates` ([{ id }], newest first) that holds exactly the files with these hashes, or null.
+export function artifactWithSameFiles(candidates, fileHashes) {
+  const wanted = [...fileHashes].sort();
+  const hashesOf = getDb().prepare('SELECT content_hash FROM import_artifact_files WHERE artifact_id = ?');
+  return candidates.find(({ id }) => {
+    const hashes = hashesOf.all(id).map((row) => row.content_hash).sort();
+    return hashes.length === wanted.length && hashes.every((hash, i) => hash === wanted[i]);
+  }) ?? null;
+}
+
+function findCachedArtifact(userId, tripId, fileHashes) {
+
+  const candidates = getDb().prepare(`
     SELECT id FROM import_artifacts
     WHERE user_id = ?
       AND (trip_id IS ? OR trip_id = ?)
       AND status IN ('extracted', 'confirmed')
+      AND NOT (${IS_PLAN_SQL})
     ORDER BY created_at DESC
   `).all(userId, tripId ?? null, tripId ?? null);
 
-  const fileHashStmt = db.prepare(`
-    SELECT content_hash FROM import_artifact_files WHERE artifact_id = ? ORDER BY position
-  `);
+  return artifactWithSameFiles(candidates, fileHashes)?.id ?? null;
+}
 
-  for (const candidate of candidates) {
-    const hashes = fileHashStmt.all(candidate.id).map((r) => r.content_hash).sort();
-    if (hashes.length === sortedHashes.length && hashes.every((h, i) => h === sortedHashes[i])) {
-      return candidate.id;
-    }
-  }
-  return null;
+// Stores an upload and its files, before it is read. `validated` is validateInputs()'s answer. Returns the artifact id.
+export function storeArtifact(userId, { tripId = null, validated, extractedJson = null }) {
+  const db = getDb();
+  return db.transaction(() => {
+    const artifact = db.prepare(`
+      INSERT INTO import_artifacts (user_id, trip_id, status, extracted_json)
+      VALUES (?, ?, 'extracting', ?)
+      RETURNING id
+    `).get(userId, tripId, extractedJson);
+
+    const insertFile = db.prepare(`
+      INSERT INTO import_artifact_files
+        (artifact_id, position, kind, media_type, filename, size_bytes, content_hash, content)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    validated.forEach((f, i) => {
+      insertFile.run(artifact.id, i, f.kind, f.mediaType, f.filename, f.sizeBytes, f.contentHash, f.contentBuffer);
+    });
+
+    return artifact.id;
+  })();
+}
+
+// The files as the model reader takes them.
+export const filesForReader = (validated) => validated.map((f) => ({
+  kind: f.kind,
+  mediaType: f.mediaType,
+  content: f.kind === 'text' ? f.text : f.base64,
+}));
+
+export function markArtifactFailed(artifactId, err) {
+  getDb().prepare('UPDATE import_artifacts SET status = ?, error = ? WHERE id = ?').run('failed', err.message, artifactId);
+  console.error('[import] extraction failed artifactId=%s:', artifactId, err);
 }
 
 // Shared with the MCP draft validator (Plan 28 W2.1) — never duplicate this
@@ -273,7 +310,7 @@ function computeWarnings(tripId, extraction) {
   return warnings;
 }
 
-function mapArtifactMetadata(row) {
+export function mapArtifactMetadata(row) {
   return {
     id: row.id,
     userId: row.user_id,
@@ -317,14 +354,8 @@ async function runExtraction(userId, artifactId, validatedFiles, tripId) {
     }
   }
 
-  const filesForClaude = validatedFiles.map((f) => ({
-    kind: f.kind,
-    mediaType: f.mediaType,
-    content: f.kind === 'text' ? f.text : f.base64,
-  }));
-
   try {
-    const { extraction, model } = await extractBookings({ actor: userId, files: filesForClaude, tripContext });
+    const { extraction, model } = await extractBookings({ actor: userId, files: filesForReader(validatedFiles), tripContext });
 
     const normalizedBookings = extraction.bookings.map((b) =>
       normalizeExtractedBooking(b, {
@@ -342,9 +373,7 @@ async function runExtraction(userId, artifactId, validatedFiles, tripId) {
     const warnings = computeWarnings(tripId, normalizedExtraction);
     return { artifact: detail.artifact, extraction: normalizedExtraction, warnings, cached: false };
   } catch (err) {
-    db.prepare('UPDATE import_artifacts SET status = ?, error = ? WHERE id = ?')
-      .run('failed', err.message, artifactId);
-    console.error('[import] extraction failed artifactId=%s:', artifactId, err);
+    markArtifactFailed(artifactId, err);
     throw err;
   }
 }
@@ -372,26 +401,7 @@ export async function createArtifactAndExtract(userId, { tripId, inputs, force =
   // After the reuse above, which makes no model call, and before anything is stored.
   assertAiAllowed(userId);
 
-  const db = getDb();
-
-  const artifactId = db.transaction(() => {
-    const artifact = db.prepare(`
-      INSERT INTO import_artifacts (user_id, trip_id, status)
-      VALUES (?, ?, 'extracting')
-      RETURNING id
-    `).get(userId, tripId || null);
-
-    const insertFile = db.prepare(`
-      INSERT INTO import_artifact_files
-        (artifact_id, position, kind, media_type, filename, size_bytes, content_hash, content)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-    validated.forEach((f, i) => {
-      insertFile.run(artifact.id, i, f.kind, f.mediaType, f.filename, f.sizeBytes, f.contentHash, f.contentBuffer);
-    });
-
-    return artifact.id;
-  })();
+  const artifactId = storeArtifact(userId, { tripId: tripId || null, validated });
 
   return runExtraction(userId, artifactId, validated, tripId);
 }
@@ -399,6 +409,10 @@ export async function createArtifactAndExtract(userId, { tripId, inputs, force =
 export async function reextractArtifact(userId, artifactId) {
   const artifactRow = assertArtifactAccess(userId, artifactId);
   const db = getDb();
+  // Reading a plan for its bookings alone would overwrite its places.
+  if (db.prepare(`SELECT 1 FROM import_artifacts WHERE id = ? AND ${IS_PLAN_SQL}`).get(artifactId)) {
+    throw Object.assign(new Error('This upload is a whole plan. Paste it again to have it read again.'), { status: 400 });
+  }
 
   const fileRows = db.prepare(`
     SELECT * FROM import_artifact_files WHERE artifact_id = ? ORDER BY position

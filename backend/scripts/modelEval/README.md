@@ -259,20 +259,21 @@ counted) the recovered, right, generic and wrong counts and the wrong-place rate
 
 ## The whole-plan reader (Plan 47 W0, W1)
 
-`plan.mjs` measures a prototype that no product code imports: `lib/planContract.mjs` holds its schema, prompt
-and answer check. Results and the go/no-go are in Plan 47, "W0 result" and "W1 Part A result".
+`plan.mjs` measures the live reader's own requests, answer check and rules (`src/services/claude.js`,
+`src/services/planRules.js`). Results and the go/no-go are in Plan 47, "W0 result" and "W1 Part A result".
 
 ```bash
 NODE_ENV=test node scripts/modelEval/plan.mjs --compile                          # does each schema compile
-NODE_ENV=test node scripts/modelEval/plan.mjs --profile two-call --repeat 3 --concurrency 6
-NODE_ENV=test node scripts/modelEval/plan.mjs --profile two-call --rendered      # screenshots and PDFs
+NODE_ENV=test node scripts/modelEval/plan.mjs --profile control --repeat 3 --concurrency 6
+NODE_ENV=test node scripts/modelEval/plan.mjs --profile control --rendered      # screenshots and PDFs
 node scripts/modelEval/score.mjs plan --run <file.jsonl>,<file.jsonl> --detail   # files are pooled
 NODE_ENV=test node scripts/modelEval/planMapTiming.mjs --run <file.jsonl> --plan vietnam-fourteen-days
 ```
 
-- `one-call` asks for everything at once; `two-call` sends the same prompt twice side by side, once for the
-  trip and its bookings and once for the places. `bookings-only` sends the first half alone, to measure a change to the
-  bookings. `--from <n>` numbers the first pass, to continue an earlier file.
+- `control` sends the same prompt twice side by side, once for the trip and its bookings and once for the places, as
+  `readPlan` does. `bookings-only` sends the first half alone, to measure a change to the bookings. `--from <n>` numbers the
+  first pass, to continue an earlier file. The runs of W0 and W1 Part A are under `runs/plan/two-call`, the name `control`
+  had then; W0's `one-call` (everything in one request) was dropped after it lost.
 - The wave's budget (`PLAN_BUDGET_USD`) is counted over every record under `runs/plan/`. No read starts unless the worst case of
   all reads in flight still fits, so a high `--concurrency` stops earlier than the money spent suggests.
 - `fixtures/plan/<id>.json` is the answer sheet and `texts/<id>.txt` the plan. `allowed` names places a

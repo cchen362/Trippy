@@ -10,6 +10,8 @@ import {
   getArtifactFile,
   deleteArtifact,
 } from '../services/importer.js';
+import { checkPlanPins, readPlanUpload, savePlan } from '../services/planImport.js';
+import { streamJob } from '../utils/eventStream.js';
 
 const router = Router();
 router.use(requireAuth);
@@ -32,6 +34,26 @@ router.post('/import/artifacts/:id/confirm', (req, res, next) => {
   confirmArtifact(req.user.id, req.params.id, { tripId, bookings })
     .then((result) => res.status(201).json(result))
     .catch(next);
+});
+
+// A whole plan (Plan 47). Each answers as an event stream: progress as it goes, then `done` with the result.
+router.post('/import/plans', (req, res, next) => {
+  const { inputs, force } = req.body || {};
+  streamJob(res, next, ({ send }) => readPlanUpload(req.user.id, {
+    inputs, force: Boolean(force), onProgress: (progress) => send({ type: 'progress', ...progress }),
+  }));
+});
+
+router.post('/import/plans/:id/pins', (req, res, next) => {
+  streamJob(res, next, ({ send, signal }) => checkPlanPins(req.user.id, req.params.id, req.body, {
+    signal, onPin: (pin) => send({ type: 'pin', ...pin }),
+  }));
+});
+
+router.post('/import/plans/:id/save', (req, res, next) => {
+  streamJob(res, next, ({ send, signal }) => savePlan(req.user.id, req.params.id, req.body, {
+    signal, onProgress: (progress) => send({ type: 'progress', ...progress }),
+  }));
 });
 
 router.get('/trips/:tripId/import/artifacts', requireTripAccess, (req, res, next) => {

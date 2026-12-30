@@ -47,7 +47,7 @@ export const COPILOT_RULES = Object.freeze({
   photoDescriptor: true,
   oneOperationPerStop: false,
   coordinateTag: 'copilot',
-  mcpChecks: false,
+  fullChecks: false,
   limits: null,
   movePosition: 'required',
   messages: Object.freeze({
@@ -80,7 +80,7 @@ export const MCP_RULES = Object.freeze({
   oneOperationPerStop: true,
   // D-39-3: client coordinates are a hint the resolver re-checks, tagged 'mcp'.
   coordinateTag: 'mcp',
-  mcpChecks: true,
+  fullChecks: true,
   // D-39-6: the tool's JSON schema reads these same numbers, so the declared limits and the checks below cannot drift.
   limits: Object.freeze({
     maxOperations: 60, noteMax: 4000, titleMax: 200, durationMax: 60,
@@ -91,6 +91,32 @@ export const MCP_RULES = Object.freeze({
     emptySet: 'A draft must contain at least one operation.',
     // D-39-5 and Plan 11 D6: a booking-linked stop is untouchable except to be repositioned by order_day.
     bookingLinked: (label, action) => `${label} (${action}) is about a booking's own stop, which follows that booking; only its place in the day's order can change here.`,
+  }),
+});
+
+// What saving a pasted plan may do (Plan 47): add the plan's places to the days of the trip being made, nothing else. No model
+// call for photos, because the plan's reader already gave each place its own photoQuery (F-47-8). The operations are built by
+// planImport.js, never taken from a client, so the location hints are the server's own. The reader's place types repeat
+// stopTypes; a test pins the equality.
+export const PLAN_RULES = Object.freeze({
+  stopTypes: MCP_RULES.stopTypes,
+  actions: Object.freeze(['add_stop']),
+  opKeys: Object.freeze({ add_stop: Object.freeze(['dayId', 'stop', 'ref']) }),
+  addStopKeys: Object.freeze([
+    'title', 'type', 'time', 'note', 'photoQuery', 'locationQuery', 'locationAliases', 'locationCity', 'locationCountry',
+  ]),
+  updateFields: Object.freeze([]),
+  timeFormat: '24-hour "HH:MM" or null',
+  photoDescriptor: false,
+  oneOperationPerStop: false,
+  coordinateTag: null,
+  fullChecks: true,
+  // W0's longest plan, 14 days, held 79 places.
+  limits: Object.freeze({ ...MCP_RULES.limits, maxOperations: 400 }),
+  movePosition: 'optional',
+  messages: Object.freeze({
+    emptySet: 'A plan with no places has nothing to add to its days.',
+    bookingLinked: (label, action) => `${label} (${action}) targets a booking's own stop.`,
   }),
 });
 
@@ -348,9 +374,9 @@ function isNullableQuery(value) {
   return value === null || value === undefined || (typeof value === 'string' && value.trim().length > 0);
 }
 
-// The checks only the MCP rules add. All of them are reported, not just the first. `index` is the
+// The checks a profile with `fullChecks` adds. All of them are reported, not just the first. `index` is the
 // operation's 0-based position, used for the `field` path (operations[3].stop.note).
-function mcpOperationIssues(op, label, index, limits) {
+function strictOperationIssues(op, label, index, limits) {
   const issues = [];
   const add = (code, message, field) => issues.push({ code, message, ...(field ? { field } : {}) });
   const checkLength = (value, max, path, name) => {
@@ -405,8 +431,8 @@ function mcpOperationIssues(op, label, index, limits) {
   return issues;
 }
 
-// Cross-operation checks (MCP rules). Only operations that passed their own checks take part.
-function mcpCrossOperationIssues(operations, validIndexes, rules) {
+// Cross-operation checks (`fullChecks`). Only operations that passed their own checks take part.
+function crossOperationIssues(operations, validIndexes, rules) {
   const db = getDb();
   const issues = [];
   const push = (index, code, message) => {
@@ -526,8 +552,8 @@ export function validateOperations(operations, tripId, rules) {
     const found = [];
     const shared = firstOperationIssue(op, label, tripId, rules);
     if (shared) found.push(shared);
-    if (rules.mcpChecks && isPlainObject(op) && rules.actions.includes(op.action)) {
-      found.push(...mcpOperationIssues(op, label, i, rules.limits));
+    if (rules.fullChecks && isPlainObject(op) && rules.actions.includes(op.action)) {
+      found.push(...strictOperationIssues(op, label, i, rules.limits));
     }
     if (found.length === 0) validIndexes.add(i);
     for (const issue of found) {
@@ -552,7 +578,7 @@ export function validateOperations(operations, tripId, rules) {
     });
   }
 
-  if (rules.mcpChecks) issues.push(...mcpCrossOperationIssues(operations, validIndexes, rules));
+  if (rules.fullChecks) issues.push(...crossOperationIssues(operations, validIndexes, rules));
 
   if (issues.length > 0) return { ok: false, reason: issues[0].message, issues };
   return { ok: true };
@@ -782,7 +808,10 @@ function cancelled() {
 // transaction, producing ready-to-write row data (fact 11). The operations must already have
 // passed validateOperations. Adds resolve in operation order, then updates. `signal` aborts
 // between stops; `onProgress({ done, total })` is awaited after each resolved stop.
-export async function resolveOperations({ userId, tripId, operations, rules, signal, onProgress }) {
+//
+// `days` (Map of dayId to a stand-in day row) resolves add_stop for days that are not written yet; the caller then wires each
+// resolved stop to its real day before writeOperations. `claimedPhotoIds` is shared by a caller that resolves bookings too.
+export async function resolveOperations({ userId, tripId, operations, rules, signal, onProgress, days = null, claimedPhotoIds = [] }) {
   const addOps = operations.filter((op) => op.action === 'add_stop');
   const removeOps = operations.filter((op) => op.action === 'remove_stop');
   const moveOps = operations.filter((op) => op.action === 'move_stop');
@@ -790,7 +819,7 @@ export async function resolveOperations({ userId, tripId, operations, rules, sig
   const orderOps = operations.filter((op) => op.action === 'order_day');
   // One list shared by every resolve in this call: stops resolved here are not written until the caller's
   // transaction, so each resolve must see the photos the earlier ones picked.
-  const photoOptions = { photoDescriptor: rules.photoDescriptor, claimedPhotoIds: [] };
+  const photoOptions = { photoDescriptor: rules.photoDescriptor, claimedPhotoIds };
   const total = addOps.length + updateOps.length;
   let done = 0;
   const step = async () => {
@@ -803,7 +832,7 @@ export async function resolveOperations({ userId, tripId, operations, rules, sig
   const resolvedAdds = [];
   for (const [index, op] of addOps.entries()) {
     if (signal?.aborted) throw cancelled();
-    const data = await resolveCreateStopData(userId, op.dayId, addInputs[index], photoOptions);
+    const data = await resolveCreateStopData(userId, op.dayId, addInputs[index], { ...photoOptions, day: days?.get(op.dayId) });
     resolvedAdds.push({ data, ref: op.ref ?? null, dayId: op.dayId, position: op.position ?? null });
     await step();
   }

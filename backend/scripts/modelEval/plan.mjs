@@ -1,14 +1,14 @@
-// Plan 47 W0 — the whole-plan reader, measured on invented plans.
+// Plan 47 — the whole-plan reader, measured on invented plans.
 //
 //   cd backend; NODE_ENV=test node scripts/modelEval/plan.mjs --compile
-//   cd backend; NODE_ENV=test node scripts/modelEval/plan.mjs --profile one-call [--repeat 3] [--from 1] [--only id,id]
+//   cd backend; NODE_ENV=test node scripts/modelEval/plan.mjs [--profile bookings-only] [--repeat 3] [--from 1] [--only id,id]
 //        [--rendered | --all] [--concurrency 3] [--max-usd 4]
-//   node scripts/modelEval/score.mjs plan --profile one-call,two-call --detail
+//   node scripts/modelEval/score.mjs plan --profile control --detail
 //
-// Reads every sheet in fixtures/plan/ with the prototype contract (lib/planContract.mjs) and writes one
-// JSON line per plan and run to data/model-eval/runs/plan/<profile>/. By default only the pasted texts
+// Reads every sheet in fixtures/plan/ with the live reader's own requests, answer check and rules
+// (src/services/claude.js, src/services/planRules.js) and writes one JSON line per plan and run to data/model-eval/runs/plan/<profile>/. By default only the pasted texts
 // run; --rendered runs the screenshots and PDFs instead, --all runs both. --compile sends each of the
-// three schemas twice on a one-line plan (cold, then warm) and reports whether the API compiles them;
+// two schemas twice on a one-line plan (cold, then warm) and reports whether the API compiles them;
 // --only compile-places keeps to one.
 //
 // Spending: --max-usd caps one run; PLAN_BUDGET_USD caps the wave, counted from every record already in
@@ -25,10 +25,11 @@ import {
   FIXTURES_DIR, RUNS_DIR, buildRecord, filterItems, openRunFile, parseArgs, printProgress, readRunFile, runPool,
 } from './lib/runner.mjs';
 import { adminActor, makeCopy, removeCopy } from './lib/dbCopy.mjs';
-import { PLAN_PARTS, buildPlanRequest, classifyPlanResponse, toPlan } from './lib/planContract.mjs';
-import { getProfile, toServiceProfile } from './profiles.mjs';
+import { assertControlIsLive, getProfile, toServiceProfile } from './profiles.mjs';
 import { config } from '../../src/config.js';
 import { assertAiAllowed } from '../../src/services/aiAccess.js';
+import { PLAN_PARTS, buildPlanRequest, classifyPlanResponse } from '../../src/services/claude.js';
+import { toPlan } from '../../src/services/planRules.js';
 
 const WORKLOAD = 'plan';
 // W0's $10 was ruled with the plan; $8.09 of it was spent. The owner added about $3 for the
@@ -81,8 +82,9 @@ const COMPILE_FIXTURE = {
 async function main() {
   const args = planArgs();
   const compile = args.flags.has('compile');
-  const profile = getProfile(WORKLOAD, args.profile === 'control' ? 'one-call' : args.profile);
+  const profile = getProfile(WORKLOAD, args.profile);
   const serviceProfile = toServiceProfile(profile);
+  assertControlIsLive(WORKLOAD);
 
   installRecorder();
   const handle = await makeCopy(WORKLOAD);

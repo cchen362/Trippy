@@ -1,14 +1,16 @@
 // Plan 30 W1 — opt-in live smoke test against the real Anthropic API.
 //
 // One tiny request per workload SHAPE (extraction text+image, descriptor, co-pilot tools+stream,
-// discovery NDJSON stream), plus one document-facts read of a two-page PDF (Plan 37), sent with the
+// discovery NDJSON stream), plus one document-facts read of a two-page PDF (Plan 37) and three whole plans
+// (Plan 47, two requests each), sent with the
 // real SDK client and the settings production sends (requestSettings(profileFor(workload))). It
 // answers one question the mocked suite cannot: does the currently configured model/SDK/profile
 // combination still produce responses the parsers read correctly — known block types, text read only
 // from `text` blocks, usage present, a normal stop.
 //
-// COST: pennies per run (about 9 small requests; the largest are a few hundred output tokens on
-// Sonnet, and a few thousand on the Haiku 5.5 facts read of the PDF). NEVER part of `npm test`: the
+// COST: about $0.15 per run. The three plans are about $0.12 of it; the rest is 9 small requests of a few hundred
+// output tokens on Sonnet, and a few thousand on the Haiku 5.5 facts read of the PDF. To run the plans alone, add
+// `-t "whole plan"`. NEVER part of `npm test`: the
 // whole suite is skipped, and makes zero API calls, unless LIVE_ANTHROPIC=1.
 //
 // RUN (PowerShell, from backend/ — config.js loads backend/.env, which holds the real key):
@@ -25,7 +27,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { config } from '../../src/config.js';
 import {
   profileFor, requestSettings, classifyStop, extractBookings, generatePhotoDescriptor, validateAgainstSchema,
-  PHOTO_DESCRIPTOR_OUTPUT_FORMAT, PHOTO_DESCRIPTOR_OUTPUT_SCHEMA, PHOTO_DESCRIPTOR_SYSTEM, SCENE_TYPES, readDocumentFacts,
+  PHOTO_DESCRIPTOR_OUTPUT_FORMAT, PHOTO_DESCRIPTOR_OUTPUT_SCHEMA, PHOTO_DESCRIPTOR_SYSTEM, SCENE_TYPES, readDocumentFacts, readPlan,
 } from '../../src/services/claude.js';
 import { extractPdfPages, findQuote } from '../../src/services/documentText.js';
 import {
@@ -241,5 +243,21 @@ describe.skipIf(process.env.LIVE_ANTHROPIC !== '1')('live Anthropic smoke (Plan 
     for (const fact of result.value.facts) expect(fact.quote.trim().length).toBeGreaterThan(0);
     const { pages } = await extractPdfPages(bytes);
     expect(result.value.facts.some((fact) => findQuote(pages, fact.quote).found)).toBe(true);
+  }, 180_000);
+
+  // Three invented plans of the model evaluation, each with its answer sheet: dates and references, a city break with no
+  // year, and day numbers with no dates at all.
+  it.each(['lisbon-full', 'lyon-weekend-no-year', 'kyoto-day-numbers-no-dates'])('a whole plan through the real readPlan: %s (Plan 47)', async (id) => {
+    const fixtures = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'scripts', 'modelEval', 'fixtures', 'plan');
+    const { today, expected } = JSON.parse(readFileSync(join(fixtures, `${id}.json`), 'utf8'));
+    const { plan } = await readPlan({
+      actor, today, files: [{ kind: 'text', content: readFileSync(join(fixtures, 'texts', `${id}.txt`), 'utf8') }],
+    });
+
+    expect(plan.kind).toBe('plan');
+    expect(plan.trip).toMatchObject({ startDate: expected.trip.startDate, endDate: expected.trip.endDate, dayCount: expected.trip.dayCount });
+    expect(plan.bookings.map((b) => b.type).sort()).toEqual(expected.bookings.map((b) => b.type).sort());
+    expect(plan.days.every((day) => day.places.length > 0)).toBe(true);
+    expect([expected.trip.destinations[0].city].flat()).toContain(plan.days[0].night?.city);
   }, 180_000);
 });

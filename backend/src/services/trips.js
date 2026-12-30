@@ -1480,14 +1480,18 @@ export async function suggestCountryForDestinationText(destinationText) {
   return resolution?.countryCode || null;
 }
 
-export async function updateDayCityOverride(userId, tripId, date, cityOverride) {
-  assertTripAccess(userId, tripId);
-  const db = getDb();
-  const cityOverrideCountry = await resolveCountryForCityText(cityOverride);
-  const result = db.prepare(`
+// The day's own city (layer 1 of deriveDayGeo). Returns the changed row, or undefined when the trip has no such day.
+export function writeDayCityOverride(tripId, date, { city, countryCode }) {
+  return getDb().prepare(`
     UPDATE days SET city_override = ?, city_override_country = ? WHERE trip_id = ? AND date = ?
     RETURNING id, date, city_override, city_override_country
-  `).get(cityOverride ?? null, cityOverrideCountry, tripId, date);
+  `).get(city ?? null, countryCode ?? null, tripId, date);
+}
+
+export async function updateDayCityOverride(userId, tripId, date, cityOverride) {
+  assertTripAccess(userId, tripId);
+  const countryCode = await resolveCountryForCityText(cityOverride);
+  const result = writeDayCityOverride(tripId, date, { city: cityOverride, countryCode });
   if (!result) throw Object.assign(new Error('Day not found'), { status: 404 });
   return {
     date: result.date,

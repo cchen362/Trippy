@@ -450,8 +450,10 @@ function nextSortOrder(dayId) {
 // every existing caller.
 // The access check, title rule and location resolution a new stop goes through. Shared by
 // resolveCreateStopData and previewStopLocation so a preview can never resolve differently from the apply.
-async function resolveCreateLocation(userId, dayId, input) {
-  const day = assertDayAccess(userId, dayId);
+// `providedDay` stands in for a day that is not written yet (Plan 47: a pasted plan is looked up before its trip exists), as
+// resolveBookingStopData's own `day` does. Its row carries the city and country to search in, and a null id and trip_id.
+async function resolveCreateLocation(userId, dayId, input, providedDay) {
+  const day = providedDay ?? assertDayAccess(userId, dayId);
   const title = input.title?.trim();
 
   if (!title) {
@@ -469,8 +471,8 @@ function claimPhoto(claimedPhotoIds, photo) {
   if (claimedPhotoIds && photo?.photoId) claimedPhotoIds.push(photo.photoId);
 }
 
-export async function resolveCreateStopData(userId, dayId, input, { photoDescriptor = true, claimedPhotoIds = null } = {}) {
-  const { day, title, location } = await resolveCreateLocation(userId, dayId, input);
+export async function resolveCreateStopData(userId, dayId, input, { photoDescriptor = true, claimedPhotoIds = null, day: providedDay } = {}) {
+  const { day, title, location } = await resolveCreateLocation(userId, dayId, input, providedDay);
 
   const type = input.type || 'explore';
   const dayGeo = getDayGeo(day.id);
@@ -642,9 +644,9 @@ export async function resolveUpdateStopData(userId, stopId, input, { photoDescri
 // D-39-16: the location half of an add (dayId) or an update (stopId), resolved exactly as the real
 // create/update would resolve it, with no photo lookup and no write. The resolver's own cache rows
 // are the only side effect, and they are what lets the apply reuse the lookup.
-export async function previewStopLocation(userId, { dayId, stopId, input }) {
+export async function previewStopLocation(userId, { dayId, stopId, input, day }) {
   if (stopId) return (await resolveUpdateLocation(userId, stopId, input)).location;
-  return (await resolveCreateLocation(userId, dayId, input)).location;
+  return (await resolveCreateLocation(userId, dayId, input, day)).location;
 }
 
 export function writeUpdateStop(resolved) {

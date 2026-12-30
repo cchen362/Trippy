@@ -419,6 +419,18 @@ export function normalizeFlightDetails(details, { title } = {}) {
   return { ...details, carrierCode: designator.carrierCode, flightNumber: designator.flightNumber };
 }
 
+// The form the import schema holds a flight's codes to (D-34-4). The plan reader's schema cannot carry those patterns
+// (F-47-17), so planImport.js asks here. Each returns the cleaned code, or null when it is not one.
+export function validCarrierCode(value) {
+  const code = cleanFlightPart(value);
+  return CARRIER_CODE_RE.test(code) ? code : null;
+}
+
+export function validFlightNumber(value) {
+  const number = cleanFlightPart(value);
+  return FLIGHT_NUMBER_RE.test(number) ? number : null;
+}
+
 export function normalizeFlightQuery({ carrierCode, flightNumber, flightQuery }) {
   const combined = cleanFlightPart(flightQuery);
 

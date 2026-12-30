@@ -136,12 +136,11 @@ export const PROFILES = {
     // effort high over a trip's facts can think long; 64,000 is a ceiling, not a target.
     'readiness-sonnet-55-high': { model: SONNET_55, maxTokens: 64000, effort: 'high' },
   },
-  // Plan 47 W0: the whole-plan reader, a prototype (lib/planContract.mjs) with no live workload and so no
-  // `control`. The import reader's model and effort. `parts` is harness-only: the requests one plan is read with.
+  // Plan 47: the whole-plan reader. `parts` is harness-only: the requests one plan is read with. The runs of W0 and
+  // W1 Part A are under runs/plan/two-call, the name `control` had before the reader was live.
   plan: {
-    'one-call': { model: SONNET_55, maxTokens: 32000, effort: 'medium', parts: ['all'] },
-    'two-call': { model: SONNET_55, maxTokens: 32000, effort: 'medium', parts: ['bookings', 'places'] },
-    // Half of two-call, to measure a change to the bookings alone. Its place scores mean nothing.
+    control: { model: SONNET_55, maxTokens: 32000, effort: 'medium', parts: ['bookings', 'places'] },
+    // Half of a read, to measure a change to the bookings alone. Its place scores mean nothing.
     'bookings-only': { model: SONNET_55, maxTokens: 32000, effort: 'medium', parts: ['bookings'] },
   },
 };

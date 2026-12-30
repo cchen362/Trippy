@@ -1,6 +1,6 @@
 # Implementation Plan 47 — Paste a Plan
 
-**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 IN PROGRESS: Part A (the town slept in) measured 2026-12-31, waiting for the owner's go and for Q-47-5 (§4); the rest of W1 is not started. Nothing in the product is built.** A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-13 on 2026-12-31 (§3).
+**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 BUILT 2026-12-31, local, not deployed (§5, "W1 Part B result"); its paid live check on three plans has not been run and needs the owner's OK. W2 not started.** The backend reads, checks and saves a pasted plan; no screen offers it. A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-14 on 2026-12-31 (§3).
 
 **Origin.** The session that scoped sign-in for the connector (Plan 46, shelved by the owner 2026-12-31) ended on a different way to lower the barrier for a friend trying Trippy: plan the trip in the assistant they already use, copy the result, paste it into Trippy. No connection, no token.
 
@@ -109,16 +109,15 @@ The screen's layout is not designed here. W3 starts with a mockup the owner appr
 - **D-47-11: a pasted save shows to everyone on the trip, with the saver's name,** the same rule as every other save (D-44-1; was Q-47-2).
 - **D-47-12: a town the traveller only travels to is not a place** (was Q-47-3, ruled "fix it first"). A town they visit and leave again the same day is one. The reader's rule was changed and measured on new plans before W1.
 - **D-47-13: a night with no named place to stay is not a booking** (was Q-47-4, ruled "no booking"). A stay is a booking when the plan names the lodging or shows it as already reserved ("our flat, booked, ref DEMO01"). A flight, train, bus or ferry needs a clock time or a service number. The night is used for the day's city instead.
+- **D-47-14: a day given to the town itself gets one row** (was Q-47-5, ruled "add the row"). When a day has no place but the plan says what to do in the town slept in ("A full day in Bruges, follow the canals wherever they lead"), code adds one row for that town with the plan's words.
 
-W1 stamps D-47-12 and D-47-13, and W2 and W3 stamp D-47-2, D-47-3 and D-47-5, in the code they govern and add the Plan 44 amendment to `docs/DECISIONS.md`.
+W1 stamps D-47-12, D-47-13 and D-47-14 (`planRules.js`), and W2 and W3 stamp D-47-2, D-47-3 and D-47-5, in the code they govern and add the Plan 44 amendment to `docs/DECISIONS.md`.
 
 ---
 
 ## 4. Owner questions
 
-**Q-47-5 (open, 2026-12-31): a day the plan gives to the town itself, naming no sight.** "Day 4: A full day in Bruges. No fixed plans, follow the canals wherever they lead", while sleeping in Bruges. The reader returns no place, so the day is empty under the heading "Bruges" and the plan's words are lost. It does state them apart (`doneThere`), so code can add one row, "Follow the canals wherever they lead", placed in Bruges, whenever a day has no place and the plan says what to do in its town. Over the 247 days read in W1 Part A, that adds the three Bruges rows and nothing else. *Recommended: add the row,* because a paste should not lose a line that says what the day is for (D-47-5). The other choice is to leave the day empty.
-
-Q-47-4 was answered on 2026-12-31 and is D-47-13. Q-47-3 was answered on 2026-12-31 and is D-47-12. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
+None open. Q-47-5 was answered on 2026-12-31 and is D-47-14. Q-47-4 was answered on 2026-12-31 and is D-47-13. Q-47-3 was answered on 2026-12-31 and is D-47-12. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
 
 ---
 
@@ -241,7 +240,7 @@ The third pass cost $1.94, of the "about $2" the owner agreed to. Plan 47 has sp
 
 ### W1 — The reader and the save (backend)
 
-**Status:** Part A (the first bullet) measured 2026-12-31. The rest waits for the owner's go.
+**Status:** Part A (the first bullet) measured 2026-12-31. Part B (the rest) built 2026-12-31; the live check on three plans is not run.
 
 **Orchestrator:** Opus 5.6 at high effort, coding it itself. One writer: the reader's contract, the rules profile and the one-transaction save are tightly joined, and the region lock and the D-34 rules leave no room for a near miss.
 
@@ -295,6 +294,42 @@ The last eight are the traveller's own words from one chatty plan, each one tap 
 - The usable-form score for flight codes counts a flight whose plan prints no number (3 of 5 here). It is not a fault of the reader.
 
 Part A cost **$1.78** of the "about $2" agreed. Plan 47 has spent $14.37 on measuring.
+
+#### W1 Part B result (2026-12-31): the reader and the save
+
+**What it is, in plain words.** The backend now takes a pasted plan, reads it, says which places it finds on the map, and saves the reviewed plan as a trip. Nobody can use it yet: the screen is W3.
+
+**What was built.**
+
+- `readPlan` in `claude.js`: two streamed requests, the prompt and schemas byte for byte as measured (a test pins their hashes). A half that breaks off is asked once more by itself. If a half still fails, the whole read fails with a named message, because half a plan would look like all of it.
+- `planRules.js`: what counts as a booking or a place (D-47-12, D-47-13, D-47-14), destinations from the nights (F-47-24), Trippy's own summary line (F-47-23), one script per search (F-47-19), and the order of a day. It calls nothing. The measuring harness now uses this same code, and `lib/planContract.mjs` is gone.
+- `planImport.js` and three routes, each answering as an event stream: `POST /api/import/plans` (read), `/:id/pins` (the map check), `/:id/save`.
+- `PLAN_RULES` in `itineraryOps.js`. No migration.
+
+**Details settled by the build, not owner rulings.**
+
+- **An upload becomes one trip.** Saving it again, after a lost answer or a double tap, returns that trip with `alreadySaved`, so no separate key is needed. Pasting the same text again makes a fresh copy without a model call, and a deleted trip lets the plan be saved again.
+- **Places are sent back by day number, never by date,** so changing the first day moves them all. The review screen must send each place's `ref`.
+- **The save stops when its client goes away; a read does not.** A read is paid for, so it finishes and is there when the same text comes again.
+- **A booking is put into its day by a rule** (`orderDay`): stated times first, then a journey before the first place in the city it reaches. A journey without a clock time is saved but is on no day, and the booking says so.
+- **The undated places are read and returned, not saved.** W2 writes them.
+
+**Checked.** `npm test`: 2,115 passed. All 236 recorded reads replayed through the new code give what was measured, plus the Bruges rows. A title that starts with its own time ("19:00 陈麻婆豆腐", 2 of 167 timed places) now drops it. Three invented plans were saved through the real routes on a scratch database, with recorded answers and real map lookups, and read back row by row. The Lisbon answer was recorded before the reader stated the nights, so its nights were filled in by hand; the other two are as recorded:
+
+| Plan | Bookings | Places | On the map |
+|---|---|---|---|
+| Lisbon | 3 | 19 | 19 |
+| Belgium | 2 | 10 | 4 |
+| Chengdu and Chongqing | 3 | 16 | 15 |
+
+A save cut off between lookups left no trip, day, booking or stop behind, on all three.
+
+**Findings.**
+
+- **F-47-27. Splitting the scripts does not mend 太古里 Taikoo Li.** Both halves were asked on the free map: the English name gives a metro line, the Chinese one the whole city. It is pinned about 4 km from Daci Temple, which stands next to it. The review screen should let a place be removed or its pin be seen, not only say "found".
+- **F-47-28. Belgium's six places without a pin** are two walking tours and two tastings, each named by the tour (F-47-26), and two sights the plan names in English and the free map holds under their local names (Rubenshuis and Galeries Royales Saint-Hubert, both found when asked that way). Measured without the Google key, which production has.
+
+**Not verified.** The live check on three plans (about $0.12, not run). Photos: the scratch runs had no Unsplash key, so only the tests cover them. A read of a screenshot or PDF through the new code.
 
 ### W2 — Saved holds any place (backend)
 

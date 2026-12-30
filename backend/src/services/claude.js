@@ -4,6 +4,7 @@ import { PROPOSE_ITINERARY_CHANGES_TOOL, SEARCH_DISCOVERY_CATALOGUE_TOOL, CHECK_
 import { normaliseForMatch } from './documentText.js';
 import { BOOKING_DETAILS } from './bookingDetails.js';
 import { assertAiAllowed } from './aiAccess.js';
+import { finishPlan, toPlan } from './planRules.js';
 import { normalizeName } from '../utils/placeNames.js';
 
 let _client = null;
@@ -23,6 +24,10 @@ export const DISCOVERY_CATEGORIES = ['essentials', 'culture', 'food', 'nature', 
 // errors are user-facing. Plan 30 W4 moved the version, not the tier: Sonnet 5.5 at effort
 // 'medium'. Reverting this constant restores Sonnet 4.6's settings (no thinking, no effort).
 export const EXTRACTION_MODEL = 'claude-sonnet-5-5';
+
+// Plan 47 W0: the import reader's model and effort, measured on 28 invented plans (Plan 47 §5). Both halves of a read use it.
+// No older row exists, because there is nothing to roll back to.
+export const PLAN_MODEL = 'claude-sonnet-5-5';
 
 export const PHOTO_DESCRIPTOR_MODEL = 'claude-haiku-5-5';
 
@@ -58,6 +63,9 @@ export const MODEL_PROFILES = Object.freeze({
     // A cut-off is a traveller-facing failure (D-30-3), the allowance is a ceiling, not a spend,
     // and this call is non-streaming, so it must stay at or under 21,333 (F-30-6).
     extraction: Object.freeze({ maxTokens: 16000, effort: 'medium' }),
+    // Plan 47 W0 / D-30-6: the largest half, 14 days and 79 places, passed 10,000 output tokens; 32,000 is about 3x. Streamed,
+    // so F-30-6's cap does not apply, and the allowance is a ceiling, not a spend.
+    plan: Object.freeze({ maxTokens: 32000, effort: 'medium' }),
     // Plan 30 W5 / D-30-6: on the 20 scenarios the largest single iteration was 1,764 output tokens
     // thinking included (an eight-search proposal step; 1,258 of them thinking) and the explain
     // step's largest was 542. 16,000 is well above the 2x rule on purpose: adaptive thinking at
@@ -114,6 +122,7 @@ export const MODEL_PROFILES = Object.freeze({
 
 const WORKLOAD_MODELS = Object.freeze({
   extraction: EXTRACTION_MODEL,
+  plan: PLAN_MODEL,
   descriptor: PHOTO_DESCRIPTOR_MODEL,
   discovery: DISCOVERY_MODEL,
   copilot: COPILOT_MODEL,
@@ -591,6 +600,23 @@ export function toAppExtraction(value) {
   return { isTravelRelated: result.kind !== 'not_travel', summary, language, bookings };
 }
 
+// D-38-2 (Plan 38): every file is preceded by its number and kind, never its filename (user-typed
+// metadata that can mislead), so `sourceFiles` can name it. A one-file request is labelled the same way.
+// Shared by extractBookings and readPlan.
+const FILE_LABEL_KIND = { text: 'pasted text', image: 'image', pdf: 'pdf' };
+
+function fileBlock({ kind, mediaType, content }) {
+  if (kind === 'text') return { type: 'text', text: content };
+  if (kind === 'image') return { type: 'image', source: { type: 'base64', media_type: mediaType, data: content } };
+  if (kind === 'pdf') return { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: content } };
+  throw new Error(`a file to read must be text, image or pdf, got "${kind}"`);
+}
+
+const labelledFiles = (files) => files.flatMap((file, index) => [
+  { type: 'text', text: `File ${index + 1} of ${files.length} (${FILE_LABEL_KIND[file.kind]}):` },
+  fileBlock(file),
+]);
+
 // Extracts structured bookings from pasted text / uploaded images / PDFs via a single
 // non-streaming Claude call. files: [{ kind: 'text'|'image'|'pdf', mediaType, content }]
 // where content is a UTF-8 string for 'text' and base64 (no data-URI prefix) otherwise.
@@ -619,25 +645,7 @@ export async function extractBookings({ actor, files, contextText, tripContext, 
     content.push({ type: 'text', text: `Additional user-provided context:\n${contextText.trim()}` });
   }
 
-  // D-38-2 (Plan 38): every file is preceded by its number and kind, never its filename (user-typed
-  // metadata that can mislead), so `sourceFiles` can name it. A one-file import is labelled the same way.
-  const FILE_LABEL_KIND = { text: 'pasted text', image: 'image', pdf: 'pdf' };
-  for (const [index, file] of files.entries()) {
-    content.push({ type: 'text', text: `File ${index + 1} of ${files.length} (${FILE_LABEL_KIND[file.kind]}):` });
-    if (file.kind === 'text') {
-      content.push({ type: 'text', text: file.content });
-    } else if (file.kind === 'image') {
-      content.push({
-        type: 'image',
-        source: { type: 'base64', media_type: file.mediaType, data: file.content },
-      });
-    } else if (file.kind === 'pdf') {
-      content.push({
-        type: 'document',
-        source: { type: 'base64', media_type: 'application/pdf', data: file.content },
-      });
-    }
-  }
+  content.push(...labelledFiles(files));
 
   console.log('[import] extract files=%d', files.length);
 
@@ -719,6 +727,294 @@ function extractionShapeError(reason, rawText) {
     status: 502,
     raw: rawText.slice(0, 2000),
   });
+}
+
+// ---------------------------------------------------------------------------
+// The whole-plan reader (Plan 47)
+//
+// A plan a traveller brings is read by two requests side by side, each seeing all of it: one states the trip and its
+// bookings, the other the places day by day with the town slept in. The answers follow the D-34 rules above: a frozen schema
+// sent as output_config.format, every property required, "" for "not given", one text block re-checked against the same
+// constant, nothing repaired. The model only states what the plan says; what counts as a booking or a place is ruled in
+// planRules.js (D-47-12, D-47-13, D-47-14).
+//
+// The booking is the import reader's own $def, never a copy, plus the day it falls on when the plan has no dates and what
+// an assumed stay was worked out from (D-47-2). Two things differ on the wire, because the API refuses a larger grammar
+// (F-47-17; the import schema itself takes one more plain string and not three, F-47-18): `details` is a list of { key, value }
+// and there is no per-field confidence. The list loses the patterns of D-34-4, so planImport.js checks a flight's codes.
+// Schema and prompt are the ones measured in Plan 47 W0 and W1 Part A; a test pins their text.
+// ---------------------------------------------------------------------------
+
+export const PLAN_PLACE_TYPES = Object.freeze(['experience', 'food', 'explore']);
+
+const objectOf = (properties, description) => ({
+  type: 'object',
+  additionalProperties: false,
+  ...(description ? { description } : {}),
+  required: Object.keys(properties),
+  properties,
+});
+
+const PLAN_DATE = { type: 'string', pattern: '^([0-9]{4}-[0-9]{2}-[0-9]{2})?$' };
+const PLAN_CLOCK = { type: 'string', pattern: '^([0-2][0-9]:[0-5][0-9])?$' };
+const PLAN_DAY_NUMBER = { type: 'string', pattern: '^([0-9]{1,3})?$' };
+
+const PLAN_BOOKING_EXTRAS = {
+  startDay: { ...PLAN_DAY_NUMBER, description: 'The day of the trip it starts on, counted from 1. "" when the plan does not place it on a day.' },
+  endDay: { ...PLAN_DAY_NUMBER, description: 'The day of the trip it ends on, counted from 1. For a stay, the day the traveller leaves the hotel.' },
+  startTime: { ...PLAN_CLOCK, description: 'Only when startDatetime is null: the clock time the plan states for the start, else "".' },
+  endTime: { ...PLAN_CLOCK, description: 'Only when endDatetime is null: the clock time the plan states for the end, else "".' },
+  assumed: { enum: ['yes', 'no'], description: 'yes when any part of this stay (that it is one, or when it ends) was worked out and not stated.' },
+  assumedFrom: { type: 'string', description: 'When assumed is yes: the words of the plan it was worked out from, copied exactly. Else "".' },
+};
+
+const { booking: IMPORT_BOOKING, ...IMPORT_DEFS } = EXTRACTION_OUTPUT_SCHEMA.$defs;
+const { fieldConfidence: _fieldConfidence, ...IMPORT_FIELDS } = IMPORT_BOOKING.properties;
+
+// What the plan says of a stay, for keepsBooking() to judge (D-47-13, Plan 47).
+const PLAN_STAY_FACTS = {
+  lodgingName: { type: 'string', description: 'For a stay: the name of the hotel or lodging, as the plan prints it. "" when the plan gives none and only says the town, the island or the kind of lodging. "" for everything that is not a stay.' },
+  reserved: { enum: ['yes', 'no'], description: 'yes only when the plan shows this is already reserved: a reference, "booked", "paid", "confirmed".' },
+};
+
+const PLAN_BOOKING = objectOf({
+  ...IMPORT_FIELDS,
+  details: {
+    type: 'array',
+    description: 'One entry for each detail the plan prints or that follows from it (cities, country codes). Leave out what it does not give.',
+    items: objectOf({ key: { enum: [...EXTRACTION_DETAIL_FIELDS] }, value: { type: 'string' } }),
+  },
+  ...PLAN_BOOKING_EXTRAS,
+  ...PLAN_STAY_FACTS,
+});
+
+const PLAN_TRIP = objectOf({
+  title: { type: 'string', description: "The plan's own title, or a short one such as \"Lisbon, May 2027\"." },
+  startDate: { ...PLAN_DATE, description: 'The first day of the trip. "" when the plan gives no dates.' },
+  endDate: { ...PLAN_DATE, description: 'The last day of the trip. "" when the plan gives no dates.' },
+  dayCount: { ...PLAN_DAY_NUMBER, description: 'How many days the plan covers. "" when it is not divided into days.' },
+  destinations: {
+    type: 'array',
+    description: 'The cities the traveller stays in or the plan is about, in order. Not the towns of a day trip.',
+    items: objectOf({
+      city: { type: 'string', description: 'Canonical English city name.' },
+      countryCode: { type: 'string', pattern: '^([A-Z]{2})?$' },
+    }),
+  },
+});
+
+// The types repeat itineraryOps.js PLAN_RULES.stopTypes, which cannot be imported back without a cycle; a test pins the equality.
+const PLAN_PLACE = objectOf({
+  name: { type: 'string', description: 'The place itself, as the plan writes it, and nothing else: "Cervejaria Ramiro". This is what a map is searched for.' },
+  title: { type: 'string', description: 'What the day shows, in the plan\'s own words and language: "Dinner at Cervejaria Ramiro".' },
+  type: { enum: [...PLAN_PLACE_TYPES], description: 'food for anywhere visited to eat or drink, experience for an activity, show or tour, explore for the rest.' },
+  time: { ...PLAN_CLOCK, description: 'Only a clock time the plan states for this place, 24-hour; the start of a range. Else "".' },
+  note: { type: 'string', description: 'What the plan says about this place beyond its title, short and in its own words. "" when it says nothing.' },
+  city: { type: 'string', description: 'Canonical English name of the city or town the place is in.' },
+  category: { enum: [...DISCOVERY_CATEGORIES] },
+  photoQuery: { type: 'string', description: 'An English stock-photo search of 3 to 8 words for this place.' },
+});
+
+// Where the traveller sleeps at the end of a day: the day's city, and what keepsPlace() judges a town by (D-47-12, Plan 47).
+const PLAN_NIGHT = objectOf({
+  town: { type: 'string', description: 'The town the traveller sleeps in, as the plan writes it, worked out from the whole plan: the town of the stay that covers this night, else the town the day ends in. The town, not the hotel or the district. "" when the plan does not say, on a night spent travelling, on the day they go home, and for the places without a day.' },
+  city: { type: 'string', description: 'The canonical English name of that town. "" when town is "".' },
+  countryCode: { type: 'string', pattern: '^([A-Z]{2})?$' },
+  doneThere: { type: 'string', description: 'What the plan has the traveller do this day in that town as a whole, in its own words: "wander the canals", "the whole day", "a walking tour". Not the places it names there. "" when it only says that they travel to it, arrive, return or sleep there.' },
+});
+
+const PLAN_DAYS = {
+  type: 'array',
+  description: 'One entry for each day of the plan, in order, with no places when it names none, then one with day "" for the places the plan gives no day.',
+  items: objectOf({
+    day: { ...PLAN_DAY_NUMBER, description: 'The day of the trip, counted from 1 on its first day. "" for the places without a day.' },
+    date: PLAN_DATE,
+    night: PLAN_NIGHT,
+    places: { type: 'array', items: { $ref: '#/$defs/place' } },
+  }),
+};
+
+const PLAN_HEAD = {
+  summary: { type: 'string', description: 'One line for the traveller: what was read, or why nothing could be.' },
+  language: { type: 'string', pattern: '^[a-z]{2}$', description: "ISO 639-1 code of the input's primary language." },
+};
+
+const planSchema = ({ head, parts, defs }) => deepFreeze(structuredClone({
+  ...objectOf({
+    ...head,
+    result: {
+      anyOf: [
+        objectOf({ kind: { const: 'plan' }, ...parts }),
+        objectOf({ kind: { const: 'travel_no_plan' } }),
+        objectOf({ kind: { const: 'not_travel' } }),
+      ],
+    },
+  }),
+  $defs: defs,
+}));
+
+export const PLAN_SYSTEM = `You are a travel-plan reading engine. You receive a plan a traveller brings (text copied from an assistant or from their notes, screenshots, or a PDF) and return what it holds as structured JSON: the trip, its bookings, its places day by day, and the places it gives no day. You copy what the plan says. You never add a place, a booking, a time or a reference of your own, and you never leave a place out.
+
+Rules:
+1. Classify the input in \`result.kind\`: \`plan\` when it holds at least one booking of the traveller's or one place they mean to visit (a full itinerary, a bare list of places and a booking confirmation all count); \`travel_no_plan\` when it is about travel but holds neither (a fare sale, a newsletter, visa advice); \`not_travel\` otherwise.
+2. Dates: today's date is given below. When the plan prints a year, use it. When it prints dates without a year, use the nearest future year in which they fit, weekdays included. When it prints no dates, leave every date "" (and startDatetime and endDatetime null) and number the days from 1. Never make up a date.
+3. A booking is one of these, and nothing else:
+   - a flight, train, bus or ferry, only when the plan gives it a clock time or a service number. Without either ("ferry over to Ostend", "train up after breakfast") it is not a booking and not a place, however certain the journey is.
+   - a hotel or other lodging the traveller sleeps at ("check in", "staying at", "hotel:", "2 nights at"), when the plan names it or shows it as already reserved, whether or not a reference is printed. A night the plan only puts in a town, or in lodging it neither names nor has reserved ("we sleep in Ghent", "two nights in Bruges, not booked yet", "some guesthouse"), is not a booking and not a place.
+   - a car rental, transfer or ticket the plan shows as already reserved, as type "other".
+4. Judge a stay by meaning. A hotel named only for a meal, tea, a bar, a pool or a spa is a place on that day, never a stay. A restaurant reservation is a place with a time, never a booking.
+5. A stay runs from its check-in to its stated check-out. When the plan states no end, it runs to the day the traveller next sleeps somewhere else, whether or not that night is a booking, or to the last day of the trip when they sleep nowhere else. Set \`assumed\` to yes for a stay worked out this way and copy the line it came from into \`assumedFrom\`. One hotel over several nights is one booking. With a date but no clock time, use T15:00 for check-in and T11:00 for check-out and say so in \`assumptions\`.
+6. Booking values: NEVER invent one. Use null for anything the plan does not print, a reference above all, and leave out a \`details\` entry you have no value for. Put the airline code in \`details.carrierCode\` and only the number in \`details.flightNumber\`; a train's number goes in \`details.trainNumber\`. Put English city names in \`details\` and the original-script name in \`details.localName\`. Country codes are ISO 3166-1 alpha-2. Give originTz and destinationTz as IANA timezones when you are confident, else null. Put every printed detail (seat, cabin, terminal, room, baggage) under its own \`details\` key.
+7. A place is anywhere the plan has the traveller go: a sight, a museum, an area, a restaurant, a café, a market, a park, a viewpoint, a street stall, a photo spot, the town of a day trip. Keep every one, in the plan's order, on the day the plan puts it, even when it is vague or you do not recognise it. Two places in one line are two places. A place visited on two days is listed on both.
+8. Not a place: the hotel slept at, checking in or out, an airport or station the traveller only arrives at or leaves from, a line that names nowhere ("free time", "lunch nearby", "explore the old town"), and a town the traveller only moves on to, arrives in or returns to ("train to Ghent", "on to Bruges", "back to Brussels"): getting there is not visiting a place, even when the line says nothing else. A town they visit and leave again the same day is a place: a day trip, or a stop on the way.
+9. \`name\` is the place alone, without the activity, the time or a description; \`title\` is the line as the day should show it. For a place with no name of its own, \`name\` is the plan's description of it.
+10. \`time\` is only a clock time the plan states for that place. "Morning", "after lunch" and "sunset" are not clock times: leave "".
+11. A place the plan names without a day ("still to fit in", "if there is time", a bare list) goes in one last entry of \`days\` whose \`day\` and \`date\` are "". Never choose a day for it, and never list it under a day as well.
+12. Each input file is labelled "File n of N". Several screenshots of one plan can repeat a few lines where they overlap: read each place and each booking once. In a booking's \`sourceFiles\`, list the number of every file it was read from.
+13. Do not explain your reasoning in prose.`;
+
+// The two halves of a read. `ask` closes the request; everything before it is the same for both.
+export const PLAN_PARTS = deepFreeze({
+  bookings: {
+    schema: planSchema({
+      head: PLAN_HEAD,
+      parts: { trip: PLAN_TRIP, bookings: { type: 'array', items: { $ref: '#/$defs/booking' } } },
+      defs: { ...IMPORT_DEFS, booking: PLAN_BOOKING },
+    }),
+    ask: 'This request asks for the trip and its bookings only. The places are read by a separate request: apply the rules that tell a booking from a place, and leave the places out.',
+  },
+  places: {
+    schema: planSchema({ head: {}, parts: { days: PLAN_DAYS }, defs: { place: PLAN_PLACE } }),
+    ask: 'This request asks for the places only, by day and undated. The trip and its bookings are read by a separate request: apply the rules that tell a booking from a place, and leave the bookings out. Give every day its `night`. The town a day ends in belongs there; it is a place as well only when the plan has the traveller do something in it.',
+  },
+});
+
+// today: 'YYYY-MM-DD'; a plan with no year is read against it.
+export function buildPlanRequest(profile, { part, today, files }) {
+  return {
+    ...requestSettings(profile, { format: { type: 'json_schema', schema: PLAN_PARTS[part].schema } }),
+    system: PLAN_SYSTEM,
+    messages: [{
+      role: 'user',
+      content: [{ type: 'text', text: `Today's date: ${today}.` }, ...labelledFiles(files), { type: 'text', text: PLAN_PARTS[part].ask }],
+    }],
+  };
+}
+
+// One half's answer: { outcome: 'complete' | 'refused' | 'truncated' | 'invalid', reason, value }. The stop is classified
+// before the content is trusted (D-30-3), and any deviation from the schema is named, never repaired (D-34-2).
+export function classifyPlanResponse(message, { part, fileCount }) {
+  const stop = classifyStop(message);
+  if (stop.outcome !== 'complete') return { outcome: stop.outcome, reason: stop.category ?? stop.stopReason, value: null };
+  const invalid = (reason) => ({ outcome: 'invalid', reason, value: null });
+  const texts = message.content.filter((block) => block.type === 'text');
+  if (texts.length !== 1) return invalid(`expected one text block, got ${texts.length}`);
+  let parsed;
+  try {
+    parsed = JSON.parse(texts[0].text);
+  } catch (err) {
+    return invalid(`not JSON (${err.message})`);
+  }
+  const checked = validateAgainstSchema(parsed, PLAN_PARTS[part].schema);
+  if (!checked.ok) return invalid(checked.error);
+  for (const booking of checked.value.result.bookings ?? []) {
+    const outOfRange = booking.sourceFiles.find((n) => n > fileCount);
+    if (outOfRange !== undefined) return invalid(`sourceFiles names file ${outOfRange} of ${fileCount}`);
+    const keys = booking.details.map((detail) => detail.key);
+    if (new Set(keys).size !== keys.length) return invalid('a booking names a detail twice');
+  }
+  return { outcome: 'complete', reason: null, value: checked.value };
+}
+
+// The frontend shows a status'd error's message as it is, so these are written for the traveller.
+const PLAN_FAILURES = {
+  refused: 'The plan reader declined to process this input. Try pasting only the plan itself.',
+  truncated: 'The plan is too long to read in one go. Try pasting it in two parts.',
+  invalid: 'The plan reader returned an unexpected shape. Please try again.',
+  error: 'The plan reader could not be reached. Please try again.',
+};
+
+function planReadError(outcome, part, reason) {
+  console.warn('[plan] read not usable part=%s outcome=%s reason=%s', part, outcome, reason);
+  return Object.assign(new Error(PLAN_FAILURES[outcome]), { status: 502, code: `plan_${outcome}` });
+}
+
+// A 4xx says the request itself was refused, so sending it again cannot help; a dropped stream, an overload or a 5xx can pass.
+const mayPass = (err) => !(err?.status >= 400 && err.status < 500) || [408, 409, 429].includes(err.status);
+
+/**
+ * Reads a whole plan: the trip, its bookings, its places day by day and its undated places (Plan 47 §2.1).
+ * files: [{ kind: 'text'|'image'|'pdf', mediaType, content }], as extractBookings takes them.
+ * Returns { plan, model, usage } with `plan` as finishPlan() shapes it. onProgress({ places, bookingsRead }) is called as the
+ * answer is written: a long plan takes up to 40 s (F-47-22). `today` and `profile` are for the measuring harness and tests.
+ * Both halves are needed. One that breaks off is asked once more by itself; if it still fails, the read fails with a named
+ * 502 and the other half is stopped, because half a plan would look like the whole of one.
+ */
+export async function readPlan({ actor, files, onProgress = () => {}, today = new Date().toISOString().slice(0, 10), profile = profileFor('plan') }) {
+  const client = getClient(actor);
+  const stopAll = new AbortController();
+  const progress = { places: 0, bookingsRead: false };
+  const started = Date.now();
+
+  // Every place ends in its photoQuery, so that key counts the places written so far.
+  const countPlaces = (stream) => {
+    const key = '"photoQuery"';
+    let from = 0;
+    stream.on('text', (_delta, snapshot) => {
+      let at = snapshot.indexOf(key, from);
+      if (at === -1) return;
+      for (; at !== -1; at = snapshot.indexOf(key, from)) {
+        from = at + key.length;
+        progress.places += 1;
+      }
+      onProgress({ ...progress });
+    });
+  };
+
+  async function ask(part) {
+    const request = buildPlanRequest(profile, { part, today, files });
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        // Streamed: 32,000 output tokens is above the non-streaming ceiling (F-30-6).
+        const stream = client.messages.stream(request, { signal: stopAll.signal });
+        if (part === 'places') countPlaces(stream);
+        return await stream.finalMessage();
+      } catch (err) {
+        if (stopAll.signal.aborted) throw err;
+        if (attempt === 2 || !mayPass(err)) throw planReadError('error', part, err?.message);
+        console.warn('[plan] %s half broke off, asking again: %s', part, err?.message);
+        if (part === 'places') progress.places = 0;
+      }
+    }
+  }
+
+  async function read(part) {
+    const message = await ask(part);
+    const { outcome, reason, value } = classifyPlanResponse(message, { part, fileCount: files.length });
+    if (outcome !== 'complete') throw planReadError(outcome, part, reason);
+    if (part === 'bookings') {
+      progress.bookingsRead = true;
+      onProgress({ ...progress });
+    }
+    return { value, usage: message.usage };
+  }
+
+  const halves = Object.keys(PLAN_PARTS).map(read);
+  let answers;
+  try {
+    answers = await Promise.all(halves);
+  } catch (err) {
+    stopAll.abort();
+    await Promise.allSettled(halves);
+    throw err;
+  }
+  const usage = {
+    input_tokens: answers.reduce((n, a) => n + (a.usage?.input_tokens ?? 0), 0),
+    output_tokens: answers.reduce((n, a) => n + (a.usage?.output_tokens ?? 0), 0),
+  };
+  const plan = finishPlan(toPlan(answers.map((a) => a.value)));
+  console.log('[plan] read files=%d kind=%s ms=%d in=%d out=%d', files.length, plan.kind, Date.now() - started, usage.input_tokens, usage.output_tokens);
+  return { plan, model: profile.model, usage };
 }
 
 // D-30-1 (Plan 30 W3 second pass): the two volume/selection lines of the discovery prompt are

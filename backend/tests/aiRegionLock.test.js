@@ -8,7 +8,7 @@ import express from 'express';
 import cookieParser from 'cookie-parser';
 
 // Plan 43 boundary: no Anthropic call is made for a person while a trip locks them. The SDK itself is the recorder,
-// so nothing between a route and the provider is stubbed away. Two layers: each of claude.js's five model functions
+// so nothing between a route and the provider is stubbed away. Two layers: each of claude.js's six model functions
 // on its own, then every job of F-43-8 through its real route or service, once for a locked person and once for a
 // person who is 'on' (so the test cannot pass by breaking the feature).
 const sdk = vi.hoisted(() => ({ create: vi.fn(), stream: vi.fn() }));
@@ -41,7 +41,7 @@ import { runMigrations } from '../src/db/migrations.js';
 import * as authService from '../src/services/auth.js';
 import { createTrip, getTripDetail } from '../src/services/trips.js';
 import {
-  extractBookings, discoverDestination, generatePhotoDescriptor, readDocumentFacts, streamCopilotResponse,
+  extractBookings, discoverDestination, generatePhotoDescriptor, readDocumentFacts, readPlan, streamCopilotResponse,
 } from '../src/services/claude.js';
 import { searchDiscoveryCatalogue } from '../src/services/copilotGrounding.js';
 import { createProposal } from '../src/services/copilotProposals.js';
@@ -185,6 +185,41 @@ const JOBS = [
       expect(result.status).toBe(423);
       expect(result.json.code).toBe('ai_paused');
       expect(count('SELECT COUNT(*) AS n FROM import_artifacts')).toBe(0);
+    },
+  },
+  {
+    name: 'reading a pasted plan',
+    drive: () => api('POST', '/api/import/plans', { inputs: [{ kind: 'text', content: 'Day 1: Kyoto' }] }),
+    done: (result) => {
+      expect(result.status).toBe(423);
+      expect(result.json).toMatchObject({ code: 'ai_paused', ai: { state: 'locked', place: 'China' } });
+      expect(count('SELECT COUNT(*) AS n FROM import_artifacts')).toBe(0);
+    },
+  },
+  {
+    // Read before the lock, saved during it: the trip is made, its file is held and nothing is warmed (D-43-6).
+    name: 'saving a pasted plan',
+    prepare: () => {
+      const artifactId = getDb().prepare(`
+        INSERT INTO import_artifacts (user_id, status, extracted_json) VALUES (?, 'extracted', '{"plan":{"kind":"plan"}}') RETURNING id
+      `).get(user.id).id;
+      getDb().prepare(`
+        INSERT INTO import_artifact_files (artifact_id, position, kind, media_type, filename, size_bytes, content_hash, content)
+        VALUES (?, 0, 'pdf', 'application/pdf', 'p.pdf', ?, 'hash-plan', ?)
+      `).run(artifactId, PDF.length, PDF);
+      return { artifactId };
+    },
+    drive: (trip, { artifactId }) => api('POST', `/api/import/plans/${artifactId}/save`, {
+      trip: { title: 'Nara', startDate: '2099-05-01', endDate: '2099-05-02', destinations: [{ city: 'Nara', countryCode: 'JP' }] },
+      bookings: [{ type: 'hotel', title: 'Hotel Nara', startDatetime: '2099-05-01T15:00', endDatetime: '2099-05-02T11:00', detailsJson: { importedFrom: { filePositions: [0] } } }],
+      days: [{ day: 1, night: null, places: [{ ref: 'p1', name: 'Example Park', title: 'Example Park', type: 'explore', city: 'Nara' }] }],
+    }),
+    done: (result) => {
+      expect(result.events.at(-1)).toMatchObject({ type: 'done', alreadySaved: false });
+      expect(count("SELECT COUNT(*) AS n FROM trips WHERE title = 'Nara'")).toBe(1);
+      expect(namedPhotoStops()).toBe(2);
+      expect(count('SELECT COUNT(*) AS n FROM document_fact_reads')).toBe(0);
+      expect(destinationCount()).toBe(0);
     },
   },
   {
@@ -384,6 +419,7 @@ describe('each model function refuses on its own', () => {
   const res = { setHeader() {}, flushHeaders() {}, write() {}, end() {}, on() {}, off() {} };
   const FUNCTIONS = {
     extractBookings: (actor) => extractBookings({ actor, files: [{ kind: 'text', content: 'Hotel' }] }),
+    readPlan: (actor) => readPlan({ actor, files: [{ kind: 'text', content: 'Day 1: Kyoto' }] }),
     discoverDestination: (actor) => discoverDestination(actor, 'kyoto', []),
     generatePhotoDescriptor: (actor) => generatePhotoDescriptor({ actor, title: 'Kinkakuji' }),
     readDocumentFacts: (actor) => readDocumentFacts({
