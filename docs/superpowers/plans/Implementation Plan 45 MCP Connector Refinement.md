@@ -243,6 +243,8 @@ None open. Q-45-1 became D-45-7 (yes). Q-45-2 became D-45-8 (the owner asked for
 - No migration. Edward is restarted so he reads the new tool list (F-45-19).
 - The owner's script: retime a flight, start an empty trip, ask what is saved and what was spent, read a preview on the card.
 - A note for `meet-edweird`: lay out a booking change and a trip change, with its dropped-day stops, on the card. **The booking change comes before the deploy, not after it (F-45-33):** until then his card calls a changed booking an added one. The smallest right step there is to treat a `plannedEffects` entry with `changes` as a shape he does not know, which shows Trippy's sentence instead.
+  - **F-45-33 is fixed in `meet-edweird` at `fa6896d` (2026-12-31), committed but not live.** Any draft that changes a booking or the trip now shows Trippy's sentence, and a draft that mixes new and changed bookings does so whole. It goes live when Edward's backend is restarted. **Gate: W5 does not deploy until the owner has heard that restart has happened.**
+  - His reader lays out an added booking only while its `plannedEffects` entry is exactly `{ bookingIndex, stop }`. A field added there turns every add card into the plain sentence: safe, but tell the owner first.
 - What W3 changes on his card: only the words of the warnings he already shows ("The arrival time was not given and stays 12:05 pm" for "endDatetime was not sent and stays 2027-04-08T12:05:00").
 - Plan 46 is written after the owner's pass, opening with its spike.
 
