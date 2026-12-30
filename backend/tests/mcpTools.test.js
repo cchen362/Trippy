@@ -378,7 +378,7 @@ describe('prepare_draft named blocker in text (D-29-2)', () => {
         },
       });
       expect(result.structuredContent.applyAllowed).toBe(false);
-      expect(result.content[0].text).toContain('missing_required_field at bookings[0].destination');
+      expect(result.content[0].text).toContain('This cannot be applied: Destination is required for a hotel.');
       expectTextMirrorsStructured(result);
     } finally {
       await client.close();
@@ -533,7 +533,7 @@ describe('get_trip include stops (Plan 39 W1)', () => {
       expect(second).toHaveProperty('coordinateSystem');
       expect(second).toHaveProperty('locationStatus');
       expect(result.structuredContent.bookings).toBeUndefined();
-      expect(result.content[0].text).toMatch(/Stops: 2099-05-01 \d+/);
+      expect(result.content[0].text).toMatch(/\d+ stops: \d+ on Fri 1 May\./);
       expect(booking.id).toBeTruthy();
       expectTextMirrorsStructured(result);
     } finally {
@@ -607,7 +607,7 @@ describe('search_places (Plan 39 W1)', () => {
     expect(stale.structuredContent.places).toHaveLength(3);
     expect(stale.structuredContent.places[0]).toHaveProperty('placeId');
     expect(stale.structuredContent.places[0]).toHaveProperty('localName');
-    expect(stale.content[0].text).toMatch(/catalogueState: stale\. Last generated \d{4}-\d{2}-\d{2}\./);
+    expect(stale.content[0].text).toMatch(/The stored list is out of date or incomplete\. It was made on \w{3} \d{1,2} \w{3} \d{4}\.$/);
 
     const out = await search(tripId, { destination: 'Paris' });
     expect(out.structuredContent.catalogueState).toBe('out_of_scope');
@@ -673,7 +673,7 @@ describe('prepare_itinerary_draft host contract (D-29-1 … D-29-4)', () => {
       expect(preview.isError).toBeFalsy();
       expectTextMirrorsStructured(preview);
       expect(preview.structuredContent.applyAllowed).toBe(true);
-      expect(preview.content[0].text).toContain('removes "Doomed"');
+      expect(preview.content[0].text).toContain('Removes "Doomed".');
       expect(preview.content[0].text).not.toMatch(/please|call apply_draft|you should/i);
 
       const refused = await client.callTool({
@@ -682,7 +682,7 @@ describe('prepare_itinerary_draft host contract (D-29-1 … D-29-4)', () => {
       });
       expectTextMirrorsStructured(refused);
       expect(refused.structuredContent.applyAllowed).toBe(false);
-      expect(refused.content[0].text).toContain('stop_not_in_trip');
+      expect(refused.content[0].text).toContain('targets a stop that is not part of this trip.');
 
       const noScope = await connectClient(authInfoFor(owner.id, ['trips:read'], tokenId));
       try {

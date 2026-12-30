@@ -176,7 +176,7 @@ describe('costs (D-45-4)', () => {
     const { value, text } = await section('costs');
     expect(value.yourTotals).toEqual({ spent: null, awaitingRepayment: null, netShare: null, notConverted: ['JPY 9,000'] });
     expect(value.expenses[0]).toMatchObject({ amount: 'JPY 9,000', converted: null });
-    expect(text).toContain('1 cost; you paid JPY 9,000 not in the totals.');
+    expect(text).toContain('1 cost; you paid JPY 9,000 with no conversion, so no total counts it.');
   });
 });
 

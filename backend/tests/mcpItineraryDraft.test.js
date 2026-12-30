@@ -221,7 +221,7 @@ describe('limits are reported in one pass with actual lengths (D-39-6)', () => {
     expect(messages).toContain('The draft has 61 operations; the limit is 60.');
     expect(preview.issues.find((i) => i.message.includes('stop.note')).field).toBe('operations[0].stop.note');
     expect(preview.issues.every((i) => i.severity === 'blocker')).toBe(true);
-    expect(preview.summary).toContain('operations[0].stop.note');
+    expect(preview.summary).toContain('Operation 1 (add_stop) stop.note is ');
     expect(preview.summary).toContain('4,001 characters');
     expect(preview.pins).toEqual([]);
     expect(resolvePlace).not.toHaveBeenCalled();
@@ -274,10 +274,10 @@ describe('every action in one batch', () => {
     // The verified catalogue place needs no provider request; everything else is looked up by name.
     expect(resolverQueries()).not.toContain('Osaka Castle');
     expect(resolverQueries()).toEqual(expect.arrayContaining(['Added One', 'Hidden Alley Bar', 'Alpha Castle', 'Early Riser']));
-    expect(preview.summary).toContain('removes "Gamma"');
+    expect(preview.summary).toContain('Removes "Gamma".');
     expect(preview.summary).toContain('"Catalogue Verified" (pinned)');
-    expect(preview.summary).toContain('moves "Delta"');
-    expect(preview.summary).toContain('orders 2099-11-01');
+    expect(preview.summary).toContain('Moves "Delta" to ');
+    expect(preview.summary).toContain('Sets the order of Sun 1 Nov.');
     expect(preview.lossWarnings.map((w) => w.stopId)).toEqual([S.alpha]);
     expect(preview.issues.map((i) => i.code)).toContain('loss_warning');
     expect(preview.counts).toMatchObject({ added: 4, updated: 1, moved: 1, removed: 1, ordered: 1, pinned: 5, noPin: 0 });
@@ -296,7 +296,7 @@ describe('every action in one batch', () => {
     ]);
     expect(result.tripUrl).toBe(`${APP_URL}/trips/${trip.id}`);
     expect(result.planUrl).toBe(`${APP_URL}/trips/${trip.id}/plan`);
-    expect(applied.content[0].text).toMatch(/^Applied: 4 added, 1 removed, 1 updated, 1 moved, 1 day order set\. Every new stop has a pin\.$/);
+    expect(applied.content[0].text).toMatch(/^4 stops added, 1 stop removed, 1 stop changed, 1 stop moved, the order of 1 day set\. Every new stop has a pin\.$/);
 
     expect(titlesOf(d1)).toEqual(['Hotel stop', 'Added One', 'Alpha', 'Catalogue Verified', 'Delta', 'Catalogue Unverified', 'Beta']);
     expect(titlesOf(d2)).toEqual([]);
@@ -366,7 +366,7 @@ describe('refusals', () => {
     const mixed = await prepareDirect([add(d3, 'Valid add'), { action: 'remove_stop', stopId: S.hotel }], 'refuse-mixed');
     expect(mixed.applyAllowed).toBe(false);
     expect(mixed.pins).toEqual([]);
-    expect(mixed.summary).toContain('pins were not checked because the draft has blockers');
+    expect(mixed.summary).toContain('Pins were not checked, because this cannot be applied.');
     expect(resolvePlace).not.toHaveBeenCalled();
   });
 
@@ -509,7 +509,7 @@ describe('apply', () => {
     const again = await client.callTool({ name: 'apply_draft', arguments: { draftId } });
     expectMirrored(again);
     expect(again.structuredContent.status).toBe('already_applied');
-    expect(again.content[0].text).toMatch(/^Already applied earlier/);
+    expect(again.content[0].text).toMatch(/^This draft was already applied, and nothing was written again\. \d/);
     expect(again.structuredContent.created).toHaveLength(1);
     expect(stopTable()).toBe(rows);
     expect(titlesOf(d3)).toEqual(['Only Once']);
@@ -639,7 +639,7 @@ describe('get_apply_status for an itinerary draft', () => {
     await client.callTool({ name: 'apply_draft', arguments: { draftId } });
     const applied = await client.callTool({ name: 'get_apply_status', arguments: { idempotencyKey: 'status-1' } });
     expectMirrored(applied);
-    expect(applied.content[0].text).toBe(`Draft ${draftId} is applied.`);
+    expect(applied.content[0].text).toMatch(/^This draft was already applied, and nothing was written again\. \d/);
     expect(applied.structuredContent).toMatchObject({
       draftStatus: 'applied', kind: 'itinerary', tripId: trip.id, tripUrl: `${APP_URL}/trips/${trip.id}`, planUrl: `${APP_URL}/trips/${trip.id}/plan`,
     });
@@ -703,7 +703,7 @@ describe('time "flexible" removes a stop\'s time (D-39-18)', () => {
     const prepared = await prepareVia(client, [update(id, { time: 'flexible' })], 'flex-1');
     const preview = prepared.structuredContent;
     expect(preview.applyAllowed).toBe(true);
-    expect(preview.summary).toContain('updates "Gion walk" (14:00 → Flexible)');
+    expect(preview.summary).toContain('Changes "Gion walk": no set time (was 2:00 pm).');
     expect(preview.operations[0].time).toEqual({ from: '14:00', to: null });
     expect(getDb().prepare('SELECT operations_json FROM mcp_drafts WHERE id = ?').get(preview.draftId).operations_json).toContain('"time":null');
     expect(rowOf(id)).toEqual(before);
@@ -718,14 +718,14 @@ describe('time "flexible" removes a stop\'s time (D-39-18)', () => {
     const id = seedPinned('Lunch spot', '14:00');
     getDb().prepare("UPDATE stops SET location_status = 'unresolved', lat = NULL, lng = NULL WHERE id = ?").run(id);
     const prepared = await prepareVia(client, [update(id, { time: 'flexible', locationQuery: 'Nowhere Land' })], 'flex-nopin');
-    expect(prepared.structuredContent.summary).toContain('updates "Lunch spot" (14:00 → Flexible, no pin)');
+    expect(prepared.structuredContent.summary).toContain('Changes "Lunch spot": no set time (was 2:00 pm), new place on the map, no pin.');
   });
 
   it('sets a time on a flexible stop and previews "Flexible → 10:15"', async () => {
     const { client } = await connect();
     const id = seedPinned('Lunch', null);
     const prepared = await prepareVia(client, [update(id, { time: '10:15' })], 'flex-set');
-    expect(prepared.structuredContent.summary).toContain('updates "Lunch" (Flexible → 10:15)');
+    expect(prepared.structuredContent.summary).toContain('Changes "Lunch": 10:15 am (no set time before).');
     expect(prepared.structuredContent.operations[0].time).toEqual({ from: null, to: '10:15' });
     await client.callTool({ name: 'apply_draft', arguments: { draftId: prepared.structuredContent.draftId } });
     expect(rowOf(id).time).toBe('10:15');

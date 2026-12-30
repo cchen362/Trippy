@@ -9,8 +9,8 @@ import { deleteBooking, formatBooking, writeBookingRow, writeBookingUpdate } fro
 import { MCP_RULES, resolveOperations, writeOperations } from '../itineraryOps.js';
 import { buildTripScopes, createTrip, daysAfter, deriveDayGeo, eachDate, getTripDetail, updateTrip } from '../trips.js';
 import { countryCodeFromName } from '../../utils/countries.js';
-import { maxBytesForMediaType } from '../attachments.js';
-import { issueUploadTicket } from './uploads.js';
+import { issueUploadTicket, sourceFile } from './uploads.js';
+import { describeClosedDraft } from './words.js';
 import { storedBookingsAsInput, validateBookingDraft } from './validate.js';
 import { changedBookingRow, readTripBooking } from './bookingChange.js';
 import { readDayStops } from './tripChange.js';
@@ -19,7 +19,7 @@ import { getDraftForUser, markDraftStatus, computeDraftFingerprint } from './dra
 import { applyItineraryDraft } from './itineraryDraft.js';
 
 const TERMINAL_STATUSES = ['expired', 'stale', 'invalid', 'rejected'];
-const STALE_REASON = 'The trip changed since this draft was prepared. Prepare the draft again.';
+const STALE_REASON = describeClosedDraft({ status: 'stale' });
 
 function stale() {
   return Object.assign(new Error(STALE_REASON), { code: 'stale', status: 409 });
@@ -53,17 +53,9 @@ function issueSourceDocument({ userId, tokenId, source, bookingsResult }) {
 
   const targetIndex = source.sourceBookingIndex ?? 0;
   const bookingId = bookingsResult[targetIndex]?.bookingId;
-  const mediaType = source.mediaType ?? (kind === 'pdf' ? 'application/pdf' : 'image/png');
 
   try {
-    const ticket = issueUploadTicket({
-      userId,
-      tokenId,
-      bookingId,
-      mediaType,
-      sizeBytes: source.sizeBytes ?? maxBytesForMediaType(mediaType),
-      sha256: source.sha256,
-    });
+    const ticket = issueUploadTicket({ userId, tokenId, bookingId, ...sourceFile(source) });
     return {
       status: 'pending_upload',
       ticket: {
@@ -145,7 +137,7 @@ export async function applyDraft({ userId, draftId, report = async () => {}, sig
   }
   if (TERMINAL_STATUSES.includes(draft.status)) {
     throw Object.assign(
-      new Error(`This draft is ${draft.status}. Prepare the draft again.`),
+      new Error(describeClosedDraft(draft)),
       { code: draft.status, status: 409 },
     );
   }
@@ -425,7 +417,7 @@ function applyDeleteDraft({ userId, draft }) {
   // this per-booking fingerprint and so reads as stale, which is the clean answer (it expires in 30 minutes).
   const currentFingerprint = computeDeleteFingerprint(validation.bookings);
   if (currentFingerprint !== draft.bookingFingerprint) {
-    const reason = 'The booking or its linked costs changed since this draft was prepared. Prepare the draft again.';
+    const reason = 'The booking, its documents or its linked costs changed after this draft was prepared, so nothing was deleted.';
     markDraftStatus(draft.id, 'stale', reason);
     throw Object.assign(new Error(reason), { code: 'stale', status: 409 });
   }

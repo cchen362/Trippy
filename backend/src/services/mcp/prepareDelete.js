@@ -11,7 +11,9 @@ import { assertBookingAccess } from '../trips.js';
 import { fetchOwedRows } from '../expenses.js';
 import { formatMinor } from '../../utils/currency.js';
 import { bookingFingerprintPart } from './drafts.js';
-import { summarizeIssues, finishSummary } from './validate.js';
+import { dayInWords } from '../../utils/dateWords.js';
+import { summarizeIssues } from './validate.js';
+import { bookingWord, plural, quote, sentences } from './words.js';
 
 // Mirrors frontend/src/utils/owedNames.js's normalizeOwedName exactly — a comparison
 // key only, never a rewrite of the stored name. Duplicated rather than shared because
@@ -220,53 +222,43 @@ export function computeDeleteFingerprint(entries) {
 function describeEntry(entry, deleteSuffix = '') {
   const { linkedStop, linkedExpenses, documents } = entry;
   const fragments = [];
-  if (documents.length > 0) {
-    fragments.push(`${documents.length} document${documents.length === 1 ? '' : 's'} deleted with it`);
-  }
+  if (documents.length > 0) fragments.push(`${plural(documents.length, 'document')} deleted with it`);
   if (linkedStop) {
-    fragments.push(linkedStop.effect === 'willDelete'
-      ? `its stop on ${linkedStop.dayDate} will be removed`
-      : `its stop on ${linkedStop.dayDate} will be kept and unlinked`);
+    const day = dayInWords(linkedStop.dayDate);
+    fragments.push(linkedStop.effect === 'willDelete' ? `it comes off the plan on ${day}` : `its stop on ${day} stays in the plan`);
   }
   const willUnlink = linkedExpenses.filter((e) => e.effect === 'willUnlink');
   const willDelete = linkedExpenses.filter((e) => e.effect === 'willDelete');
-  if (willUnlink.length === 1) {
-    fragments.push(`1 linked cost (${formatMinor(willUnlink[0].amountMinor, willUnlink[0].currency)}) will be kept and unlinked`);
-  } else if (willUnlink.length > 1) {
-    fragments.push(`${willUnlink.length} linked costs will be kept and unlinked`);
+  if (willUnlink.length > 0) {
+    const amount = willUnlink.length === 1 ? ` (${formatMinor(willUnlink[0].amountMinor, willUnlink[0].currency)})` : '';
+    fragments.push(`${plural(willUnlink.length, 'cost')}${amount} linked to it ${willUnlink.length === 1 ? 'is' : 'are'} kept`);
   }
   if (willDelete.length > 0) {
-    fragments.push(`${willDelete.length} linked cost${willDelete.length === 1 ? '' : 's'} will be deleted${deleteSuffix}`);
+    fragments.push(`${plural(willDelete.length, 'cost')} linked to it ${willDelete.length === 1 ? 'is' : 'are'} deleted${deleteSuffix}`);
   }
   return fragments;
 }
 
-function bookingLabel(booking) {
-  const dateLabel = (booking.startDatetime || '').slice(0, 10) || 'no date';
-  return `${booking.type || 'booking'} "${booking.title}" (${dateLabel})`;
+// How a sentence about a delete names a booking. The year is said: nothing else in the sentence gives it.
+export function deletedBookingLabel(booking) {
+  return `${bookingWord(booking.type)} ${quote(booking.title)} (${booking.startDatetime ? dayInWords(booking.startDatetime) : 'no date'})`;
 }
 
-// D-29-2: named issues, sharing validate.js's summarizeIssues so prepare_draft and
-// prepare_delete can never drift on issue formatting (blockers, then warnings, then
-// info; see the JSDoc above summarizeIssues for the location/message rules).
+// D-29-2, D-45-5: every issue is named through validate.js's summarizeIssues, so prepare_draft and
+// prepare_delete can never drift on issue wording.
 export function summarizeDelete(validation) {
   const { bookings, openRepaymentsAggregate, issues } = validation;
   const parts = [];
 
   if (bookings.length === 1) {
-    parts.push(`Delete ${bookingLabel(bookings[0].booking)}`);
-    const suffix = openRepaymentsAggregate ? ` (includes ${openRepaymentsAggregate} in open repayments)` : '';
+    parts.push(`delete ${deletedBookingLabel(bookings[0].booking)}`);
+    const suffix = openRepaymentsAggregate ? `, with ${openRepaymentsAggregate} in open repayments` : '';
     parts.push(...describeEntry(bookings[0], suffix));
   } else {
-    parts.push(`Delete ${bookings.length} bookings`);
-    for (const entry of bookings) {
-      const fragments = describeEntry(entry);
-      parts.push(fragments.length > 0 ? `${bookingLabel(entry.booking)}: ${fragments.join(', ')}` : bookingLabel(entry.booking));
-    }
-    if (openRepaymentsAggregate) parts.push(`the deleted costs include ${openRepaymentsAggregate} in open repayments`);
+    const entries = bookings.map((entry) => [deletedBookingLabel(entry.booking), ...describeEntry(entry)].join(', '));
+    parts.push(`delete ${bookings.length} bookings: ${entries.join('; ')}`);
+    if (openRepaymentsAggregate) parts.push(`the deleted costs hold ${openRepaymentsAggregate} in open repayments`);
   }
-
   parts.push(...summarizeIssues(issues || []));
-
-  return finishSummary(parts);
+  return sentences(parts);
 }

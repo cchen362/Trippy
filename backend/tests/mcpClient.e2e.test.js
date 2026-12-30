@@ -34,7 +34,7 @@ import { initDb, getDb } from '../src/db/database.js';
 import { runMigrations } from '../src/db/migrations.js';
 import * as authService from '../src/services/auth.js';
 import { createTrip } from '../src/services/trips.js';
-import { createToken } from '../src/services/integrationTokens.js';
+import { createToken, deleteToken, revokeToken } from '../src/services/integrationTokens.js';
 import { createMcpRouter } from '../src/routes/mcp.js';
 import { errorHandler } from '../src/middleware/errorHandler.js';
 import { MCP_ANON_RATE_LIMIT } from '../src/middleware/rateLimit.js';
@@ -128,6 +128,35 @@ describe('HTTP edge', () => {
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
     });
     expect(res.status).toBe(401);
+  });
+
+  it('says whether a token has expired or been revoked, and counts each as a failure (F-45-8)', async () => {
+    const make = (name) => createToken(owner.id, { name, scopes: ['trips:read'] });
+    const [expired, revoked, deleted] = ['expired', 'revoked', 'deleted'].map(make);
+    getDb().prepare("UPDATE integration_tokens SET expires_at = '2026-01-01T00:00:00.000Z' WHERE id = ?").run(expired.record.id);
+    revokeToken(owner.id, revoked.record.id);
+    revokeToken(owner.id, deleted.record.id);
+    deleteToken(owner.id, deleted.record.id);
+
+    const remaining = [];
+    for (const [token, description] of [
+      [expired.token, 'The access token has expired'],
+      [revoked.token, 'The access token has been revoked'],
+      [deleted.token, 'The access token is missing or invalid'],
+      // The stored prefix of a real token is not enough to learn anything about it.
+      [`${revoked.token.slice(0, -4)}zzzz`, 'The access token is missing or invalid'],
+    ]) {
+      const res = await fetch(`${baseUrl}/mcp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+      });
+      expect(res.status).toBe(401);
+      expect(res.headers.get('www-authenticate')).toContain(`error_description="${description}"`);
+      expect(await res.json()).toEqual({ error: 'invalid_token', error_description: description });
+      remaining.push(Number(res.headers.get('ratelimit-remaining')));
+    }
+    expect(remaining).toEqual([0, 1, 2, 3].map((n) => remaining[0] - n));
   });
 
   it('answers 405 with Allow: POST on GET and DELETE', async () => {

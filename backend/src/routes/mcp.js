@@ -10,7 +10,7 @@ import { Router } from 'express';
 import express from 'express';
 import { createMcpHandler } from '@modelcontextprotocol/server';
 import { toNodeHandler } from '@modelcontextprotocol/node';
-import { verifyToken as defaultVerify, SCOPES, TOKEN_PREFIX_LENGTH } from '../services/integrationTokens.js';
+import { verifyToken as defaultVerify, tokenRefusalReason, SCOPES, TOKEN_PREFIX_LENGTH } from '../services/integrationTokens.js';
 import { createTrippyMcpServer } from '../services/mcp/server.js';
 import { mcpAnonLimiter, mcpTokenLimiter } from '../middleware/rateLimit.js';
 import { MEDIA_TYPE_WHITELIST } from '../services/attachments.js';
@@ -31,6 +31,12 @@ function requireAbsoluteHttpUrl(value, label) {
   }
   return parsed;
 }
+
+// F-45-8 (Plan 45): the 401 says which, in the header and the body.
+const REFUSALS = {
+  expired: 'The access token has expired',
+  revoked: 'The access token has been revoked',
+};
 
 export function createMcpRouter({ publicUrl, frontendUrl, verify = defaultVerify, appUrl }) {
   const publicUrlParsed = requireAbsoluteHttpUrl(publicUrl, 'publicUrl');
@@ -99,11 +105,12 @@ export function createMcpRouter({ publicUrl, frontendUrl, verify = defaultVerify
           // express-rate-limit checks its counter before the request runs, so
           // mounting it ahead of verification would do exactly that.
           return mcpAnonLimiter(req, res, () => {
+            const description = REFUSALS[token ? tokenRefusalReason(token) : null] ?? 'The access token is missing or invalid';
             res.setHeader(
               'WWW-Authenticate',
-              `Bearer error="invalid_token", error_description="The access token is missing or invalid", resource_metadata="${metadataUrl}"`,
+              `Bearer error="invalid_token", error_description="${description}", resource_metadata="${metadataUrl}"`,
             );
-            res.status(401).json({ error: 'invalid_token', error_description: 'The access token is missing or invalid' });
+            res.status(401).json({ error: 'invalid_token', error_description: description });
           });
         }
 

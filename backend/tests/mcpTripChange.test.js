@@ -47,11 +47,11 @@ describe('a trip with no booking (D-45-2)', () => {
   it('is created from the target alone, once', async () => {
     const preview = await h.prepare({ target: { newTrip } });
     expect(preview).toMatchObject({ applyAllowed: true, issues: [], bookings: [] });
-    expect(preview.summary).toBe('Creates the trip "Lisbon weekend", 2099-06-01 → 2099-06-03, in Lisbon.');
+    expect(preview.summary).toBe('Creates the trip "Lisbon weekend", Mon 1 Jun to Wed 3 Jun 2099, in Lisbon.');
     const applied = (await h.apply(preview.draftId)).structuredContent;
     expect(applied).toMatchObject({ status: 'applied', createdTrip: true, bookings: [], sourceDocument: { status: 'not_requested' } });
     expect(datesOf(applied.tripId)).toEqual(['2099-06-01', '2099-06-02', '2099-06-03']);
-    expect((await h.apply(preview.draftId)).content[0].text).toBe(`Already applied earlier — trip ${applied.tripId}.`);
+    expect((await h.apply(preview.draftId)).content[0].text).toBe('This draft was already applied, and nothing was written again. Created the trip "Lisbon weekend", Mon 1 Jun to Wed 3 Jun 2099.');
     expect(getDb().prepare('SELECT COUNT(*) AS n FROM trips').get().n).toBe(2);
 
     const status = (await h.call('get_apply_status', { draftId: preview.draftId })).structuredContent;
@@ -97,14 +97,14 @@ describe('a trip edited (D-45-2)', () => {
         droppedDays: [],
       },
     }]);
-    expect(preview.summary).toContain('endDate: 2099-05-16 (was 2099-05-14)');
+    expect(preview.summary).toContain('ends Sat 16 May 2099 (was Thu 14 May 2099)');
     const applied = await h.apply(preview.draftId);
     expect(applied.structuredContent.trip).toMatchObject({ addedDates: ['2099-05-15', '2099-05-16'], droppedDates: [] });
     expect(rowOf('trips', trip.id)).toMatchObject({ title: 'Porto and Braga', end_date: '2099-05-16' });
     expect(datesOf(trip.id)).toHaveLength(7);
     expect(listTripScopes(trip.id).map((s) => s.label)).toEqual(['Porto', 'Braga']);
     // The preview read again still says what it said.
-    expect(applied.content[0].text).toContain('title: Porto and Braga (was Porto in May)');
+    expect(applied.content[0].text).toContain('title "Porto and Braga" (was "Porto in May")');
   });
 
   it('refuses an empty title, an empty destination list, a bad date and an inverted range', async () => {
@@ -177,7 +177,7 @@ describe('a trip shortened over days that hold stops (D-45-8)', () => {
       [['Bolhao market', { action: 'moved', toDate: '2099-05-12' }], ['Casa Demo', { action: 'moved', toDate: '2099-05-11' }]],
       [['Ribeira walk', { action: 'removed' }]],
     ]);
-    expect(preview.summary).toContain('"Bolhao market" moves to 2099-05-12');
+    expect(preview.summary).toContain('"Bolhao market" moves to Tue 12 May');
     expect(preview.summary).toContain('"Ribeira walk" is removed');
 
     const applied = (await h.apply(preview.draftId)).structuredContent;

@@ -1,6 +1,6 @@
 # Implementation Plan 45 — MCP Connector Refinement
 
-**Status:** **WRITTEN 2026-12-29, APPROVED 2026-12-30. W1 and W2 COMPLETE 2026-12-30, not deployed; W3 is next. The owner ruled D-45-1 to D-45-6 on 2026-12-29 and D-45-7 to D-45-9 on 2026-12-30 (§3). No owner question is open.**
+**Status:** **WRITTEN 2026-12-29, APPROVED 2026-12-30. W1 and W2 COMPLETE 2026-12-30, W3 COMPLETE 2026-12-31, none deployed; W4 is next. The owner ruled D-45-1 to D-45-6 on 2026-12-29 and D-45-7 to D-45-9 on 2026-12-30 (§3). No owner question is open.**
 
 **Origin.** The connector review of 2026-12-29: six real conversations with the owner's assistant (Edward, GPT through his own MCP client) against production, every write card declined, and a scratch server on an invented trip for apply, upload and the failure cases. The owner's words on the result: the connector was built "quite basic in the beginning just to let it connect with Edward quickly, but it's time to refine and improve on this."
 
@@ -209,6 +209,16 @@ None open. Q-45-1 became D-45-7 (yes). Q-45-2 became D-45-8 (the owner asked for
 - **F-45-31.** `verifyToken` answers `null` for an unknown, a revoked and an expired token alike. It matches the full hash before it looks at either date, so saying which one it was tells only a caller who holds the exact token. A deleted token has no row and stays "missing or invalid". `metadataUrl` in `routes/mcp.js` already comes from `MCP_PUBLIC_URL`.
 - **F-45-32.** All nine tools already have a `title`; two of them are sentences ("Preview bookings, booking changes and trip changes before they are saved"). `annotations` count toward the `tools/list` limit, `instructions` does not. The backend has no formatter for a wall-clock date in words.
 
+**Status: COMPLETE 2026-12-31, not deployed.** Held by `tests/mcpSentences.test.js`, which drives all nine tools and every sentence builder, by `tests/dateWords.test.js`, and by the 401 test in `tests/mcpClient.e2e.test.js`. Over HTTP on a scratch server with an invented trip, 53 calls before and after were identical apart from the sentence, `summary` and `issues[].message`. `tools/list` is 24,072 characters and `instructions` 1,121. Three real assistant turns (Codex CLI) retimed a flight, ended a trip a day early and previewed a delete; each showed the preview and waited for a yes. The full backend suite: 1,997 passed, 7 skipped.
+
+- **The words live in two files.** `services/mcp/words.js` is the shared vocabulary (fields, bookings, reasons, closed drafts); `utils/dateWords.js` turns wall-clock text into words and never converts a zone. The builders stay beside the draft kind they describe.
+- **A date says its year unless the trip already gives it,** so a booking a year off never reads like one that is right.
+- **One sentence builder tells what a draft did,** for `apply_draft`, a repeated apply and `get_apply_status`. Before, applying a delete of several bookings named only the first, by its id, and counted one stop.
+- **A refused apply names what blocks it** (D-29-2). It said only that there was "a blocking issue".
+- **No sentence says to prepare the draft again** (D-29-4).
+- **Input the client sent badly is still named as it was sent** (`startDatetime could not be parsed`), and the SDK's own schema errors are not Trippy's sentences.
+- **F-45-33, found with Edward's reader, there since W1.** His card lays out an add, a delete and an itinerary draft as before. A trip-only draft falls back to Trippy's sentence. A changed booking does **not** fall back: his reader takes it for a new one and shows "Add TP1337 … Not shown on the itinerary", with none of the old values. The sentence beside it is right. See W5.
+
 ### W4 — Connecting from the token screen
 
 **Orchestrator:** Opus 5.6 at medium effort; the panel is one Sonnet 5.6 subagent's work, briefed with the obsidian and field-size rules, while the orchestrator writes the guide.
@@ -223,7 +233,8 @@ None open. Q-45-1 became D-45-7 (yes). Q-45-2 became D-45-8 (the owner asked for
 
 - No migration. Edward is restarted so he reads the new tool list (F-45-19).
 - The owner's script: retime a flight, start an empty trip, ask what is saved and what was spent, read a preview on the card.
-- A note for `meet-edweird`: lay out a booking change and a trip change, with its dropped-day stops, on the card.
+- A note for `meet-edweird`: lay out a booking change and a trip change, with its dropped-day stops, on the card. **The booking change comes before the deploy, not after it (F-45-33):** until then his card calls a changed booking an added one. The smallest right step there is to treat a `plannedEffects` entry with `changes` as a shape he does not know, which shows Trippy's sentence instead.
+- What W3 changes on his card: only the words of the warnings he already shows ("The arrival time was not given and stays 12:05 pm" for "endDatetime was not sent and stays 2027-04-08T12:05:00").
 - Plan 46 is written after the owner's pass, opening with its spike.
 
 ---

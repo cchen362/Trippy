@@ -7,12 +7,13 @@ import { MCP_RULES, computeLossWarnings, isPlainObject, judgeOperations, stripNu
 import { canonicalGeoKey } from '../../utils/geoIdentity.js';
 import { countryCodeFromName } from '../../utils/countries.js';
 import { isRealDate } from '../../utils/wallClock.js';
+import { dayInWords } from '../../utils/dateWords.js';
+import { plural, quote } from './words.js';
 
 // D-45-8: the only two answers a stop on a dropped day can have.
 export const DROPPED_STOP_ACTIONS = Object.freeze(['move_stop', 'remove_stop']);
 
 const FIELD = 'target.changes';
-const quote = (title) => `"${title ?? 'untitled'}"`;
 const isSent = (value) => value !== undefined && value !== null;
 
 export function normalizeDestinations(raw) {
@@ -60,7 +61,7 @@ export function readTripChange({ userId, tripRow, raw, issues }) {
     } else if (range) range[key] = raw[key];
   }
   if (range && range.endDate < range.startDate) {
-    invalid(issues, 'endDate', `The trip would end (${range.endDate}) before it starts (${range.startDate}).`);
+    invalid(issues, 'endDate', `The trip would end (${dayInWords(range.endDate)}) before it starts (${dayInWords(range.startDate)}).`);
     range = null;
   }
   for (const key of ['startDate', 'endDate']) {
@@ -90,7 +91,7 @@ export function readTripChange({ userId, tripRow, raw, issues }) {
           if (count === 0) continue;
           issues.push({
             severity: 'info', code: 'destination_still_in_days', field: `${FIELD}.destinations`, inSummary: true,
-            message: `${city} stays listed on the trip because ${count === 1 ? '1 day is' : `${count} days are`} in ${city}.`,
+            message: `${city} stays listed on the trip because ${plural(count, 'day is', 'days are')} in ${city}.`,
           });
         }
       }
@@ -102,7 +103,7 @@ export function readTripChange({ userId, tripRow, raw, issues }) {
         if (!scope || !sent || sent === scope.countryCode) continue;
         issues.push({
           severity: 'info', code: 'destination_country_kept', field: `${FIELD}.destinations`, inSummary: true,
-          message: `${destination.city} is already on the trip and keeps its stored country (${scope.countryCode ?? 'none'}).`,
+          message: `${destination.city} is already on the trip and keeps the country it has${scope.countryCode ? ` (${scope.countryCode})` : ', which is none'}.`,
         });
       }
     }
@@ -182,8 +183,8 @@ export function settleDroppedStops({ tripRow, range, stops, bookingEffects, issu
       issues.push({
         severity: 'blocker', code: 'dropped_stop_unanswered', field: `${FIELD}.stops`, stopId: stop.stopId,
         message: stop.bookingLinked
-          ? `${quote(stop.title)} on ${day.date} is the itinerary entry of booking ${stop.bookingId} and follows that booking; the new dates drop the day.`
-          : `${quote(stop.title)} is on ${day.date}, a day the new dates drop.`,
+          ? `${quote(stop.title)} is a booking on ${dayInWords(day.date)}, a day the new dates drop, and its place in the plan follows the booking.`
+          : `${quote(stop.title)} is on ${dayInWords(day.date)}, a day the new dates drop.`,
       });
     }
   }

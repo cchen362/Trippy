@@ -90,7 +90,7 @@ export const MCP_RULES = Object.freeze({
   messages: Object.freeze({
     emptySet: 'A draft must contain at least one operation.',
     // D-39-5 and Plan 11 D6: a booking-linked stop is untouchable except to be repositioned by order_day.
-    bookingLinked: (label, action) => `${label} (${action}) targets a booking-linked stop; its content, day and existence cannot change over MCP, and order_day may only reposition it.`,
+    bookingLinked: (label, action) => `${label} (${action}) is about a booking's own stop, which follows that booking; only its place in the day's order can change here.`,
   }),
 });
 

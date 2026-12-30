@@ -1468,7 +1468,7 @@ describe('Plan 39 W4 the sightseeing note (D-39-14)', () => {
     expect(note.severity).toBe('info');
     expect(note.message).toContain('places to visit as itinerary stops');
     expect(draft.applyAllowed).toBe(true);
-    expect(draft.summary).toContain('1 note: other_without_reservation');
+    expect(draft.summary).toContain('This booking has no reference, provider or document.');
     expect(draft.summary).toContain('itinerary stops');
   });
 

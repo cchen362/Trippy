@@ -6,7 +6,9 @@ import { normalizeDatetime, normalizeTz, findDuplicateConfirmationRef, bookingDa
 import { normalizeFlightDetails } from '../lookups.js';
 import { DETAIL_KEYS_BY_TYPE, namedDetailsOf, unlistedDetailKeys } from '../bookingDetails.js';
 import { canonicalGeoKey } from '../../utils/geoIdentity.js';
+import { momentInWords, sharedYear, timeInWords } from '../../utils/dateWords.js';
 import { TYPE_REQUIRED_FIELDS, sameFold, suggestTimezoneForField } from './bookingRules.js';
+import { SIMILAR_BOOKING_MESSAGE, detailsNotShownMessage, endsBeforeStartMessage, fieldNoun, outsideTripDatesMessage, quote, timezoneUnknownMessage } from './words.js';
 
 const COLUMN_BY_FIELD = {
   title: 'title',
@@ -202,7 +204,9 @@ async function keptFieldIssues(row, next, sent, changes, index) {
   const after = parseDetails(next);
 
   if (changed('startDatetime') && !('endDatetime' in sent) && next.end_datetime) {
-    note('info', 'endDatetime', `endDatetime was not sent and stays ${next.end_datetime}.`);
+    const sameDay = next.end_datetime.slice(0, 10) === next.start_datetime?.slice(0, 10);
+    const kept = (sameDay && timeInWords(next.end_datetime)) || momentInWords(next.end_datetime, { knownYear: sharedYear(next.start_datetime, next.end_datetime) });
+    note('info', 'endDatetime', `The ${fieldNoun('endDatetime', row.type)} was not given and stays ${kept}.`);
   }
   for (const [placeField, tzField] of [['origin', 'originTz'], ['destination', 'destinationTz']]) {
     if (!changed(placeField) || tzField in sent || !next[placeField]) continue;
@@ -211,11 +215,11 @@ async function keptFieldIssues(row, next, sent, changes, index) {
     const suggestion = await suggestTimezoneForField(placeField === 'destination' ? after : {}, next[placeField]);
     if (suggestion && suggestion === held) continue;
     if (held) {
-      note('warning', tzField, `${tzField} was not sent and stays ${held}, while ${placeField} becomes "${next[placeField]}".`, suggestion ? { suggestion } : {});
+      note('warning', tzField, `The ${fieldNoun(tzField, row.type)} was not given and stays ${held}, while the ${fieldNoun(placeField, row.type)} becomes ${quote(next[placeField])}.`, suggestion ? { suggestion } : {});
     } else {
       issues.push({
         severity: 'info', code: 'timezone_unknown', bookingIndex: index, field: tzField,
-        message: `${tzField} was not supplied; the wall-clock time is stored exactly as given, with no conversion.`,
+        message: timezoneUnknownMessage(tzField, row.type),
         ...(suggestion ? { suggestion } : {}),
       });
     }
@@ -227,16 +231,18 @@ async function keptFieldIssues(row, next, sent, changes, index) {
     const numbered = flightDesignator(after, null);
     if ((changed('title') || numberChanged) && titled && numbered && titled !== numbered) {
       const [field, message] = changed('title') && !numberChanged
-        ? ['detailsJson.flightNumber', `The flight number was not sent and stays ${numbered}, while the title becomes "${next.title}".`]
+        ? ['detailsJson.flightNumber', `The flight number was not given and stays ${numbered}, while the title becomes "${next.title}".`]
         : ['title', `The title is "${next.title}", while the flight number becomes ${numbered}.`];
       note('warning', field, message);
     }
     if (changed('detailsJson.carrierCode') && after.airlineName && !Object.hasOwn(sent.detailsJson ?? {}, 'airlineName')) {
-      note('warning', 'detailsJson.airlineName', `airlineName was not sent and stays "${after.airlineName}", while the airline code becomes ${after.carrierCode}.`);
+      note('warning', 'detailsJson.airlineName', `The airline was not given and stays "${after.airlineName}", while the airline code becomes ${after.carrierCode}.`);
     }
   }
   if (row.type === 'hotel' && changed('title') && !changed('destination') && after.placeId) {
-    note('info', 'destination', `destination was not sent and stays "${next.destination ?? ''}"; the pin on the map stays there too.`);
+    note('info', 'destination', next.destination
+      ? `The address was not given and stays ${quote(next.destination)}, and so does the pin on the map.`
+      : 'The address was not given, and the pin on the map stays where it is.');
   }
   return issues;
 }
@@ -253,10 +259,10 @@ export async function validateBookingChange(entry, index, { tripRow, range, held
     return { normalized: null, issues, plannedEffect: null };
   }
   if (Object.prototype.hasOwnProperty.call(entry, 'cost')) {
-    block('cost_not_accepted', 'cost', 'cost is not accepted on a booking prepared over MCP.');
+    block('cost_not_accepted', 'cost', 'cost is not accepted on a booking here; costs are added in the app.');
   }
   if (entry.type !== undefined && entry.type !== null && entry.type !== row.type) {
-    block('type_cannot_change', 'type', `This booking is a ${row.type}; the type of a saved booking cannot change.`);
+    block('type_cannot_change', 'type', `This booking is saved as ${row.type === 'other' ? 'type other' : `a ${row.type}`}, and the type of a saved booking cannot change.`);
   }
 
   const sent = readSent(entry, row.type, index, issues);
@@ -268,15 +274,15 @@ export async function validateBookingChange(entry, index, { tripRow, range, held
   // Trippy asks an MCP client for, and changing its seat must still work.
   for (const field of TYPE_REQUIRED_FIELDS[row.type] ?? TYPE_REQUIRED_FIELDS.other) {
     const cleared = sent[field] === '';
-    if (cleared) block('missing_required_field', field, `${field} is required for a ${row.type} and cannot be cleared.`);
+    if (cleared) block('missing_required_field', field, `${field} is required for ${row.type === 'other' ? 'this booking' : `a ${row.type}`} and cannot be cleared.`);
   }
   const endsBeforeStart = (r) => Boolean(r.start_datetime && r.end_datetime) && minuteOf(r.end_datetime) < minuteOf(r.start_datetime);
   if (endsBeforeStart(next) && !endsBeforeStart(row)) {
-    block('end_before_start', null, `endDatetime (${next.end_datetime}) is before startDatetime (${next.start_datetime}).`);
+    block('end_before_start', null, endsBeforeStartMessage(row.type, next.start_datetime, next.end_datetime));
   }
   if (changed('startDatetime') && range) {
     const position = bookingDatePosition({ start_date: range.startDate, end_date: range.endDate }, { startDatetime: next.start_datetime });
-    if (position) block('outside_trip_dates', null, `startDatetime falls ${position.side} the trip's dates (${range.startDate} to ${range.endDate}).`);
+    if (position) block('outside_trip_dates', null, outsideTripDatesMessage(next.start_datetime, position.side, range));
   }
 
   if (changed('confirmationRef') && next.confirmation_ref) {
@@ -284,7 +290,7 @@ export async function validateBookingChange(entry, index, { tripRow, range, held
     if (duplicate) {
       issues.push({
         severity: 'warning', code: 'duplicate_confirmation_ref', bookingIndex: index, existingBookingId: duplicate.id,
-        message: 'Another booking on this trip holds this confirmation reference.',
+        message: 'Another booking on this trip has the same reference.',
       });
     }
   }
@@ -295,7 +301,7 @@ export async function validateBookingChange(entry, index, { tripRow, range, held
     if (similar) {
       issues.push({
         severity: 'warning', code: 'probable_duplicate', bookingIndex: index, existingBookingId: similar.id,
-        message: 'A similar booking (same type, date, origin, and destination) already exists on this trip.',
+        message: SIMILAR_BOOKING_MESSAGE,
       });
     }
   }
@@ -304,7 +310,7 @@ export async function validateBookingChange(entry, index, { tripRow, range, held
   if (unlisted.length) {
     issues.push({
       severity: 'info', code: 'details_not_shown', bookingIndex: index, keys: unlisted, inSummary: true,
-      message: `detailsJson ${unlisted.length === 1 ? 'key' : 'keys'} ${unlisted.join(', ')} ${unlisted.length === 1 ? 'is' : 'are'} stored and not shown in the app.`,
+      message: detailsNotShownMessage(unlisted),
     });
   }
   issues.push(...await keptFieldIssues(row, next, sent, changes, index));

@@ -453,7 +453,7 @@ From the brief `docs/superpowers/reviews/2026-12-27-trippy-saved-places-brief.md
 
 ## Plan 45 — MCP connector refinement (owner rulings 2026-12-29)
 
-Binding on Plan 45 (`docs/superpowers/plans/Implementation Plan 45 MCP Connector Refinement.md`). Ruled after a review that drove the owner's assistant through six real scenarios. W1 and W2 are built (2026-12-30, not deployed); their code carries D-45-1, D-45-2 and D-45-8 (W1), and D-45-3, D-45-4 and D-45-7 (W2). Each later wave stamps its own.
+Binding on Plan 45 (`docs/superpowers/plans/Implementation Plan 45 MCP Connector Refinement.md`). Ruled after a review that drove the owner's assistant through six real scenarios. W1 and W2 (2026-12-30) and W3 (2026-12-31) are built, not deployed; their code carries D-45-1, D-45-2 and D-45-8 (W1), D-45-3, D-45-4 and D-45-7 (W2), and D-45-5 and D-45-6 (W3). Each later wave stamps its own.
 
 - **D-45-1: a booking can be changed over MCP, in place.** Delete-and-re-add lost an arrival time in a real run, and applying the delete first lost the booking. Delete-then-add stays possible: a new booking's draft no longer goes stale when the booking its preview named as a likely duplicate is deleted or edited first. Any other change to the trip's bookings still makes it stale.
 - **D-45-2: a trip can be created with no booking, and its title, dates and destinations changed, over MCP.**
@@ -464,6 +464,13 @@ Binding on Plan 45 (`docs/superpowers/plans/Implementation Plan 45 MCP Connector
 - **D-45-7 (2026-12-30): an assistant can read a booking's conditions,** as an opt-in section of `get_trip`. This amends D-37-7 for that section only: facts still never enter a default `get_trip`, `/detail`, the public share or the co-pilot context.
 - **D-45-8 (2026-12-30): shortening a trip over days that hold stops is never a bare refusal over MCP.** One draft carries the new dates and what becomes of each stop on a dropped day (moved to a kept day, or removed); a preview that leaves a stop unanswered returns those stops. The app's own rule is unchanged: no day with stops is dropped silently.
 - **D-45-9 (2026-12-30): sign-in (OAuth) for Claude.ai, Claude Desktop and ChatGPT is Plan 46.** D-28-1's "W4 is not planned" is reopened for it; personal tokens stay. Plan 45 is held to seven foundation rules (its §2) so Plan 46 touches no tool: the caller reaches a tool only as `{ userId, tokenId, scopes }`, the three scopes stay three with the new reads under `trips:read`, and nothing in the connector is written for one client.
+
+**Settled by the W3 build (2026-12-31).** Details the plan left open, not owner rulings:
+
+- **A sentence gives a date with its year unless the trip's own dates already give it.** A booking in the wrong year has to look wrong.
+- **A message about badly formed input names the input field as the client wrote it.** Everything else a person reads has no field name, code, id or ISO time.
+- **Previews and the upload ticket are marked `destructiveHint: false`,** because MCP reads a missing hint as "destructive". `apply_draft` is the one tool marked destructive.
+- **The 401 says "expired" or "revoked" only to a caller holding the exact token.** An unknown or deleted token still reads "missing or invalid", and every one of them counts against the failure limit.
 
 **Settled by the W2 build (2026-12-30).** Details the plan left open, not owner rulings:
 

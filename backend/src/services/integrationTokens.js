@@ -159,31 +159,38 @@ export function deleteToken(userId, id, { isAdmin = false } = {}) {
   return toRecord(row);
 }
 
-export function verifyToken(plaintext) {
+// The stored row whose full hash is this token's, live or not.
+function findTokenRow(plaintext) {
   if (typeof plaintext !== 'string' || !plaintext.startsWith('trp_')) return null;
 
-  const db = getDb();
-  const tokenHash = sha256Hex(plaintext);
-  const tokenHashBuffer = Buffer.from(tokenHash, 'hex');
-  const prefix = plaintext.slice(0, TOKEN_PREFIX_LENGTH);
-
-  const candidates = db.prepare(`
+  const tokenHashBuffer = Buffer.from(sha256Hex(plaintext), 'hex');
+  const candidates = getDb().prepare(`
     SELECT * FROM integration_tokens WHERE token_prefix = ?
-  `).all(prefix);
+  `).all(plaintext.slice(0, TOKEN_PREFIX_LENGTH));
 
-  const now = new Date();
-  let match = null;
-  for (const candidate of candidates) {
+  return candidates.find((candidate) => {
     const candidateHashBuffer = Buffer.from(candidate.token_hash, 'hex');
-    if (candidateHashBuffer.length !== tokenHashBuffer.length) continue;
-    if (!timingSafeEqual(candidateHashBuffer, tokenHashBuffer)) continue;
-    match = candidate;
-    break;
-  }
+    return candidateHashBuffer.length === tokenHashBuffer.length && timingSafeEqual(candidateHashBuffer, tokenHashBuffer);
+  }) ?? null;
+}
 
-  if (!match) return null;
-  if (match.revoked_at) return null;
-  if (match.expires_at && new Date(match.expires_at) <= now) return null;
+function closedReason(row, now) {
+  if (row.revoked_at) return 'revoked';
+  return row.expires_at && new Date(row.expires_at) <= now ? 'expired' : null;
+}
+
+// F-45-8 (Plan 45): why verifyToken refused a token: 'revoked', 'expired', or null for one Trippy does not know. The full hash has
+// matched before either is said, so only someone holding the exact token learns it; a deleted token has no row.
+export function tokenRefusalReason(plaintext) {
+  const row = findTokenRow(plaintext);
+  return row ? closedReason(row, new Date()) : null;
+}
+
+export function verifyToken(plaintext) {
+  const db = getDb();
+  const now = new Date();
+  const match = findTokenRow(plaintext);
+  if (!match || closedReason(match, now)) return null;
 
   const lastUsedAt = match.last_used_at ? parseSqliteUtcDatetime(match.last_used_at) : null;
   if (!lastUsedAt || now.getTime() - lastUsedAt.getTime() >= LAST_USED_THROTTLE_MS) {

@@ -57,14 +57,14 @@ describe('a booking changed in place (D-45-1)', () => {
       changes: [{ field: 'startDatetime', from: '2099-05-11T09:00:00', to: '2099-05-11T08:15:00' }],
       stop: { willCreate: false, action: 'kept', stopId: stop.id, date: '2099-05-11' },
     }]);
-    expect(preview.summary).toContain('startDatetime: 2099-05-11T08:15:00 (was 2099-05-11T09:00:00)');
-    expect(preview.summary).toContain('endDatetime was not sent and stays 2099-05-11T11:20:00');
+    expect(preview.summary).toContain('departs 8:15 am (was 9:00 am)');
+    expect(preview.summary).toContain('The arrival time was not given and stays 11:20 am.');
     expect(preview.bookings[0]).not.toHaveProperty('sent');
     expect(rowOf('bookings', booking.id).start_datetime).toBe('2099-05-11T09:00:00');
 
     const applied = await h.apply(preview.draftId);
     expect(applied.structuredContent).toMatchObject({ status: 'applied', bookings: [{ bookingId: booking.id, stopId: stop.id, changed: true, documentCount: 1 }] });
-    expect(applied.content[0].text).toContain('changed "TP1337"');
+    expect(applied.content[0].text).toBe('Changed "TP1337", in the plan on Mon 11 May 2099.');
     expect(rowOf('bookings', booking.id)).toMatchObject({ start_datetime: '2099-05-11T08:15:00', end_datetime: '2099-05-11T11:20:00', confirmation_ref: 'DEMO04', terminal_or_station: '2' });
     expect(JSON.parse(rowOf('bookings', booking.id).details_json)).toMatchObject({ seat: '14A', cabin: 'Economy' });
     expect(stopOfBooking(booking.id)).toMatchObject({ id: stop.id, time: '08:15' });

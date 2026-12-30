@@ -139,7 +139,7 @@ describe('validateOperations under MCP_RULES', () => {
       { action: 'update_stop', stopId: linked, fields: { title: 'Renamed' } },
     ], tripId, MCP_RULES);
     expect(codes(r)).toEqual(['booking_linked', 'booking_linked', 'booking_linked']);
-    expect(r.reason).toBe('Operation 1 (remove_stop) targets a booking-linked stop; its content, day and existence cannot change over MCP, and order_day may only reposition it.');
+    expect(r.reason).toBe('Operation 1 (remove_stop) is about a booking\'s own stop, which follows that booking; only its place in the day\'s order can change here.');
     const copilot = validateOperations([{ action: 'remove_stop', stopId: linked }], tripId, COPILOT_RULES);
     expect(copilot.reason).toBe('Operation 1 (remove_stop) targets a booking-linked stop. Manage bookings in Logistics.');
   });

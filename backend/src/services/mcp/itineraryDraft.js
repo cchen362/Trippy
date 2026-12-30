@@ -20,7 +20,9 @@ import {
   writeOperations,
 } from '../itineraryOps.js';
 import { createDraft, findDraftByIdempotencyKey, markDraftStatus } from './drafts.js';
-import { summarizeIssues, finishSummary } from './validate.js';
+import { clockInWords, dayInWords, listInWords, sharedYear } from '../../utils/dateWords.js';
+import { summarizeIssues } from './validate.js';
+import { describeClosedDraft, plural, quote, sentences } from './words.js';
 
 function coded(message, code, status, extra = {}) {
   return Object.assign(new Error(message), { code, status, ...extra });
@@ -66,14 +68,6 @@ export function translateFlexibleTime(operations) {
   });
 }
 
-function plural(n, word) {
-  return `${n} ${word}${n === 1 ? '' : 's'}`;
-}
-
-function quote(title) {
-  return `"${title ?? 'untitled'}"`;
-}
-
 // What each operation names, read from the trip, for the preview's operations list and summary. A
 // target that does not exist (a blocked draft) reads as null rather than failing.
 function describeOperations(operations, tripId) {
@@ -105,40 +99,51 @@ function describeOperations(operations, tripId) {
   });
 }
 
-// D-29-2 / D-29-4: counts, then every removed, added, updated, moved and ordered item by name, then every
-// issue. Facts only.
-function summarizeItineraryDraft({ tripTitle, operations, descriptors, pins, issues, pinsChecked }) {
-  const count = (action) => descriptors.filter((d) => d.action === action);
-  const removes = count('remove_stop');
-  const adds = count('add_stop');
-  const updates = count('update_stop');
-  const moves = count('move_stop');
-  const orders = count('order_day');
-  const pinOf = (descriptor) => pins.find((pin) => pin.operationIndex === descriptor.index);
+const FIELD_WORDS = { title: 'name', type: 'type', note: 'note', duration: 'length', locationQuery: 'place on the map' };
+const timeWords = (time) => (time ? clockInWords(time) : 'no set time');
 
-  const parts = [`${plural(operations.length, 'operation')} for ${quote(tripTitle)}`];
-  if (removes.length) parts.push(`removes ${removes.map((d) => quote(d.title)).join(', ')}`);
-  if (adds.length) {
-    parts.push(`adds ${adds.map((d) => {
+// D-29-2 / D-29-4, D-45-5: the count, then every removed, added, changed, moved and ordered item by name with its day, then every
+// issue. Facts only.
+function summarizeItineraryDraft({ trip, operations, descriptors, pins, issues, pinsChecked }) {
+  const of = (action) => descriptors.filter((d) => d.action === action);
+  const titles = (list) => listInWords(list.map((d) => quote(d.title)));
+  const pinOf = (descriptor) => pins.find((pin) => pin.operationIndex === descriptor.index);
+  const readDate = getDb().prepare('SELECT date FROM days WHERE id = ? AND trip_id = ?');
+  const knownYear = sharedYear(trip.start_date, trip.end_date);
+  const dayOf = (dayId) => {
+    const date = typeof dayId === 'string' ? readDate.get(dayId, trip.id)?.date : null;
+    return date ? dayInWords(date, { knownYear }) : null;
+  };
+  // Items for one day are said together: "adds to Thu 8 Apr: …".
+  const byDay = (list, key) => {
+    const groups = new Map();
+    for (const d of list) groups.set(d[key], [...(groups.get(d[key]) ?? []), d]);
+    return [...groups].map(([dayId, items]) => ({ day: dayOf(dayId), items }));
+  };
+
+  const parts = [`${plural(operations.length, 'operation')} for ${quote(trip.title)}`];
+  if (of('remove_stop').length) parts.push(`removes ${titles(of('remove_stop'))}`);
+  for (const { day, items } of byDay(of('add_stop'), 'dayId')) {
+    parts.push(`adds${day ? ` to ${day}` : ''}: ${items.map((d) => {
       const pin = pinOf(d);
-      const state = pin ? (pin.pin === 'pinned' ? 'pinned' : 'no pin') : null;
-      return `${quote(d.title)}${state ? ` (${state})` : ''}`;
+      return `${quote(d.title)}${pin ? ` (${pin.pin === 'pinned' ? 'pinned' : 'no pin'})` : ''}`;
     }).join(', ')}`);
   }
-  if (updates.length) {
-    parts.push(`updates ${updates.map((d) => {
-      const pin = pinOf(d);
-      const notes = [];
-      if (d.time) notes.push(`${d.time.from ?? 'Flexible'} → ${d.time.to ?? 'Flexible'}`);
-      if (pin && pin.pin === 'no_pin') notes.push('no pin');
-      return `${quote(d.title)}${notes.length ? ` (${notes.join(', ')})` : ''}`;
-    }).join(', ')}`);
+  for (const d of of('update_stop')) {
+    const changed = d.fields.filter((field) => field !== 'time').map((field) => FIELD_WORDS[field] ?? field);
+    const notes = [
+      d.time ? `${timeWords(d.time.to)} (${d.time.from ? `was ${timeWords(d.time.from)}` : 'no set time before'})` : null,
+      changed.length ? `new ${listInWords(changed)}` : null,
+      pinOf(d)?.pin === 'no_pin' ? 'no pin' : null,
+    ].filter(Boolean);
+    parts.push(`changes ${quote(d.title)}${notes.length ? `: ${notes.join(', ')}` : ''}`);
   }
-  if (moves.length) parts.push(`moves ${moves.map((d) => quote(d.title)).join(', ')}`);
-  if (orders.length) parts.push(`orders ${orders.map((d) => d.date ?? d.dayId).join(', ')}`);
-  if (!pinsChecked) parts.push('pins were not checked because the draft has blockers');
+  for (const { day, items } of byDay(of('move_stop'), 'toDayId')) parts.push(`moves ${titles(items)}${day ? ` to ${day}` : ''}`);
+  const ordered = of('order_day').map((d) => dayOf(d.dayId)).filter(Boolean);
+  if (ordered.length) parts.push(`sets the order of ${listInWords(ordered)}`);
+  if (!pinsChecked) parts.push('pins were not checked, because this cannot be applied');
   parts.push(...summarizeIssues(issues));
-  return finishSummary(parts);
+  return sentences(parts);
 }
 
 // Plan 11 D5 loss warnings, narrowed to what an MCP operation can actually lose. A remove loses the
@@ -270,7 +275,7 @@ export async function prepareItineraryDraft({ userId, tokenId, idempotencyKey, t
     noPin: pins.filter((pin) => pin.pin === 'no_pin').length,
   };
   const summary = summarizeItineraryDraft({
-    tripTitle: trip.title,
+    trip,
     operations: sanitizedOperations,
     descriptors,
     pins,
@@ -296,7 +301,7 @@ export async function prepareItineraryDraft({ userId, tokenId, idempotencyKey, t
   return previewFromDraft(draft, { reused: draft.reused });
 }
 
-const STALE_REASON = 'The trip changed since this draft was prepared. Prepare the draft again.';
+const STALE_REASON = describeClosedDraft({ status: 'stale' });
 
 export async function applyItineraryDraft({ userId, draft, report = async () => {}, signal }) {
   const tripId = draft.tripId;

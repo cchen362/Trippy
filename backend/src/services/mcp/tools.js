@@ -4,7 +4,9 @@
 import { fromJsonSchema } from '@modelcontextprotocol/server';
 import { AjvJsonSchemaValidator } from '@modelcontextprotocol/server/validators/ajv';
 import { assertTripAccess, getTripDetail, listTripsForUser } from '../trips.js';
-import { SOURCE_KINDS, validateBookingDraft, summarizeDraft, summarizeDroppedStops, describeChange } from './validate.js';
+import { SOURCE_KINDS, validateBookingDraft, summarizeDraft, summarizeDroppedStops, summarizeIssues } from './validate.js';
+import { bookingName, describeChange, describeClosedDraft, describeTimeLeft, documentReason, plural, quote, sentences } from './words.js';
+import { dayInWords, dayRangeInWords, daysInWords, listInWords, sharedYear } from '../../utils/dateWords.js';
 import { DROPPED_STOP_ACTIONS } from './tripChange.js';
 import { BOOKING_TYPES } from '../importer.js';
 import { DISCOVERY_CATEGORIES } from '../claude.js';
@@ -18,8 +20,8 @@ import { applyDraft } from './apply.js';
 import { savedSection, describeSaved, costsSection, describeCosts, conditionsSection, describeConditions } from './tripSections.js';
 import { prepareItineraryDraft } from './itineraryDraft.js';
 import { MCP_RULES } from '../itineraryOps.js';
-import { issueUploadTicket, getUploadTicket, uploadUrlFor } from './uploads.js';
-import { validateDelete, computeDeleteFingerprint, summarizeDelete, resolveBookingIds, MAX_DELETE_BOOKINGS } from './prepareDelete.js';
+import { TICKET_TTL_MS, issueUploadTicket, getUploadTicket, uploadUrlFor } from './uploads.js';
+import { validateDelete, computeDeleteFingerprint, summarizeDelete, deletedBookingLabel, resolveBookingIds, MAX_DELETE_BOOKINGS } from './prepareDelete.js';
 
 // D-40-9 (Plan 40): prepare_draft publishes every named booking detail (D-40-8) as an optional string, so a
 // client sees the keys in tools/list. There is no additionalProperties: false, because a key that is not
@@ -206,7 +208,7 @@ function idempotencyKeyError(idempotencyKey) {
 const APPLY_ERROR_CODES = new Set(['not_found', 'apply_refused', 'expired', 'stale', 'invalid', 'rejected', 'cancelled']);
 const PREPARE_ITINERARY_ERROR_CODES = new Set(['idempotency_key_in_use', 'cancelled']);
 
-function applyErrorResult(error) {
+function applyErrorResult(error, readBookings) {
   // Only a deliberate refusal (one of validate/drafts/apply's own thrown { code }
   // values) becomes a graceful tool result. Anything else — a real provider/DB
   // failure with no code — is rethrown so the SDK reports it as a protocol-level
@@ -216,8 +218,11 @@ function applyErrorResult(error) {
   if (!error.code || !APPLY_ERROR_CODES.has(error.code)) throw error;
   if (error.code === 'not_found') return draftNotFoundResult();
   const structuredContent = { error: error.code };
-  if (error.issues) structuredContent.issues = error.issues;
-  return errorResult(error.message, structuredContent);
+  if (!error.issues) return errorResult(error.message, structuredContent);
+  // D-29-2: what blocks the draft is named, not only counted as "a blocking issue". The bookings are read only here: a
+  // cancelled apply can arrive after shutdown has closed the database.
+  structuredContent.issues = error.issues;
+  return errorResult(sentences(summarizeIssues(error.issues, readBookings())), structuredContent);
 }
 
 // Plan 28 W3.4: a stored sourceDocument only ever freezes what apply_draft learned at
@@ -241,7 +246,7 @@ function presentSourceDocument(stored, publicUrl) {
 function presentBookingDraft(draft, { tripRow, reused }) {
   // An applied draft has already renamed the trip; its preview still reads as it did.
   const titleChange = draft.plannedEffects.find((effect) => effect.trip)?.trip.changes.find((change) => change.field === 'title');
-  const summary = summarizeDraft({ ...draft, tripTitle: titleChange?.from ?? tripRow?.title });
+  const summary = summarizeDraft({ ...draft, tripTitle: titleChange?.from ?? tripRow?.title, tripRow });
   return {
     draftId: draft.id,
     expiresAt: draft.expiresAt,
@@ -261,12 +266,16 @@ function presentBookingDraft(draft, { tripRow, reused }) {
 }
 
 function describeTripResult(trip) {
-  const parts = [`changed the trip (${trip.changed.map(describeChange).join(', ')})`];
-  if (trip.addedDates.length) parts.push(`added ${trip.addedDates.join(', ')}`);
-  if (trip.droppedDates.length) parts.push(`dropped ${trip.droppedDates.join(', ')}`);
-  if (trip.movedStopIds.length) parts.push(`moved ${trip.movedStopIds.length} stop${trip.movedStopIds.length === 1 ? '' : 's'}`);
-  if (trip.removedStopIds.length) parts.push(`removed ${trip.removedStopIds.length} stop${trip.removedStopIds.length === 1 ? '' : 's'}`);
-  return parts;
+  const stops = [
+    trip.movedStopIds.length ? `moved ${plural(trip.movedStopIds.length, 'stop')}` : null,
+    trip.removedStopIds.length ? `removed ${plural(trip.removedStopIds.length, 'stop')}` : null,
+  ].filter(Boolean);
+  return [
+    trip.changed.length ? `changed the trip: ${trip.changed.map((change) => describeChange(change)).join(', ')}` : null,
+    trip.addedDates.length ? `added ${daysInWords(trip.addedDates)}` : null,
+    trip.droppedDates.length ? `dropped ${daysInWords(trip.droppedDates)}` : null,
+    stops.length ? stops.join(' and ') : null,
+  ];
 }
 
 // D-39-15: the text names every new stop that was saved with no pin.
@@ -274,16 +283,60 @@ function describeItineraryResult(result) {
   const counts = [
     [result.created.length, 'added'],
     [result.removedStopIds.length, 'removed'],
-    [result.updatedStopIds.length, 'updated'],
+    [result.updatedStopIds.length, 'changed'],
     [result.movedStopIds.length, 'moved'],
-    [result.orderedDayIds.length, 'day order set'],
-  ].filter(([n]) => n > 0).map(([n, label]) => `${n} ${label}`);
-  const unpinned = result.created.filter((stop) => !stop.pinned).map((stop) => `"${stop.title}"`);
-  const pinPart = result.created.length === 0
-    ? ''
-    : (unpinned.length ? ` Saved with no pin: ${unpinned.join(', ')}.` : ' Every new stop has a pin.');
-  const lead = result.status === 'already_applied' ? 'Already applied earlier' : 'Applied';
-  return `${lead}: ${counts.length ? counts.join(', ') : 'no changes'}.${pinPart}`;
+  ].filter(([n]) => n > 0).map(([n, label]) => `${plural(n, 'stop')} ${label}`);
+  if (result.orderedDayIds.length) counts.push(`the order of ${plural(result.orderedDayIds.length, 'day')} set`);
+  const unpinned = result.created.filter((stop) => !stop.pinned).map((stop) => quote(stop.title));
+  return [
+    counts.join(', '),
+    unpinned.length ? `saved with no pin: ${unpinned.join(', ')}` : null,
+    result.created.length && !unpinned.length ? 'every new stop has a pin' : null,
+  ];
+}
+
+function describeDeleteResult({ deleted, unlinked }, draft) {
+  const labels = draft.bookings.map(deletedBookingLabel);
+  const [stops, costs, keptStops, keptCosts] = [deleted.stopIds ?? [deleted.stopId].filter(Boolean), deleted.expenseIds, unlinked.stopIds ?? [], unlinked.expenseIds];
+  return [
+    `deleted ${labels.length === 1 ? labels[0] : `${labels.length} bookings: ${labels.join('; ')}`}`,
+    stops.length ? `${plural(stops.length, 'stop')} came off the plan` : null,
+    keptStops.length ? `${plural(keptStops.length, 'stop')} stayed in the plan` : null,
+    costs.length ? `${plural(costs.length, 'linked cost')} ${costs.length === 1 ? 'was' : 'were'} deleted` : null,
+    keptCosts.length ? `${plural(keptCosts.length, 'linked cost')} ${keptCosts.length === 1 ? 'was' : 'were'} kept` : null,
+  ];
+}
+
+const NO_ROW_WORDS = { not_shown_in_itinerary: 'not shown in the plan', no_day_for_date: 'not in the plan, because the trip has no day for its date' };
+
+function describeBookingResult(result, draft) {
+  const newTrip = result.createdTrip ? draft.target.newTrip : null;
+  return [
+    newTrip ? `created the trip ${quote(newTrip.title)}, ${dayRangeInWords(newTrip.startDate, newTrip.endDate)}` : null,
+    ...(result.trip ? describeTripResult(result.trip) : []),
+    ...result.bookings.map((booking, index) => {
+      const source = draft.bookings[index];
+      const place = booking.stopId
+        ? `in the plan${source?.startDatetime ? ` on ${dayInWords(source.startDatetime)}` : ''}`
+        : (NO_ROW_WORDS[booking.stopReason] ?? 'not in the plan');
+      return `${booking.changed ? 'changed' : 'added'} ${bookingName(source, index)}, ${place}`;
+    }),
+  ];
+}
+
+// D-45-5 (Plan 45): what an applied draft did, told the same way by apply_draft, by a repeated apply and by get_apply_status.
+function describeApplied(result, draft, sourceDocument) {
+  let done;
+  if (result.kind === 'itinerary') done = describeItineraryResult(result);
+  else if (result.deleted) done = describeDeleteResult(result, draft);
+  else done = describeBookingResult(result, draft);
+  const text = sentences([result.status === 'already_applied' ? 'this draft was already applied, and nothing was written again' : null, ...done]);
+  if (sourceDocument?.status === 'pending_upload') {
+    return `${text} Document pending: upload with curl -T <file> -H "Content-Type: <type>" ${sourceDocument.ticket.uploadUrl} within 15 minutes.`;
+  }
+  if (sourceDocument?.status === 'failed') return `${text} The document is not attached: ${documentReason(sourceDocument.reason)}. The booking is saved.`;
+  if (sourceDocument?.status === 'saved') return `${text} The document is attached.`;
+  return text;
 }
 
 function tripSummary(trip, appUrl) {
@@ -302,7 +355,15 @@ function tripSummary(trip, appUrl) {
 }
 
 function formatTripLine(trip) {
-  return `"${trip.title}" (${trip.startDate} → ${trip.endDate}, ${trip.status})`;
+  return `${quote(trip.title)} (${dayRangeInWords(trip.startDate, trip.endDate)}, ${trip.status})`;
+}
+
+function describeStopCounts({ trip, days }) {
+  const total = days.reduce((sum, day) => sum + day.stops.length, 0);
+  if (total === 0) return 'No stops.';
+  const knownYear = sharedYear(trip.startDate, trip.endDate);
+  const perDay = days.filter((day) => day.stops.length > 0).map((day) => `${day.stops.length} on ${dayInWords(day.date, { knownYear })}`);
+  return sentences([`${plural(total, 'stop')}: ${listInWords(perDay)}`]);
 }
 
 function formatEmptyTripList({ query, hiddenPastCount }) {
@@ -313,11 +374,17 @@ function formatEmptyTripList({ query, hiddenPastCount }) {
   return `No upcoming trips. ${past} ${hiddenPastCount === 1 ? 'is' : 'are'} on file.`;
 }
 
+// D-45-6 (Plan 45): what a host needs to decide whether to ask the person first. A preview writes only its own draft row, and MCP
+// reads a missing destructiveHint as "destructive", so the previews say false.
+const READS = { readOnlyHint: true };
+const PREVIEWS = { readOnlyHint: false, destructiveHint: false, idempotentHint: true };
+
 export function registerReadTools(server, { userId, scopes, appUrl }) {
   server.registerTool(
     'list_trips',
     {
       title: 'List trips',
+      annotations: READS,
       description:
         'Lists the trips this user owns or collaborates on. Read-only. Past trips are ' +
         'excluded unless includePast is true. query filters case-insensitively by trip ' +
@@ -356,7 +423,7 @@ export function registerReadTools(server, { userId, scopes, appUrl }) {
 
       const summaries = trips.map((trip) => tripSummary(trip, appUrl));
       const text = summaries.length
-        ? `${summaries.length} trip${summaries.length === 1 ? '' : 's'}: ${trips.map(formatTripLine).join('; ')}`
+        ? sentences([`${plural(summaries.length, 'trip')}: ${trips.map(formatTripLine).join('; ')}`])
         : formatEmptyTripList({ query: args?.query, hiddenPastCount });
 
       return toolResult({ text, structuredContent: { trips: summaries, hiddenPastCount } });
@@ -367,6 +434,7 @@ export function registerReadTools(server, { userId, scopes, appUrl }) {
     'get_trip',
     {
       title: 'Get trip detail',
+      annotations: READS,
       description:
         'Fetches one trip by id, including its status and destinations. Read-only. ' +
         'Pass include: ["days"], ["bookings"] and/or ["stops"] to also fetch the day-by-day ' +
@@ -492,8 +560,11 @@ export function registerReadTools(server, { userId, scopes, appUrl }) {
         sections += describeConditions(result.conditions);
       }
 
-      const stopCounts = withStops ? ` Stops: ${result.days.map((day) => `${day.date} ${day.stops.length}`).join(', ')}.` : '';
-      const text = `${formatTripLine(result.trip)}${result.days ? `, ${result.days.length} days` : ''}${result.bookings ? `, ${result.bookings.length} bookings, ${result.journeys.length} journey${result.journeys.length === 1 ? '' : 's'}` : ''}.${stopCounts}${sections}`;
+      const counts = [
+        result.days ? plural(result.days.length, 'day') : null,
+        ...(result.bookings ? [plural(result.bookings.length, 'booking'), plural(result.journeys.length, 'journey')] : []),
+      ].filter(Boolean);
+      const text = `${[formatTripLine(result.trip), ...counts].join(', ')}.${withStops ? ` ${describeStopCounts(result)}` : ''}${sections}`;
 
       return toolResult({ text, structuredContent: result });
     },
@@ -503,6 +574,7 @@ export function registerReadTools(server, { userId, scopes, appUrl }) {
     'search_places',
     {
       title: 'Search stored Discovery places',
+      annotations: READS,
       description:
         'Read-only. Lists places already stored in Trippy\'s Discovery catalogue for one of the ' +
         'trip\'s destinations; it never generates new ones. Each place carries a placeId that an ' +
@@ -544,12 +616,15 @@ export function registerReadTools(server, { userId, scopes, appUrl }) {
       let text;
       if (found.catalogueState === 'out_of_scope') {
         const names = found.tripDestinations;
-        text = `"${String(args.destination).trim()}" is not one of this trip's destinations${names.length ? ` (${names.join(', ')})` : ''}. catalogueState: out_of_scope.`;
+        text = `"${String(args.destination).trim()}" is not one of this trip's destinations${names.length ? ` (${listInWords(names)})` : ''}.`;
       } else if (found.catalogueState === 'not_generated') {
-        text = `No places are stored for ${String(args.destination).trim()}. catalogueState: not_generated.`;
+        text = `No places are stored for ${String(args.destination).trim()}.`;
       } else {
-        const date = found.lastGeneratedAt ? ` Last generated ${String(found.lastGeneratedAt).slice(0, 10)}.` : '';
-        text = `${found.places.length} of ${found.matched} matching places for ${found.destination} (${found.totalActive} stored). catalogueState: ${found.catalogueState}.${date}`;
+        text = sentences([
+          `${found.places.length} of ${plural(found.matched, 'matching place')} for ${found.destination} (${found.totalActive} stored)`,
+          found.catalogueState === 'fresh' ? 'the stored list is up to date' : 'the stored list is out of date or incomplete',
+          found.lastGeneratedAt ? `it was made on ${dayInWords(String(found.lastGeneratedAt))}` : null,
+        ]);
       }
 
       return toolResult({ text, structuredContent: found });
@@ -564,7 +639,8 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
   server.registerTool(
     'prepare_draft',
     {
-      title: 'Preview bookings, booking changes and trip changes before they are saved',
+      title: 'Preview booking and trip changes',
+      annotations: PREVIEWS,
       description:
         'prepare_draft holds bookings and reservations (flights, hotels, trains, tickets with a confirmation) and the ' +
         'trip itself: its title, dates and destinations. Places to visit belong in prepare_itinerary_draft as itinerary stops. ' +
@@ -753,7 +829,8 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
   server.registerTool(
     'prepare_itinerary_draft',
     {
-      title: 'Preview a batch of itinerary stop changes before they are saved',
+      title: 'Preview itinerary changes',
+      annotations: PREVIEWS,
       description:
         'prepare_itinerary_draft holds places to visit and the order of a day as itinerary stops; ' +
         'bookings and reservations belong in prepare_draft. ' +
@@ -884,7 +961,8 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
   server.registerTool(
     'apply_draft',
     {
-      title: 'Apply a previously prepared draft',
+      title: 'Apply a prepared draft',
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true },
       description:
         'Applies a draft created by prepare_draft, prepare_delete or prepare_itinerary_draft. ' +
         'A booking draft writes its new and changed bookings (each with its itinerary stop, when applicable) and its new or changed trip; a delete draft ' +
@@ -911,7 +989,7 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
       try {
         result = await applyDraft({ userId, draftId, signal: mcpReq?.signal, report });
       } catch (error) {
-        return applyErrorResult(error);
+        return applyErrorResult(error, () => getDraftForUser(userId, draftId)?.bookings);
       }
 
       const draft = getDraftForUser(userId, draftId);
@@ -919,7 +997,7 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
 
       if (result.kind === 'itinerary') {
         return toolResult({
-          text: describeItineraryResult(result),
+          text: describeApplied(result, draft),
           structuredContent: { ...result, tripUrl, planUrl: `${tripUrl}/plan` },
         });
       }
@@ -928,17 +1006,7 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
       // that shape rather than draft.kind, since get_apply_status's stored result_json
       // for an already-applied draft carries the same distinction.
       if (result.deleted) {
-        const stopPart = result.deleted.stopId ? '1 stop removed' : 'no stop removed';
-        const unlinkedPart = result.unlinked.expenseIds.length
-          ? `${result.unlinked.expenseIds.length} linked cost${result.unlinked.expenseIds.length === 1 ? '' : 's'} kept and unlinked`
-          : null;
-        const deletedPart = result.deleted.expenseIds.length
-          ? `${result.deleted.expenseIds.length} linked cost${result.deleted.expenseIds.length === 1 ? '' : 's'} deleted`
-          : null;
-        const text = result.status === 'already_applied'
-          ? `Already deleted earlier — booking ${result.deleted.bookingId}.`
-          : `Deleted booking ${result.deleted.bookingId} (${[stopPart, unlinkedPart, deletedPart].filter(Boolean).join('; ')}).`;
-        return toolResult({ text, structuredContent: { ...result, tripUrl } });
+        return toolResult({ text: describeApplied(result, draft), structuredContent: { ...result, tripUrl } });
       }
 
       // D-40-4: documentCount is read live, so a document uploaded since the apply is counted.
@@ -947,32 +1015,10 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
       }));
       const sourceDocument = presentSourceDocument(result.sourceDocument, publicUrl);
 
-      const lines = bookings.map((booking, index) => {
-        const source = draft?.bookings?.[index];
-        const label = source?.title ? `"${source.title}"` : 'the booking';
-        const date = source?.startDatetime?.slice(0, 10);
-        const stopPart = booking.stopId
-          ? `stop ${booking.changed ? 'is' : 'created'} on ${date || 'the linked day'}`
-          : `no stop ${booking.changed ? 'in the plan' : 'created'}${booking.stopReason ? ` (${booking.stopReason})` : ''}`;
-        return `${booking.changed ? 'changed ' : ''}${label} (${stopPart})`;
+      return toolResult({
+        text: describeApplied(result, draft, sourceDocument),
+        structuredContent: { ...result, tripUrl, bookings, sourceDocument },
       });
-      const createdTripPart = result.createdTrip ? 'Created the trip. ' : '';
-      let text;
-      if (result.status === 'already_applied') {
-        text = bookings.length === 0
-          ? `Already applied earlier — trip ${result.tripId}.`
-          : `Already applied earlier — same booking id${bookings.length === 1 ? '' : 's'} ${bookings.map((b) => b.bookingId).join(', ')}.`;
-      } else {
-        const parts = [...(result.trip?.changed.length ? describeTripResult(result.trip) : []), ...lines];
-        text = `${createdTripPart}${parts.length ? `Applied: ${parts.join('; ')}.` : ''}`.trim();
-      }
-      if (sourceDocument?.status === 'pending_upload') {
-        text += ` Document pending: upload with curl -T <file> -H "Content-Type: <type>" ${sourceDocument.ticket.uploadUrl} within 15 minutes.`;
-      } else if (sourceDocument?.status === 'failed') {
-        text += ` The document could not be transferred (${sourceDocument.reason}); the booking was saved regardless.`;
-      }
-
-      return toolResult({ text, structuredContent: { ...result, tripUrl, bookings, sourceDocument } });
     },
   );
 
@@ -980,6 +1026,7 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
     'get_apply_status',
     {
       title: 'Check a draft or apply status',
+      annotations: READS,
       description:
         'Looks up a draft by draftId or idempotencyKey and reports whether it is still ' +
         'pending, was applied, or failed (expired/stale/invalid/rejected). Use this to recover ' +
@@ -1011,7 +1058,7 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
 
       if (draft.status === 'pending') {
         return toolResult({
-          text: `Draft ${draft.id} is still pending (expires ${draft.expiresAt}).`,
+          text: `This draft has not been applied. It can be applied for another ${describeTimeLeft(draft.expiresAt)}.`,
           structuredContent: { draftStatus: 'pending', draftId: draft.id, expiresAt: draft.expiresAt },
         });
       }
@@ -1043,7 +1090,9 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
         ? { kind: 'itinerary', ...(draft.status === 'applied' && tripUrl ? { planUrl: `${tripUrl}/plan` } : {}) }
         : {};
       return toolResult({
-        text: `Draft ${draft.id} is ${draft.status}.`,
+        text: draft.status === 'applied'
+          ? describeApplied({ ...draft.result, status: 'already_applied' }, draft, result.sourceDocument)
+          : describeClosedDraft(draft),
         structuredContent: {
           draftStatus: draft.status,
           draftId: draft.id,
@@ -1059,7 +1108,8 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
   server.registerTool(
     'request_upload_ticket',
     {
-      title: 'Request an upload ticket for a booking attachment',
+      title: 'Request an upload ticket',
+      annotations: { readOnlyHint: false, destructiveHint: false },
       description:
         'Issues a one-time upload ticket for a booking the user can access. The HOST — not ' +
         'this tool — must then PUT the file bytes directly to the returned uploadUrl with ' +
@@ -1097,7 +1147,7 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
 
       const uploadUrl = uploadUrlFor(publicUrl, ticket.id);
       return toolResult({
-        text: `Upload with: curl -T <file> -H "Content-Type: ${ticket.mediaType}" ${uploadUrl} (expires ${ticket.expiresAt}).`,
+        text: `Upload with: curl -T <file> -H "Content-Type: ${ticket.mediaType}" ${uploadUrl} (expires in ${plural(TICKET_TTL_MS / 60_000, 'minute')}).`,
         structuredContent: {
           ticket: { uploadUrl, expiresAt: ticket.expiresAt, maxBytes: ticket.maxBytes },
         },
@@ -1108,7 +1158,8 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
   server.registerTool(
     'prepare_delete',
     {
-      title: 'Preview deleting one or more bookings',
+      title: 'Preview deleting bookings',
+      annotations: PREVIEWS,
       description:
         'Preview only — prepare_delete never deletes anything, and this pair is the only way ' +
         'to delete a booking over MCP. Nothing is destroyed over MCP except through a preview the ' +

@@ -123,11 +123,11 @@ describe('details on prepare and apply', () => {
     const issue = prepared.structuredContent.issues.find((i) => i.code === 'details_not_shown');
     expect(issue).toMatchObject({
       severity: 'info', bookingIndex: 0, keys: ['transfer', 'class'],
-      message: 'detailsJson keys transfer, class are stored and not shown in the app.',
+      message: 'The details "transfer" and "class" are saved but not shown in the app.',
     });
     expect(prepared.structuredContent.issues.filter((i) => i.code === 'details_not_shown')).toHaveLength(1);
     expect(prepared.structuredContent.applyAllowed).toBe(true);
-    expect(prepared.structuredContent.summary).toContain('details_not_shown — detailsJson keys transfer, class are stored and not shown in the app.');
+    expect(prepared.structuredContent.summary).toContain('The details "transfer" and "class" are saved but not shown in the app.');
   });
 
   it('raises nothing for a sparse booking, nor for Trippy\'s own keys, nor for a key that fits another type shown here', async () => {

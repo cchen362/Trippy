@@ -57,31 +57,47 @@ function assertBookingAccessOr(userId, bookingId, code) {
   }
 }
 
+// Why a file cannot be attached to a booking, as { message, status, code }, or null. issueUploadTicket refuses with it and
+// a preview reads it, so a preview never promises a document the apply would turn away. `bookingId` is null for a
+// booking that is not saved yet.
+export function uploadRefusal({ bookingId, mediaType, sizeBytes, sha256 }) {
+  if (!MEDIA_TYPE_WHITELIST.includes(mediaType)) {
+    return { message: `Unsupported mediaType "${mediaType}"`, status: 415, code: 'unsupported_media_type' };
+  }
+  if (typeof sha256 !== 'string' || !SHA256_HEX.test(sha256)) {
+    return { message: 'sha256 must be a 64-character hex string', status: 400, code: 'invalid_sha256' };
+  }
+  if (!Number.isInteger(sizeBytes) || sizeBytes <= 0) {
+    return { message: 'sizeBytes must be a positive integer', status: 400, code: 'invalid_size' };
+  }
+  if (sizeBytes > maxBytesForMediaType(mediaType)) {
+    return { message: `sizeBytes exceeds the limit for ${mediaType}`, status: 413, code: 'too_large' };
+  }
+  if (bookingId) {
+    const { count } = getDb().prepare('SELECT COUNT(*) as count FROM booking_attachments WHERE booking_id = ?').get(bookingId);
+    if (count >= MAX_ATTACHMENTS && !findAttachmentByHash(bookingId, sha256.toLowerCase())) {
+      return { message: `At most ${MAX_ATTACHMENTS} attachments allowed per booking`, status: 409, code: 'attachment_limit' };
+    }
+  }
+  return null;
+}
+
+// The file a draft's `source` describes, or null when the draft carries none: a source with no sha256 names no file, and
+// the text of an email is never stored.
+export function sourceFile(source) {
+  if (!['screenshot', 'pdf'].includes(source?.kind) || !source.sha256) return null;
+  const mediaType = source.mediaType ?? (source.kind === 'pdf' ? 'application/pdf' : 'image/png');
+  return { mediaType, sizeBytes: source.sizeBytes ?? maxBytesForMediaType(mediaType), sha256: source.sha256 };
+}
+
 export function issueUploadTicket({ userId, tokenId, bookingId, mediaType, sizeBytes, sha256 }) {
   assertBookingAccessOr(userId, bookingId, 'not_found');
 
-  if (!MEDIA_TYPE_WHITELIST.includes(mediaType)) {
-    throw Object.assign(new Error(`Unsupported mediaType "${mediaType}"`), { status: 415, code: 'unsupported_media_type' });
-  }
-
-  if (typeof sha256 !== 'string' || !SHA256_HEX.test(sha256)) {
-    throw Object.assign(new Error('sha256 must be a 64-character hex string'), { status: 400, code: 'invalid_sha256' });
-  }
+  const refusal = uploadRefusal({ bookingId, mediaType, sizeBytes, sha256 });
+  if (refusal) throw Object.assign(new Error(refusal.message), { status: refusal.status, code: refusal.code });
   const requiredSha256 = sha256.toLowerCase();
-
-  if (!Number.isInteger(sizeBytes) || sizeBytes <= 0) {
-    throw Object.assign(new Error('sizeBytes must be a positive integer'), { status: 400, code: 'invalid_size' });
-  }
   const maxBytes = maxBytesForMediaType(mediaType);
-  if (sizeBytes > maxBytes) {
-    throw Object.assign(new Error(`sizeBytes exceeds the limit for ${mediaType}`), { status: 413, code: 'too_large' });
-  }
-
   const db = getDb();
-  const { count } = db.prepare('SELECT COUNT(*) as count FROM booking_attachments WHERE booking_id = ?').get(bookingId);
-  if (count >= MAX_ATTACHMENTS && !findAttachmentByHash(bookingId, requiredSha256)) {
-    throw Object.assign(new Error(`At most ${MAX_ATTACHMENTS} attachments allowed per booking`), { status: 409, code: 'attachment_limit' });
-  }
 
   const id = randomBytes(32).toString('hex');
   const now = new Date();

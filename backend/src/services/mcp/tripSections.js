@@ -72,7 +72,7 @@ export function describeCosts({ expenses, yourTotals }) {
   if (expenses.length === 0) return ' No costs.';
   const parts = [];
   if (yourTotals.spent !== null) parts.push(`you paid ${yourTotals.spent}, of which ${yourTotals.awaitingRepayment} is awaiting repayment`);
-  if (yourTotals.notConverted.length) parts.push(`you paid ${yourTotals.notConverted.join(' + ')} not in the totals`);
+  if (yourTotals.notConverted.length) parts.push(`you paid ${yourTotals.notConverted.join(' + ')} with no conversion, so no total counts it`);
   return ` ${[count(expenses.length, 'cost'), ...parts].join('; ')}.`;
 }
 

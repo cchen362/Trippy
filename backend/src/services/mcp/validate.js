@@ -19,9 +19,15 @@ import {
 import { normalizeFlightDetails } from '../lookups.js';
 import { BOOKING_DETAILS, unlistedDetailKeys } from '../bookingDetails.js';
 import { isRealDate } from '../../utils/wallClock.js';
+import { dayInWords, dayRangeInWords, daysInWords, listInWords, sharedYear, spanInWords } from '../../utils/dateWords.js';
 import { TYPE_REQUIRED_FIELDS, sameFold, suggestTimezoneForField } from './bookingRules.js';
 import { validateBookingChange } from './bookingChange.js';
 import { normalizeDestinations, readTripChange, settleDroppedStops } from './tripChange.js';
+import { sourceFile, uploadRefusal } from './uploads.js';
+import {
+  SIMILAR_BOOKING_MESSAGE, bookingName, bookingWord, describeChange, describeUnknownTimezones, detailsNotShownMessage, documentReason,
+  endsBeforeStartMessage, isTransport, outsideTripDatesMessage, plural, quote, sentences, sharedReferenceMessage, timezoneUnknownMessage,
+} from './words.js';
 
 export const SOURCE_KINDS = ['screenshot', 'pdf', 'email_text', 'manual'];
 const SHA256_HEX = /^[0-9a-f]{64}$/i;
@@ -114,7 +120,7 @@ async function validateOneBooking(booking, index, { tripRow, range, existingBook
   if (Object.prototype.hasOwnProperty.call(booking, 'cost')) {
     issues.push({
       severity: 'blocker', code: 'cost_not_accepted', bookingIndex: index, field: 'cost',
-      message: 'cost is not accepted on a booking prepared over MCP.',
+      message: 'cost is not accepted on a booking here; costs are added in the app.',
     });
   }
 
@@ -133,7 +139,7 @@ async function validateOneBooking(booking, index, { tripRow, range, existingBook
     if (value === undefined || value === null || value === '') {
       issues.push({
         severity: 'blocker', code: 'missing_required_field', bookingIndex: index, field,
-        message: `${field} is required for a ${type || 'booking'}.`,
+        message: `${field} is required for ${!type || type === 'other' ? 'this booking' : `a ${type}`}.`,
       });
     }
   }
@@ -163,7 +169,7 @@ async function validateOneBooking(booking, index, { tripRow, range, existingBook
   if (startDatetime && endDatetime && endDatetime < startDatetime) {
     issues.push({
       severity: 'blocker', code: 'end_before_start', bookingIndex: index,
-      message: 'endDatetime is before startDatetime.',
+      message: endsBeforeStartMessage(type, startDatetime, endDatetime),
     });
   }
 
@@ -200,7 +206,7 @@ async function validateOneBooking(booking, index, { tripRow, range, existingBook
   if (unlistedKeys.length) {
     issues.push({
       severity: 'info', code: 'details_not_shown', bookingIndex: index, keys: unlistedKeys, inSummary: true,
-      message: `detailsJson ${unlistedKeys.length === 1 ? 'key' : 'keys'} ${unlistedKeys.join(', ')} ${unlistedKeys.length === 1 ? 'is' : 'are'} stored and not shown in the app.`,
+      message: detailsNotShownMessage(unlistedKeys),
     });
   }
 
@@ -219,7 +225,7 @@ async function validateOneBooking(booking, index, { tripRow, range, existingBook
       code: 'timezone_unknown',
       bookingIndex: index,
       field: gap.field,
-      message: `${gap.field} was not supplied; the wall-clock time is stored exactly as given, with no conversion.`,
+      message: timezoneUnknownMessage(gap.field, type),
       ...(suggestion ? { suggestion } : {}),
     });
   }
@@ -231,7 +237,7 @@ async function validateOneBooking(booking, index, { tripRow, range, existingBook
     if (position) {
       issues.push({
         severity: 'blocker', code: 'outside_trip_dates', bookingIndex: index,
-        message: `startDatetime falls ${position.side} the trip's dates (${range.startDate} to ${range.endDate}).`,
+        message: outsideTripDatesMessage(startDatetime, position.side, range),
       });
     }
 
@@ -242,7 +248,7 @@ async function validateOneBooking(booking, index, { tripRow, range, existingBook
       issues.push({
         severity: 'warning', code: 'duplicate_confirmation_ref', bookingIndex: index,
         existingBookingId: existingDuplicate.id,
-        message: 'A booking with this confirmation reference already exists on this trip.',
+        message: 'A booking with the same reference is already on this trip.',
       });
     }
 
@@ -258,7 +264,7 @@ async function validateOneBooking(booking, index, { tripRow, range, existingBook
         issues.push({
           severity: 'warning', code: 'probable_duplicate', bookingIndex: index,
           existingBookingId: probableMatch.id,
-          message: 'A similar booking (same type, date, origin, and destination) already exists on this trip.',
+          message: SIMILAR_BOOKING_MESSAGE,
         });
       }
     }
@@ -280,7 +286,7 @@ async function validateOneBooking(booking, index, { tripRow, range, existingBook
     } else if (!dayDates.has(startDate)) {
       issues.push({
         severity: 'info', code: 'no_day_for_date', bookingIndex: index,
-        message: `The trip has no day for ${startDate}.`,
+        message: `The trip has no day for ${dayInWords(startDate)}.`,
       });
       plannedEffect = { bookingIndex: index, stop: { willCreate: false, date: startDate, reason: 'no_day_for_date' } };
     } else {
@@ -293,7 +299,7 @@ async function validateOneBooking(booking, index, { tripRow, range, existingBook
   if (type === 'other' && !hasText(booking.confirmationRef) && !hasText(booking.bookingSource) && !hasDocument) {
     issues.push({
       severity: 'info', code: 'other_without_reservation', bookingIndex: index, inSummary: true,
-      message: 'This other booking has no confirmation reference, provider or document. Trippy keeps places to visit as itinerary stops, and bookings hold reservations.',
+      message: 'This booking has no reference, provider or document. Trippy keeps places to visit as itinerary stops, and bookings hold reservations.',
     });
   }
 
@@ -476,22 +482,16 @@ export async function validateBookingDraft({ userId, target, bookings: rawBookin
   if (bookings.length > 0) {
     // W3.2 retires the W2-only multi_booking_not_available blocker: the write path
     // now inserts every booking in one transaction, so N > 1 is allowed outright.
-    // multi_leg_detected still fires as the informational signal when ≥ 2 bookings
+    // multi_leg_detected still fires as the informational signal, once per draft, when ≥ 2 bookings
     // share type and case-insensitive confirmationRef.
-    outer: for (let a = 0; a < bookings.length; a += 1) {
-      for (let b = a + 1; b < bookings.length; b += 1) {
-        const ba = bookings[a];
-        const bb = bookings[b];
-        if (!isChange(ba) && !isChange(bb) && ba?.type && ba.type === bb?.type && ba?.confirmationRef && bb?.confirmationRef
-          && ba.confirmationRef.toLowerCase() === bb.confirmationRef.toLowerCase()) {
-          issues.push({
-            severity: 'info', code: 'multi_leg_detected',
-            message: 'Multiple bookings in this draft share the same type and confirmation reference.',
-          });
-          break outer;
-        }
-      }
+    const byReference = new Map();
+    for (const booking of bookings) {
+      if (isChange(booking) || !booking?.type || !booking.confirmationRef) continue;
+      const key = JSON.stringify([booking.type, booking.confirmationRef.toLowerCase()]);
+      byReference.set(key, [...(byReference.get(key) ?? []), booking]);
     }
+    const shared = [...byReference.values()].filter((group) => group.length > 1);
+    if (shared.length > 0) issues.push({ severity: 'info', code: 'multi_leg_detected', message: sharedReferenceMessage(shared) });
 
     for (let i = 0; i < bookings.length; i += 1) {
       const result = changeResults.get(i) ?? await validateOneBooking(bookings[i], i, {
@@ -546,129 +546,138 @@ export function storedBookingsAsInput(bookings) {
   return bookings.map((entry) => (entry?.bookingId ? { bookingId: entry.bookingId, ...entry.sent } : entry));
 }
 
-// D-29-2: a summary names every blocker and warning, not just a count — a text-only
-// host (G-29-1) has no other way to learn which field failed. Blockers first, then
-// warnings, then info, in that fixed order; within a group, original array order
-// (the order validate/prepareDelete found them in) is preserved. Location is
-// `bookings[<bookingIndex>].<field>` when both are present on the issue, `<field>`
-// when only the field is, and omitted entirely (code alone) otherwise. A blocker or
-// warning also carries its message; an info item never does (F-29-2's issue objects
-// already carry everything a summary needs — this only changes how they're rendered),
-// but does carry `suggestion` when present. Shared by summarizeDraft and
-// summarizeDelete so the two call sites can never drift on issue formatting.
-const ISSUE_SEVERITY_LABELS = {
-  blocker: ['blocker', 'blockers'],
-  warning: ['warning', 'warnings'],
-  info: ['note', 'notes'],
-};
+// D-29-2, D-45-5 (Plan 45): a summary names every issue in its own words: what blocks the draft first, then the warnings, then
+// the notes, each group in the order it was found. The code, the field and the severity are in the structured result
+// only. With several bookings in a draft an issue about one of them starts with that booking's name. Shared by every
+// prepare tool, so issue wording cannot drift between them.
+const ISSUE_LEADS = { blocker: ['This cannot be applied: '], warning: ['Warning: ', 'Warnings: '], info: [''] };
 
-function issueLocation(issue) {
-  if (issue.bookingIndex !== undefined && issue.bookingIndex !== null && issue.field) {
-    return `bookings[${issue.bookingIndex}].${issue.field}`;
-  }
-  if (issue.field) return issue.field;
-  return null;
+function describeIssue(issue, bookings) {
+  const about = bookings.length > 1 && Number.isInteger(issue.bookingIndex) ? `${bookingName(bookings[issue.bookingIndex], issue.bookingIndex)}: ` : '';
+  return sentences([`${about}${issue.message}`]);
 }
 
-function describeIssue(issue) {
-  const location = issueLocation(issue);
-  const locationPart = location ? ` at ${location}` : '';
-  // D-39-14: a note that is itself a fact the reader needs (not a code plus a suggestion) sets inSummary.
-  if (issue.severity === 'info' && issue.inSummary) return `${issue.code}${locationPart} — ${issue.message}`;
-  if (issue.severity === 'info') {
-    const suggestionPart = issue.suggestion ? ` (suggested: ${issue.suggestion})` : '';
-    return `${issue.code}${locationPart}${suggestionPart}`;
-  }
-  return `${issue.code}${locationPart} — ${issue.message}`;
-}
-
-// Every MCP summary is one sentence of parts joined by "; ". An issue message already ends with a
-// period, so the closing period is added only when the last part does not end with one.
-export function finishSummary(parts) {
-  const text = parts.join('; ');
-  return text.endsWith('.') ? text : `${text}.`;
-}
-
-export function summarizeIssues(issues) {
+export function summarizeIssues(issues, bookings = []) {
   const parts = [];
-  for (const severity of ['blocker', 'warning', 'info']) {
-    const group = issues.filter((issue) => issue.severity === severity);
-    if (!group.length) continue;
-    const [singular, plural] = ISSUE_SEVERITY_LABELS[severity];
-    parts.push(`${group.length} ${group.length === 1 ? singular : plural}: ${group.map(describeIssue).join('; ')}`);
+  for (const [severity, [one, many = one]] of Object.entries(ISSUE_LEADS)) {
+    const group = issues.filter((issue) => issue.severity === severity && issue.code !== 'timezone_unknown');
+    // A refused apply holds a blocker both as stored and as found again; a person is told once.
+    const said = [...new Set(group.map((issue) => describeIssue(issue, bookings)))];
+    if (said.length) parts.push(`${said.length === 1 ? one : many}${said.join(' ')}`);
   }
+  // A journey of two legs lacks four time zones, which is one thing to tell a person.
+  const zones = issues.filter((issue) => issue.code === 'timezone_unknown');
+  if (zones.length) parts.push(describeUnknownTimezones(zones, bookings));
   return parts;
 }
 
-const shown = (value) => {
-  if (value === null || value === undefined) return 'none';
-  return Array.isArray(value) ? value.join(', ') : String(value);
-};
-// D-45-1, D-45-2 (Plan 45): every change reads "field: new (was old)".
-export const describeChange = ({ field, from, to }) => `${field}: ${shown(to)} (was ${shown(from)})`;
-
-function describeStopEffect(stop) {
-  if (stop.action === 'created') return `a stop will be created on ${stop.date}`;
-  if (stop.action === 'moved') return `its stop moves from ${stop.fromDate} to ${stop.date}`;
-  if (stop.action === 'removed') return `its stop on ${stop.fromDate} is taken off the plan (${stop.reason})`;
+function describeStopEffect(stop, knownYear) {
+  const day = (date) => dayInWords(date, { knownYear });
+  if (stop.action === 'created') return `it goes in the plan on ${day(stop.date)}`;
+  if (stop.action === 'moved') return `it moves in the plan from ${day(stop.fromDate)} to ${day(stop.date)}`;
+  if (stop.action === 'removed') {
+    return stop.reason === 'no_day_for_date'
+      ? `it comes off the plan, because the trip has no day for ${dayInWords(stop.date)}`
+      : `it comes off the plan on ${day(stop.fromDate)} and stays with the bookings`;
+  }
   return null;
 }
 
-function describeTripEffect({ changes, addedDates, droppedDays }, title) {
-  const parts = [`changes the trip "${title}": ${changes.map(describeChange).join(', ')}`];
-  if (addedDates.length) parts.push(`adds ${addedDates.length === 1 ? addedDates[0] : `${addedDates.length} days (${addedDates[0]} to ${addedDates.at(-1)})`}`);
-  for (const day of droppedDays) {
+function describeTripEffect({ changes, addedDates, droppedDays }, title, knownYear) {
+  const parts = [`changes the trip ${quote(title)}: ${changes.map((change) => describeChange(change)).join(', ')}`];
+  if (addedDates.length) parts.push(`adds ${addedDates.length === 1 ? '' : `${addedDates.length} days, `}${daysInWords(addedDates, { knownYear })}`);
+  for (const day of droppedDays.filter(({ stops }) => stops.length > 0)) {
     const stops = day.stops.filter((stop) => stop.answer).map((stop) => (stop.answer.action === 'moved'
-      ? `"${stop.title}" moves to ${stop.answer.toDate}`
-      : `"${stop.title}" is ${stop.bookingLinked ? 'taken off the plan' : 'removed'}`));
-    parts.push(`drops ${day.date}${stops.length ? `: ${stops.join(', ')}` : ''}`);
+      ? `${quote(stop.title)} moves to ${dayInWords(stop.answer.toDate, { knownYear })}`
+      : `${quote(stop.title)} ${stop.bookingLinked ? 'comes off the plan' : 'is removed'}`));
+    parts.push(`${dayInWords(day.date, { knownYear })} is dropped${stops.length ? `: ${stops.join(', ')}` : ''}`);
   }
+  const empty = droppedDays.filter(({ stops }) => stops.length === 0).map((day) => day.date);
+  if (empty.length) parts.push(`${daysInWords(empty, { knownYear })} ${empty.length === 1 ? 'is' : 'are'} dropped, with nothing planned on ${empty.length === 1 ? 'it' : 'them'}`);
   return parts;
 }
 
-export function summarizeDraft({ target, bookings, issues, plannedEffects, tripTitle }) {
-  const tripPart = tripTitle ? ` for "${tripTitle}"` : '';
-  const adds = bookings.filter((entry) => !entry?.bookingId);
+function describeNewBooking(booking, knownYear) {
+  const route = isTransport(booking.type) && booking.origin && booking.destination ? ` from ${booking.origin} to ${booking.destination}` : '';
+  const when = booking.startDatetime ? spanInWords(booking.startDatetime, booking.endDatetime, { knownYear }) : 'no date';
+  return `${booking.type && booking.type !== 'other' ? `${booking.type} ` : ''}${quote(booking.title || 'Untitled')}${route}, ${when}`;
+}
+
+// Which new bookings get a row in the day plan. Why one gets none is its own issue, or was asked for.
+function describePlannedRows(effects, bookings) {
+  if (effects.length === 0) return null;
+  if (effects.length === 1) return `it will ${effects[0].stop.willCreate ? '' : 'not '}show in the plan`;
+  const names = (shows) => effects.filter((effect) => effect.stop.willCreate === shows).map((effect) => bookingName(bookings[effect.bookingIndex], effect.bookingIndex));
+  const [shown, hidden] = [names(true), names(false)];
+  const all = effects.length === 2 ? 'both' : `all ${effects.length}`;
+  if (hidden.length === 0) return `${all} will show in the plan`;
+  if (shown.length === 0) return `none of the ${effects.length} will show in the plan`;
+  return `${listInWords(shown)} will show in the plan, and ${listInWords(hidden)} will not`;
+}
+
+// F-45-7 (Plan 45): a draft that carries a document says what becomes of it, by the same rules the upload is held to.
+function describeDocument(source, bookings) {
+  const file = sourceFile(source);
+  const index = source?.sourceBookingIndex ?? 0;
+  const booking = bookings[index];
+  if (!file || !booking) return null;
+  const refusal = uploadRefusal({ bookingId: booking.bookingId ?? null, ...file });
+  const what = `the ${source.kind === 'pdf' ? 'PDF' : 'screenshot'} will`;
+  return refusal ? `${what} not be attached, because ${documentReason(refusal.code)}` : `${what} be attached to ${bookingName(booking, index)}`;
+}
+
+// `tripRow` is null for a draft that creates its trip.
+export function summarizeDraft({ target, bookings, issues, plannedEffects, source, tripTitle, tripRow }) {
+  const tripPart = tripTitle ? ` for ${quote(tripTitle)}` : '';
+  const adds = bookings.filter((entry) => entry && !entry.bookingId);
   const changes = plannedEffects.filter((effect) => effect.changes);
+  const newTrip = target?.newTrip?.title ? target.newTrip : null;
+  // A trip's own dates always carry their year; inside a trip of one year the rest need not repeat it.
+  const knownYear = newTrip
+    ? sharedYear(newTrip.startDate, newTrip.endDate)
+    : sharedYear(...[tripRow?.start_date, tripRow?.end_date, target?.changes?.startDate, target?.changes?.endDate].filter(Boolean));
   const parts = [];
 
-  if (target?.newTrip?.title) {
-    const { title, startDate, endDate, destinations } = target.newTrip;
-    parts.push(`creates the trip "${title}", ${startDate} → ${endDate}, in ${(destinations ?? []).map((d) => d?.city).filter(Boolean).join(', ')}`);
+  if (newTrip) {
+    const cities = (newTrip.destinations ?? []).map((d) => d?.city).filter(Boolean);
+    parts.push(`creates the trip ${quote(newTrip.title)}, ${dayRangeInWords(newTrip.startDate, newTrip.endDate)}, in ${listInWords(cities)}`);
   }
   const tripEffect = plannedEffects.find((effect) => effect.trip)?.trip;
-  if (tripEffect) parts.push(...describeTripEffect(tripEffect, tripTitle));
+  if (tripEffect) parts.push(...describeTripEffect(tripEffect, tripTitle, knownYear));
 
   if (adds.length > 0) {
-    const bookingParts = adds.filter(Boolean).map((b) => {
-      const range = b.endDatetime ? `${b.startDatetime} → ${b.endDatetime}` : (b.startDatetime || 'no date');
-      return `${b.type || 'booking'} "${b.title || 'Untitled'}" ${range}`;
-    });
-    parts.push(`${adds.length} booking${adds.length === 1 ? '' : 's'}${tripPart}: ${bookingParts.join('; ')}`);
+    parts.push(`${plural(adds.length, 'booking')}${tripPart}: ${adds.map((booking) => describeNewBooking(booking, knownYear)).join('; ')}`);
   }
-  for (const effect of plannedEffects.filter((entry) => entry.stop && !entry.changes)) {
-    parts.push(effect.stop.willCreate ? `a stop will be created on ${effect.stop.date}` : `no stop will be created (${effect.stop.reason})`);
-  }
+  parts.push(describePlannedRows(plannedEffects.filter((effect) => effect.stop && !effect.changes), bookings));
   for (const effect of changes) {
     const booking = bookings[effect.bookingIndex];
-    const details = [...effect.changes.map(describeChange), describeStopEffect(effect.stop)].filter(Boolean);
-    parts.push(`changes ${booking.type} "${booking.title}"${tripPart}${details.length ? `: ${details.join(', ')}` : ''}`);
+    const changed = (field) => effect.changes.some((change) => change.field === field);
+    const stopPart = describeStopEffect(effect.stop, knownYear);
+    // The day the booking is known by, unless the change itself gives it.
+    const date = booking.startDatetime && !changed('startDatetime') ? ` on ${dayInWords(booking.startDatetime, { knownYear })}` : '';
+    const details = [
+      ...effect.changes.filter((change) => change.field !== 'showInItinerary' || !stopPart)
+        .map((change) => describeChange(change, { type: booking.type, knownYear })),
+      stopPart,
+    ].filter(Boolean);
+    parts.push(`changes ${bookingWord(booking.type)} ${quote(booking.title)}${date}${tripPart}${details.length ? `: ${details.join(', ')}` : ''}`);
   }
-  if (parts.length === 0) parts.push(`nothing to apply${tripPart}`);
-  parts.push(...summarizeIssues(issues));
-
-  const text = finishSummary(parts);
-  return `${text[0].toUpperCase()}${text.slice(1)}`;
+  if (!parts.some(Boolean)) parts.push(`nothing to apply${tripPart}`);
+  parts.push(describeDocument(source, bookings));
+  parts.push(...summarizeIssues(issues, bookings));
+  return sentences(parts);
 }
 
 // D-45-8 (Plan 45): what a preview that leaves a stop unanswered says. No draft exists, and every stop is named by its issue.
-export function summarizeDroppedStops({ droppedStops, issues, tripTitle }) {
+export function summarizeDroppedStops({ droppedStops, issues, bookings, tripTitle, tripRow }) {
   const { startDate, endDate, droppedDays, keptDays } = droppedStops;
-  const count = droppedDays.reduce((total, day) => total + day.stops.length, 0);
-  const dates = droppedDays.filter((day) => day.stops.length > 0).map((day) => day.date).join(', ');
-  return finishSummary([
-    `No draft was made. "${tripTitle}" would run ${startDate} → ${endDate}, and the days it drops hold ${count} stop${count === 1 ? '' : 's'} (${dates})`,
-    `days kept: ${keptDays.map((day) => day.date).join(', ') || 'none'}`,
-    ...summarizeIssues(issues),
+  const knownYear = sharedYear(tripRow.start_date, tripRow.end_date, startDate, endDate);
+  const held = droppedDays.filter((day) => day.stops.length > 0);
+  const count = held.reduce((total, day) => total + day.stops.length, 0);
+  return sentences([
+    'no draft was made',
+    `${quote(tripTitle)} would run ${dayRangeInWords(startDate, endDate)}, and ${held.length === 1 ? 'a day it drops holds' : 'the days it drops hold'} ${plural(count, 'stop')}: ${daysInWords(held.map((day) => day.date), { knownYear })}`,
+    keptDays.length ? `it keeps ${daysInWords(keptDays.map((day) => day.date), { knownYear })}` : 'it keeps none of its days',
+    ...summarizeIssues(issues, bookings),
   ]);
 }
