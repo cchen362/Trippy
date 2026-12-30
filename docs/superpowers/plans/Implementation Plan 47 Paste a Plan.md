@@ -1,6 +1,6 @@
 # Implementation Plan 47 — Paste a Plan
 
-**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 COMPLETE 2026-12-31, local, not deployed (§5, "W1 Part B result"); its live check on three plans passed. W2 COMPLETE 2026-12-31, local, not deployed (§5, "W2 result"); one question open (Q-47-6, §4). W3 not started.** The backend reads, checks and saves a pasted plan, its places without a day included; no screen offers it. A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-14 on 2026-12-31 (§3).
+**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 COMPLETE 2026-12-31, local, not deployed (§5, "W1 Part B result"); its live check on three plans passed. W2 COMPLETE 2026-12-31, local, not deployed (§5, "W2 result"). W3 not started.** The backend reads, checks and saves a pasted plan, its places without a day included; no screen offers it. A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-15 on 2026-12-31 (§3).
 
 **Origin.** The session that scoped sign-in for the connector (Plan 46, shelved by the owner 2026-12-31) ended on a different way to lower the barrier for a friend trying Trippy: plan the trip in the assistant they already use, copy the result, paste it into Trippy. No connection, no token.
 
@@ -110,21 +110,15 @@ The screen's layout is not designed here. W3 starts with a mockup the owner appr
 - **D-47-12: a town the traveller only travels to is not a place** (was Q-47-3, ruled "fix it first"). A town they visit and leave again the same day is one. The reader's rule was changed and measured on new plans before W1.
 - **D-47-13: a night with no named place to stay is not a booking** (was Q-47-4, ruled "no booking"). A stay is a booking when the plan names the lodging or shows it as already reserved ("our flat, booked, ref DEMO01"). A flight, train, bus or ferry needs a clock time or a service number. The night is used for the day's city instead.
 - **D-47-14: a day given to the town itself gets one row** (was Q-47-5, ruled "add the row"). When a day has no place but the plan says what to do in the town slept in ("A full day in Bruges, follow the canals wherever they lead"), code adds one row for that town with the plan's words.
+- **D-47-15: a place without a day in a town the trip does not hold stays saved under its own town, and the review says so** (was Q-47-6, found in W2). "Sapa terraces" on a trip that never sleeps in Sapa reads, for example, "Saved under Sapa, which is not in this trip yet". It is not on the trip's Saved tab and Plan does not offer it; it shows when Sapa is opened in Discovery, or once the trip holds Sapa (D-44-11). Giving such places a heading of their own in the Saved tab was considered and not chosen: it needs a link from a save to a trip, so a migration and a screen change. Three of the four undated places of the 14-day Vietnam plan are such places.
 
-W1 stamps D-47-12, D-47-13 and D-47-14 (`planRules.js`) and D-47-5 (`planImport.js`), W2 stamped D-47-3 (`savedPlaces.js`, `planImport.js`) and added the Plan 44 amendment to `docs/DECISIONS.md`, and W3 stamps D-47-2 on its review screen.
+W1 stamps D-47-12, D-47-13 and D-47-14 (`planRules.js`) and D-47-5 (`planImport.js`), W2 stamped D-47-3 (`savedPlaces.js`, `planImport.js`) and added the Plan 44 amendment to `docs/DECISIONS.md`, and W3 stamps D-47-2 and D-47-15 on its review screen.
 
 ---
 
 ## 4. Owner questions
 
-**Q-47-6 (open, found in W2): what should happen to a place without a day in a town the trip does not stay in?**
-
-- **What it is.** A save belongs to a city, and a trip shows the saves of its own cities (Plan 44). A plan can say "still to fit in: Sapa terraces" on a trip that sleeps in Ho Chi Minh City, Hoi An, Hue and Hanoi. Trippy keeps that place under Sapa, so it is not on the trip's Saved tab and Plan never offers it. It shows when someone opens Sapa in Discovery, or once a night in Sapa is added (D-44-11).
-- **How common.** Of the three test plans with such places, one is affected: the 14-day Vietnam plan, three of its four (Da Nang, Phong Nha, Sapa).
-- **The choices.** (a) Keep it so, and have the W3 review say it on the row, for example "Saved under Sapa, which is not in this trip yet". No more backend work: the save already answers `inTrip: false`. (b) Show such places in the trip's Saved tab under a heading of their own. That needs a link from a save to a trip, which Plan 44 does not have, so a migration and a screen change. (c) Add the town to the trip's destinations. It would then show on the trip card and in Discovery as if the traveller were staying there, and Discovery would pay to fill it.
-- **Recommended: (a).** It is the rule Plan 44 already has, the place is not lost, and the person is told. It is what is built; (b) can still be added.
-
-Q-47-5 was answered on 2026-12-31 and is D-47-14. Q-47-4 was answered on 2026-12-31 and is D-47-13. Q-47-3 was answered on 2026-12-31 and is D-47-12. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
+None open. Q-47-6 was answered on 2026-12-31 and is D-47-15. Q-47-5 was answered on 2026-12-31 and is D-47-14. Q-47-4 was answered on 2026-12-31 and is D-47-13. Q-47-3 was answered on 2026-12-31 and is D-47-12. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
 
 ---
 
@@ -371,7 +365,7 @@ A save cut off between lookups left no trip, day, booking or stop behind, on all
 
 **Findings.**
 
-- **F-47-29. A place outside the trip's cities is saved but not on the trip's list.** This is Q-47-6.
+- **F-47-29. A place outside the trip's cities is saved but not on the trip's list.** Ruled as D-47-15: the review says so.
 - **F-47-30. The plan's note on a place gives way to Discovery's text** once Discovery lists a place of that name, at the save or in a later generation. That follows from §2.5 and Plan 44: a listed place is shown as Discovery has it.
 - **F-47-31. "Details" on a pasted place with no note opens to nothing but who saved it.** Harmless, and left alone.
 - **F-47-32. A trip-mate cannot save a pasted place too,** and the person who removes their own cannot put it back: the mark saves catalogue places only (Plan 44, settled by its W2 build).
@@ -386,6 +380,7 @@ A save cut off between lookups left no trip, day, booking or stop behind, on all
 
 - The mockup, and the owner's approval (D-47-10).
 - New Trip: paste, then review (§2.3), on `ModalShell`; progress while saving; the empty Trips screen says a plan can be pasted.
+- A place without a day in a town outside the trip says which town it is saved under (D-47-15).
 - The pause-date line reads the plan's bookings and destinations (F-47-13).
 
 **Verification:** in a real browser at 375px and desktop, on a scratch server: paste the Lisbon plan, the no-dates plan and the list of places; remove an item; edit the assumed stay; save; open the trip and check Plan, Logistics and Saved. A screenshot and a PDF through the same path. The paused state.

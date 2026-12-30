@@ -455,6 +455,7 @@ From the brief `docs/superpowers/reviews/2026-12-27-trippy-saved-places-brief.md
 
 - **D-47-11: such a save shows to everyone on the trip, with the saver's name,** like any other (D-44-1).
 - **A place the city's catalogue already holds is saved as that place,** matched by its name or its local name. Any other stands on its own copy with `source` `'plan'` and no pin, and becomes the catalogue's place if Discovery lists one of its name later, whose text then replaces the plan's note.
+- **D-47-15: a pasted place in a town the trip does not hold stays saved under that town,** so the trip's list leaves it out, and the review screen (Plan 47 W3) says so before the save. A heading of its own in the Saved tab was not chosen.
 - **Unchanged:** the bookmark on a card still saves catalogue places only, so nobody can save a trip-mate's pasted place too.
 
 ## Plan 45 — MCP connector refinement (owner rulings 2026-12-29)
