@@ -1,0 +1,279 @@
+{
+  "id": "sleeps-portugal-notes",
+  "description": "Terse phone notes: a new town most nights by untimed train or bus, one town walked about and slept in",
+  "tags": [
+    "sleeps",
+    "notes",
+    "train",
+    "bus"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/sleeps-portugal-notes.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-05-10",
+      "endDate": "2027-05-16",
+      "dayCount": 7,
+      "destinations": [
+        {
+          "city": [
+            "porto",
+            "Porto"
+          ],
+          "countryCode": "PT"
+        },
+        {
+          "city": [
+            "braga",
+            "Braga"
+          ],
+          "countryCode": "PT"
+        },
+        {
+          "city": [
+            "guimarães",
+            "Guimarães",
+            "Guimaraes"
+          ],
+          "countryCode": "PT"
+        },
+        {
+          "city": [
+            "aveiro",
+            "Aveiro"
+          ],
+          "countryCode": "PT"
+        },
+        {
+          "city": [
+            "coimbra",
+            "Coimbra"
+          ],
+          "countryCode": "PT"
+        },
+        {
+          "city": [
+            "óbidos",
+            "Óbidos",
+            "Obidos"
+          ],
+          "countryCode": "PT"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "hotel",
+        "name": [
+          "hotel astoria",
+          "Hotel Astoria"
+        ],
+        "startDate": "2027-05-14",
+        "endDate": "2027-05-15",
+        "startDay": 5,
+        "endDay": 6,
+        "confirmationRef": null,
+        "assumed": true,
+        "stayCase": true
+      },
+      {
+        "type": "flight",
+        "startDatetime": "2027-05-16T18:40",
+        "endDatetime": null,
+        "origin": [
+          "lisbon",
+          "Lisbon"
+        ],
+        "destination": [
+          "london",
+          "London"
+        ],
+        "number": null,
+        "confirmationRef": null
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-05-10",
+        "places": [
+          {
+            "name": [
+              "ribeira",
+              "Ribeira"
+            ],
+            "time": "",
+            "city": "Porto"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-05-11",
+        "places": [
+          {
+            "name": [
+              "bom jesus do monte",
+              "Bom Jesus do Monte",
+              "Bom Jesus"
+            ],
+            "time": "",
+            "city": "Braga"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-05-12",
+        "places": [
+          {
+            "name": [
+              "paço dos duques",
+              "Paço dos Duques",
+              "Palace of the Dukes of Braganza"
+            ],
+            "time": "",
+            "city": "Guimarães"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-05-13",
+        "places": [
+          {
+            "name": [
+              "moliceiro canals",
+              "moliceiro",
+              "Aveiro canals"
+            ],
+            "time": "",
+            "city": "Aveiro"
+          },
+          {
+            "name": [
+              "art nouveau museum",
+              "Art Nouveau Museum",
+              "Museu Arte Nova"
+            ],
+            "time": "",
+            "city": "Aveiro"
+          }
+        ]
+      },
+      {
+        "day": 5,
+        "date": "2027-05-14",
+        "places": [
+          {
+            "name": [
+              "biblioteca joanina",
+              "Biblioteca Joanina",
+              "Joanina Library"
+            ],
+            "time": "",
+            "city": "Coimbra"
+          }
+        ]
+      },
+      {
+        "day": 6,
+        "date": "2027-05-15",
+        "places": [
+          {
+            "name": [
+              "óbidos",
+              "Óbidos",
+              "Obidos"
+            ],
+            "time": "",
+            "city": "Óbidos"
+          }
+        ]
+      },
+      {
+        "day": 7,
+        "date": "2027-05-16",
+        "places": []
+      }
+    ],
+    "undated": [],
+    "allowed": [],
+    "mustNotBeStays": [],
+    "unnamedNights": [
+      "porto",
+      "braga",
+      "guimarães",
+      "aveiro",
+      "óbidos"
+    ],
+    "untimedJourneys": [
+      "porto",
+      "braga",
+      "guimarães",
+      "aveiro",
+      "coimbra",
+      "óbidos",
+      "lisbon"
+    ],
+    "visitedTowns": [
+      "óbidos",
+      "Óbidos",
+      "Obidos"
+    ],
+    "travelOnlyTowns": [
+      "porto",
+      "Porto",
+      "braga",
+      "Braga",
+      "guimarães",
+      "Guimarães",
+      "Guimaraes",
+      "aveiro",
+      "Aveiro",
+      "coimbra",
+      "Coimbra",
+      "lisbon",
+      "Lisbon",
+      "london",
+      "London"
+    ],
+    "nights": [
+      [
+        "porto",
+        "Porto"
+      ],
+      [
+        "braga",
+        "Braga"
+      ],
+      [
+        "guimarães",
+        "Guimarães",
+        "Guimaraes"
+      ],
+      [
+        "aveiro",
+        "Aveiro"
+      ],
+      [
+        "coimbra",
+        "Coimbra"
+      ],
+      [
+        "óbidos",
+        "Óbidos",
+        "Obidos"
+      ],
+      [
+        ""
+      ]
+    ]
+  }
+}

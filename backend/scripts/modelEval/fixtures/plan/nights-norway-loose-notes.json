@@ -235,6 +235,29 @@
       "flåm",
       "oslo",
       "home"
+    ],
+    "nights": [
+      [
+        "Oslo"
+      ],
+      [
+        ""
+      ],
+      [
+        "Bergen"
+      ],
+      [
+        "Bergen"
+      ],
+      [
+        "Balestrand"
+      ],
+      [
+        "Oslo"
+      ],
+      [
+        ""
+      ]
     ]
   }
 }

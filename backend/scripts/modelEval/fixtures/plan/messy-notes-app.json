@@ -172,6 +172,19 @@
     "allowed": [],
     "mustNotBeStays": [
       "Mandarin Oriental"
+    ],
+    "nights": [
+      [
+        "Bangkok",
+        "bkk"
+      ],
+      [
+        "Bangkok",
+        "bkk"
+      ],
+      [
+        ""
+      ]
     ]
   }
 }

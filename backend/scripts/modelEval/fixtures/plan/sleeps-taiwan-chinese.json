@@ -1,0 +1,241 @@
+{
+  "id": "sleeps-taiwan-chinese",
+  "description": "Chinese plan: untimed train arrivals with one sight each, a day trip and a day that is only a move",
+  "tags": [
+    "sleeps",
+    "chinese",
+    "train",
+    "hotel-stay"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/sleeps-taiwan-chinese.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-10-04",
+      "endDate": "2027-10-10",
+      "dayCount": 7,
+      "destinations": [
+        {
+          "city": [
+            "台北",
+            "Taipei"
+          ],
+          "countryCode": "TW"
+        },
+        {
+          "city": [
+            "花莲",
+            "Hualien"
+          ],
+          "countryCode": "TW"
+        },
+        {
+          "city": [
+            "台东",
+            "Taitung"
+          ],
+          "countryCode": "TW"
+        },
+        {
+          "city": [
+            "台南",
+            "Tainan"
+          ],
+          "countryCode": "TW"
+        },
+        {
+          "city": [
+            "高雄",
+            "Kaohsiung"
+          ],
+          "countryCode": "TW"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "hotel",
+        "name": [
+          "高雄翰品酒店",
+          "翰品酒店",
+          "Chateau de Chine Kaohsiung"
+        ],
+        "startDate": "2027-10-09",
+        "endDate": "2027-10-10",
+        "startDay": 6,
+        "endDay": 7,
+        "confirmationRef": null,
+        "assumed": true,
+        "stayCase": true
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-10-04",
+        "places": [
+          {
+            "name": [
+              "士林夜市",
+              "Shilin Night Market"
+            ],
+            "time": "",
+            "city": "Taipei"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-10-05",
+        "places": [
+          {
+            "name": [
+              "九份",
+              "Jiufen"
+            ],
+            "time": "",
+            "city": "Jiufen"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-10-06",
+        "places": [
+          {
+            "name": [
+              "七星潭",
+              "Qixingtan"
+            ],
+            "time": "",
+            "city": "Hualien"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-10-07",
+        "places": [
+          {
+            "name": [
+              "铁花村",
+              "Tiehua Village",
+              "Tiehua Music Village"
+            ],
+            "time": "",
+            "city": "Taitung"
+          }
+        ]
+      },
+      {
+        "day": 5,
+        "date": "2027-10-08",
+        "places": []
+      },
+      {
+        "day": 6,
+        "date": "2027-10-09",
+        "places": [
+          {
+            "name": [
+              "赤崁楼",
+              "Chihkan Tower"
+            ],
+            "time": "",
+            "city": "Tainan"
+          },
+          {
+            "name": [
+              "驳二艺术特区",
+              "Pier-2 Art Center"
+            ],
+            "time": "",
+            "city": "Kaohsiung"
+          }
+        ]
+      },
+      {
+        "day": 7,
+        "date": "2027-10-10",
+        "places": [
+          {
+            "name": [
+              "旗津",
+              "Cijin"
+            ],
+            "time": "",
+            "city": "Kaohsiung"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [],
+    "mustNotBeStays": [],
+    "unnamedNights": [
+      "台北",
+      "花莲",
+      "台东",
+      "台南"
+    ],
+    "untimedJourneys": [
+      "台北",
+      "花莲",
+      "台东",
+      "台南",
+      "高雄",
+      "home"
+    ],
+    "visitedTowns": [
+      "九份",
+      "Jiufen"
+    ],
+    "travelOnlyTowns": [
+      "台北",
+      "Taipei",
+      "花莲",
+      "Hualien",
+      "台东",
+      "Taitung",
+      "台南",
+      "Tainan",
+      "高雄",
+      "Kaohsiung"
+    ],
+    "nights": [
+      [
+        "台北",
+        "Taipei"
+      ],
+      [
+        "台北",
+        "Taipei"
+      ],
+      [
+        "花莲",
+        "Hualien"
+      ],
+      [
+        "台东",
+        "Taitung"
+      ],
+      [
+        "台南",
+        "Tainan"
+      ],
+      [
+        "高雄",
+        "Kaohsiung"
+      ],
+      [
+        ""
+      ]
+    ]
+  }
+}

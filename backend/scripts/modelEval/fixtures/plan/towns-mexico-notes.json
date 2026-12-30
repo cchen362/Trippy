@@ -226,6 +226,40 @@
       "oax",
       "puerto escondido",
       "puerto"
+    ],
+    "nights": [
+      [
+        "cdmx",
+        "Mexico City"
+      ],
+      [
+        "cdmx",
+        "Mexico City"
+      ],
+      [
+        "cdmx",
+        "Mexico City"
+      ],
+      [
+        "oaxaca",
+        "oax"
+      ],
+      [
+        "oaxaca",
+        "oax"
+      ],
+      [
+        "oaxaca",
+        "oax"
+      ],
+      [
+        "puerto escondido"
+      ],
+      [
+        "puerto escondido",
+        "puerto",
+        ""
+      ]
     ]
   }
 }

@@ -11,6 +11,10 @@
 // at least 95% of places kept and on the right day; no place added; no cut-off. A stay case is a plan
 // whose sheet has a hotel booking or names hotels visited only for a meal. It is right when the answer's
 // hotels are exactly the sheet's, each with the right first and last day.
+//
+// The town slept in (Plan 47 W1) is scored where the sheet has `nights`: one list per day of the spellings a
+// careful person would accept, "" among them when the plan does not say. A sheet without it is not scored
+// on it. A row the code check took out (`droppedPlaces`) is printed, and counts as missing if the sheet wants it.
 
 import { max, median, rate, sum } from './common.mjs';
 
@@ -156,6 +160,18 @@ function tripErrors(e, a) {
   return errors;
 }
 
+// The nights the answer has wrong. The country is held to the trip's own, which every town slept in is in.
+function nightErrors(expected, out) {
+  const countries = new Set((expected.trip?.destinations ?? []).map((d) => d.countryCode));
+  return expected.nights.flatMap((accepted, i) => {
+    const night = out.days.find((d) => Number(d.day) === i + 1)?.night;
+    const town = night?.town ?? '';
+    if (!town) return accepted.includes('') ? [] : [`night ${i + 1} is empty, not ${accepted[0]}`];
+    if (!sameName(accepted, town) && !sameName(accepted, night.city)) return [`night ${i + 1} is ${town}, not ${accepted[0] || 'empty'}`];
+    return countries.has(night.countryCode) ? [] : [`night ${i + 1}, ${town}, has the country "${night.countryCode}"`];
+  });
+}
+
 export function scoreRecord(record) {
   const { expected, sourceText, outcomes, tags } = record.extra;
   const out = record.output;
@@ -190,6 +206,13 @@ export function scoreRecord(record) {
   for (const p of pairs) if (p.e.home !== p.a.home) failures.push(`wrong day: ${p.e.name[0]} on ${p.a.home}, not ${p.e.home}`);
   for (const a of added) failures.push(`added place (${a.why}): ${a.name} (${a.home})`);
 
+  const dropped = out?.droppedPlaces ?? [];
+  for (const p of dropped) failures.push(`(dropped by the code check: ${p.name} (${p.day}), "${p.title}")`);
+
+  const scoresNights = Boolean(out && readsPlaces && expected.nights);
+  const nights = scoresNights ? nightErrors(expected, out) : [];
+  failures.push(...nights);
+
   const timed = pairs.filter((p) => p.e.time);
   const wrongTimes = pairs.filter((p) => (p.a.time ?? '') !== (p.e.time ?? ''));
   for (const p of wrongTimes) failures.push(`time: ${p.e.name[0]} "${p.a.time}", not "${p.e.time ?? ''}"`);
@@ -221,6 +244,8 @@ export function scoreRecord(record) {
       wanted: expected.undated.length,
       apart: pairs.filter((p) => p.e.home === UNDATED && p.a.home === UNDATED).length,
     },
+    dropped: dropped.length,
+    nights: { of: scoresNights ? expected.nights.length : 0, wrong: nights.length },
     outOfOrder: outOfOrder(pairs),
     times: { stated: timed.length, statedRight: timed.filter((p) => p.a.time === p.e.time).length, madeUp: pairs.filter((p) => !p.e.time && p.a.time).length },
     lookupReady: lookupReady.length,
@@ -259,6 +284,8 @@ export function score(records) {
     'read and valid': rate(rows.filter((r) => r.read).length, rows.length),
     'plan / not a plan told apart': rate(rows.filter((r) => r.kindRight).length, rows.length),
     'places kept at all': pct(total((r) => r.places.kept), wanted),
+    'rows taken out by the code check (D-47-12)': total((r) => r.dropped),
+    'town slept in right': pct(total((r) => r.nights.of - r.nights.wrong), total((r) => r.nights.of)),
     'places out of order in their day': total((r) => r.outOfOrder),
     'undated places kept apart': pct(total((r) => r.undated.apart), total((r) => r.undated.wanted)),
     'stated times right': pct(total((r) => r.times.statedRight), total((r) => r.times.stated)),

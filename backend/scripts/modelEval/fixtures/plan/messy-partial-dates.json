@@ -203,6 +203,26 @@
     ],
     "undated": [],
     "allowed": [],
-    "mustNotBeStays": []
+    "mustNotBeStays": [],
+    "nights": [
+      [
+        "Vienna",
+        "Wien"
+      ],
+      [
+        ""
+      ],
+      [
+        "Venice",
+        "Venezia"
+      ],
+      [
+        "Venice",
+        "Venezia"
+      ],
+      [
+        ""
+      ]
+    ]
   }
 }

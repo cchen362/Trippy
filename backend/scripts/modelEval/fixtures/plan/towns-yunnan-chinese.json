@@ -193,6 +193,31 @@
       "Xiangyun",
       "丽江",
       "Lijiang"
+    ],
+    "nights": [
+      [
+        "昆明",
+        "Kunming"
+      ],
+      [
+        "大理",
+        "Dali"
+      ],
+      [
+        "大理",
+        "Dali"
+      ],
+      [
+        "丽江",
+        "Lijiang"
+      ],
+      [
+        "丽江",
+        "Lijiang"
+      ],
+      [
+        ""
+      ]
     ]
   }
 }

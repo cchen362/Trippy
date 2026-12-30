@@ -176,6 +176,20 @@
     ],
     "undated": [],
     "allowed": [],
-    "mustNotBeStays": []
+    "mustNotBeStays": [],
+    "nights": [
+      [
+        "Edinburgh"
+      ],
+      [
+        "Edinburgh"
+      ],
+      [
+        "Edinburgh"
+      ],
+      [
+        ""
+      ]
+    ]
   }
 }

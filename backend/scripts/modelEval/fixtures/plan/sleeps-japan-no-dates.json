@@ -1,0 +1,199 @@
+{
+  "id": "sleeps-japan-no-dates",
+  "description": "Day numbers only, no hotel: a night bus, a day trip, an arrival-only first day",
+  "tags": [
+    "sleeps",
+    "no-dates",
+    "notes",
+    "train"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/sleeps-japan-no-dates.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "",
+      "endDate": "",
+      "dayCount": 6,
+      "destinations": [
+        {
+          "city": [
+            "Tokyo"
+          ],
+          "countryCode": "JP"
+        },
+        {
+          "city": [
+            "Kyoto"
+          ],
+          "countryCode": "JP"
+        },
+        {
+          "city": [
+            "Hiroshima"
+          ],
+          "countryCode": "JP"
+        }
+      ]
+    },
+    "bookings": [],
+    "days": [
+      {
+        "day": 1,
+        "date": "",
+        "places": []
+      },
+      {
+        "day": 2,
+        "date": "",
+        "places": [
+          {
+            "name": [
+              "Senso-ji"
+            ],
+            "time": "",
+            "city": "Tokyo"
+          },
+          {
+            "name": [
+              "Ueno Park"
+            ],
+            "time": "",
+            "city": "Tokyo"
+          },
+          {
+            "name": [
+              "Ameyoko market",
+              "Ameyoko"
+            ],
+            "time": "",
+            "city": "Tokyo"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "",
+        "places": [
+          {
+            "name": [
+              "Fushimi Inari",
+              "Fushimi Inari Taisha"
+            ],
+            "time": "",
+            "city": "Kyoto"
+          },
+          {
+            "name": [
+              "Nishiki Market"
+            ],
+            "time": "",
+            "city": "Kyoto"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "",
+        "places": [
+          {
+            "name": [
+              "Todai-ji"
+            ],
+            "time": "",
+            "city": "Nara"
+          },
+          {
+            "name": [
+              "Nara Park"
+            ],
+            "time": "",
+            "city": "Nara"
+          }
+        ]
+      },
+      {
+        "day": 5,
+        "date": "",
+        "places": [
+          {
+            "name": [
+              "Peace Memorial Park",
+              "Hiroshima Peace Memorial Park"
+            ],
+            "time": "",
+            "city": "Hiroshima"
+          },
+          {
+            "name": [
+              "Okonomimura"
+            ],
+            "time": "",
+            "city": "Hiroshima"
+          }
+        ]
+      },
+      {
+        "day": 6,
+        "date": "",
+        "places": []
+      }
+    ],
+    "undated": [],
+    "allowed": [
+      "Nara",
+      "Peace Memorial Museum",
+      "museum"
+    ],
+    "mustNotBeStays": [],
+    "unnamedNights": [
+      "tokyo",
+      "night bus",
+      "kyoto",
+      "hiroshima"
+    ],
+    "untimedJourneys": [
+      "tokyo",
+      "kyoto",
+      "nara",
+      "hiroshima",
+      "osaka",
+      "home"
+    ],
+    "visitedTowns": [
+      "Nara"
+    ],
+    "travelOnlyTowns": [
+      "Tokyo",
+      "Kyoto",
+      "Hiroshima",
+      "Osaka",
+      "Shin-Osaka"
+    ],
+    "nights": [
+      [
+        "Tokyo"
+      ],
+      [
+        ""
+      ],
+      [
+        "Kyoto"
+      ],
+      [
+        "Kyoto"
+      ],
+      [
+        "Hiroshima"
+      ],
+      [
+        ""
+      ]
+    ]
+  }
+}

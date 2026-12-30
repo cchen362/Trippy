@@ -1,0 +1,239 @@
+{
+  "id": "sleeps-scotland-roadtrip",
+  "description": "Chatty road trip: a town visited for the day, then slept in two days later",
+  "tags": [
+    "sleeps",
+    "chatty",
+    "road-trip",
+    "hotel-stay"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/sleeps-scotland-roadtrip.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-06-14",
+      "endDate": "2027-06-20",
+      "dayCount": 7,
+      "destinations": [
+        {
+          "city": [
+            "Inverness"
+          ],
+          "countryCode": "GB"
+        },
+        {
+          "city": [
+            "Ullapool"
+          ],
+          "countryCode": "GB"
+        },
+        {
+          "city": [
+            "Portree"
+          ],
+          "countryCode": "GB"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "hotel",
+        "name": [
+          "Glen Mhor Hotel",
+          "Glen Mhor"
+        ],
+        "startDate": "2027-06-14",
+        "endDate": "2027-06-17",
+        "startDay": 1,
+        "endDay": 4,
+        "confirmationRef": null,
+        "assumed": false,
+        "stayCase": true
+      },
+      {
+        "type": "hotel",
+        "name": [
+          "Cuillin Hills Hotel",
+          "Cuillin Hills"
+        ],
+        "startDate": "2027-06-18",
+        "endDate": "2027-06-20",
+        "startDay": 5,
+        "endDay": 7,
+        "confirmationRef": null,
+        "assumed": false,
+        "stayCase": true
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-06-14",
+        "places": [
+          {
+            "name": [
+              "Dunkeld"
+            ],
+            "time": "",
+            "city": "Dunkeld"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-06-15",
+        "places": [
+          {
+            "name": [
+              "Ullapool"
+            ],
+            "time": "",
+            "city": "Ullapool"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-06-16",
+        "places": [
+          {
+            "name": [
+              "Culloden Battlefield",
+              "Culloden"
+            ],
+            "time": "",
+            "city": "Inverness"
+          },
+          {
+            "name": [
+              "Urquhart Castle"
+            ],
+            "time": "",
+            "city": "Drumnadrochit"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-06-17",
+        "places": [
+          {
+            "name": [
+              "Rogie Falls"
+            ],
+            "time": "",
+            "city": "Contin"
+          }
+        ]
+      },
+      {
+        "day": 5,
+        "date": "2027-06-18",
+        "places": [
+          {
+            "name": [
+              "Plockton"
+            ],
+            "time": "",
+            "city": "Plockton"
+          },
+          {
+            "name": [
+              "Eilean Donan Castle",
+              "Eilean Donan"
+            ],
+            "time": "",
+            "city": "Dornie"
+          }
+        ]
+      },
+      {
+        "day": 6,
+        "date": "2027-06-19",
+        "places": [
+          {
+            "name": [
+              "Old Man of Storr",
+              "The Storr"
+            ],
+            "time": "",
+            "city": "Portree"
+          },
+          {
+            "name": [
+              "Quiraing",
+              "The Quiraing"
+            ],
+            "time": "",
+            "city": "Portree"
+          }
+        ]
+      },
+      {
+        "day": 7,
+        "date": "2027-06-20",
+        "places": [
+          {
+            "name": [
+              "Fort William"
+            ],
+            "time": "",
+            "city": "Fort William"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [
+      "Loch Ness"
+    ],
+    "mustNotBeStays": [],
+    "unnamedNights": [
+      "ullapool"
+    ],
+    "untimedJourneys": [
+      "home"
+    ],
+    "visitedTowns": [
+      "Dunkeld",
+      "Ullapool",
+      "Plockton",
+      "Fort William"
+    ],
+    "travelOnlyTowns": [
+      "Inverness",
+      "Portree",
+      "Edinburgh",
+      "Glasgow"
+    ],
+    "nights": [
+      [
+        "Inverness"
+      ],
+      [
+        "Inverness"
+      ],
+      [
+        "Inverness"
+      ],
+      [
+        "Ullapool"
+      ],
+      [
+        "Portree"
+      ],
+      [
+        "Portree"
+      ],
+      [
+        ""
+      ]
+    ]
+  }
+}

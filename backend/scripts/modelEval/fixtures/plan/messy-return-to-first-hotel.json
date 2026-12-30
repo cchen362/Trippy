@@ -219,6 +219,26 @@
     ],
     "undated": [],
     "allowed": [],
-    "mustNotBeStays": []
+    "mustNotBeStays": [],
+    "nights": [
+      [
+        "Paris"
+      ],
+      [
+        "Paris"
+      ],
+      [
+        "Rouen"
+      ],
+      [
+        "Paris"
+      ],
+      [
+        "Paris"
+      ],
+      [
+        ""
+      ]
+    ]
   }
 }

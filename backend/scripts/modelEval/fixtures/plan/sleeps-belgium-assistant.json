@@ -1,0 +1,236 @@
+{
+  "id": "sleeps-belgium-assistant",
+  "description": "Assistant-style rail plan: tours of whole towns that are slept in, and a full day naming no sight",
+  "tags": [
+    "sleeps",
+    "chatty",
+    "headings",
+    "train"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/sleeps-belgium-assistant.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-07-05",
+      "endDate": "2027-07-10",
+      "dayCount": 6,
+      "destinations": [
+        {
+          "city": [
+            "Brussels"
+          ],
+          "countryCode": "BE"
+        },
+        {
+          "city": [
+            "Ghent"
+          ],
+          "countryCode": "BE"
+        },
+        {
+          "city": [
+            "Bruges"
+          ],
+          "countryCode": "BE"
+        },
+        {
+          "city": [
+            "Antwerp"
+          ],
+          "countryCode": "BE"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "hotel",
+        "name": [
+          "Hotel Heritage"
+        ],
+        "startDate": "2027-07-07",
+        "endDate": "2027-07-09",
+        "startDay": 3,
+        "endDay": 5,
+        "confirmationRef": null,
+        "assumed": true,
+        "stayCase": true
+      },
+      {
+        "type": "train",
+        "startDatetime": "2027-07-10T17:52",
+        "endDatetime": null,
+        "origin": [
+          "Brussels",
+          "Brussels-Midi"
+        ],
+        "destination": [
+          "London"
+        ],
+        "number": null,
+        "confirmationRef": null
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-07-05",
+        "places": [
+          {
+            "name": [
+              "Grand-Place",
+              "Grand Place"
+            ],
+            "time": "",
+            "city": "Brussels"
+          },
+          {
+            "name": [
+              "Royal Galleries of Saint-Hubert",
+              "Galeries Royales Saint-Hubert"
+            ],
+            "time": "",
+            "city": "Brussels"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-07-06",
+        "places": [
+          {
+            "name": [
+              "Ghent"
+            ],
+            "time": "14:00",
+            "city": "Ghent"
+          },
+          {
+            "name": [
+              "Ghent"
+            ],
+            "time": "18:30",
+            "city": "Ghent"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-07-07",
+        "places": [
+          {
+            "name": [
+              "Gravensteen"
+            ],
+            "time": "",
+            "city": "Ghent"
+          },
+          {
+            "name": [
+              "Bruges"
+            ],
+            "time": "17:00",
+            "city": "Bruges"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-07-08",
+        "places": [
+          {
+            "name": [
+              "Bruges"
+            ],
+            "time": "",
+            "city": "Bruges"
+          }
+        ]
+      },
+      {
+        "day": 5,
+        "date": "2027-07-09",
+        "places": [
+          {
+            "name": [
+              "MAS museum",
+              "MAS"
+            ],
+            "time": "",
+            "city": "Antwerp"
+          },
+          {
+            "name": [
+              "Antwerp"
+            ],
+            "time": "15:00",
+            "city": "Antwerp"
+          }
+        ]
+      },
+      {
+        "day": 6,
+        "date": "2027-07-10",
+        "places": [
+          {
+            "name": [
+              "Rubens House",
+              "Rubenshuis"
+            ],
+            "time": "",
+            "city": "Antwerp"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [],
+    "mustNotBeStays": [],
+    "unnamedNights": [
+      "brussels",
+      "ghent",
+      "antwerp"
+    ],
+    "untimedJourneys": [
+      "london",
+      "ghent",
+      "bruges",
+      "antwerp",
+      "brussels"
+    ],
+    "visitedTowns": [
+      "Ghent",
+      "Bruges",
+      "Antwerp"
+    ],
+    "travelOnlyTowns": [
+      "Brussels",
+      "London"
+    ],
+    "nights": [
+      [
+        "Brussels"
+      ],
+      [
+        "Ghent"
+      ],
+      [
+        "Bruges"
+      ],
+      [
+        "Bruges"
+      ],
+      [
+        "Antwerp"
+      ],
+      [
+        ""
+      ]
+    ]
+  }
+}

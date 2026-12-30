@@ -8,7 +8,8 @@
 // Reads every sheet in fixtures/plan/ with the prototype contract (lib/planContract.mjs) and writes one
 // JSON line per plan and run to data/model-eval/runs/plan/<profile>/. By default only the pasted texts
 // run; --rendered runs the screenshots and PDFs instead, --all runs both. --compile sends each of the
-// three schemas twice on a one-line plan (cold, then warm) and reports whether the API compiles them.
+// three schemas twice on a one-line plan (cold, then warm) and reports whether the API compiles them;
+// --only compile-places keeps to one.
 //
 // Spending: --max-usd caps one run; PLAN_BUDGET_USD caps the wave, counted from every record already in
 // data/model-eval/runs/plan/, and no request starts that could pass it (exit code 2).
@@ -31,8 +32,9 @@ import { assertAiAllowed } from '../../src/services/aiAccess.js';
 
 const WORKLOAD = 'plan';
 // W0's $10 was ruled with the plan; $8.09 of it was spent. The owner added about $3 for the
-// second pass (D-47-12; $2.55 spent) and about $2 for the third (D-47-13; $1.94 spent).
-const PLAN_BUDGET_USD = 12.8;
+// second pass (D-47-12; $2.55 spent), about $2 for the third (D-47-13; $1.94 spent) and about $2 for W1's
+// town slept in.
+const PLAN_BUDGET_USD = 14.6;
 // Above the dearest single plan measured ($0.134, 14 days and 79 places).
 const ITEM_RESERVE_USD = 0.15;
 const DIR = join(FIXTURES_DIR, WORKLOAD);
@@ -98,8 +100,8 @@ async function main() {
 
   let items;
   if (compile) {
-    items = Object.keys(PLAN_PARTS).flatMap((part) => ['cold', 'warm'].map((variant) => (
-      { ...COMPILE_FIXTURE, id: `compile-${part}`, variant, parts: [part], expected: null, tags: ['compile'] })));
+    items = filterItems(Object.keys(PLAN_PARTS).flatMap((part) => ['cold', 'warm'].map((variant) => (
+      { ...COMPILE_FIXTURE, id: `compile-${part}`, variant, parts: [part], expected: null, tags: ['compile'] }))), args);
   } else {
     const wanted = loadFixtures().filter((f) => args.flags.has('all') || f.tags.includes('rendered') === args.flags.has('rendered'));
     const fixtures = filterItems(wanted, args);

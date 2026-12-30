@@ -257,10 +257,10 @@ query or chain), `key.json` and a `verdicts.json` template to `data/model-eval/r
 each verdict as `right`, `generic` or `wrong`, then `--score <dir>` prints per chain (pooled across runs, each use
 counted) the recovered, right, generic and wrong counts and the wrong-place rate, and writes `score.json`.
 
-## The whole-plan reader (Plan 47 W0)
+## The whole-plan reader (Plan 47 W0, W1)
 
 `plan.mjs` measures a prototype that no product code imports: `lib/planContract.mjs` holds its schema, prompt
-and answer check. Results and the go/no-go are in Plan 47, "W0 result".
+and answer check. Results and the go/no-go are in Plan 47, "W0 result" and "W1 Part A result".
 
 ```bash
 NODE_ENV=test node scripts/modelEval/plan.mjs --compile                          # does each schema compile
@@ -280,6 +280,10 @@ NODE_ENV=test node scripts/modelEval/planMapTiming.mjs --run <file.jsonl> --plan
   written after the first nineteen scored almost perfectly; `towns-*` test a town visited against a town only travelled
   to, and list both in `visitedTowns` and `travelOnlyTowns` (for the reader of the sheet, not scored).
   `nights-*` test a stay that is a booking against a night that is not (D-47-13), listed in `unnamedNights`.
+  `sleeps-*` (W1) test a town that is only slept in against one the plan has the traveller do something in.
+- `expected.nights` holds, for each day, the accepted spellings of the town slept in (`""` for none). It is on the `towns-*`,
+  `nights-*`, `messy-*` and `sleeps-*` sheets, and a sheet without it is not scored on it. Rows the code check
+  took out (`keepsPlace()`) are printed as "dropped by the code check".
 - `renderPlanFixtures.mjs` (screenshots, PDFs) and `renderPlanOffice.py` (Word, Excel, for Plan 47 W4; needs
   `python-docx` and `openpyxl`) build the files from the texts and fail if a word is missing.
 - `planMapTiming.mjs` makes no model call. It works on a database copy, empties the Google key and refuses any

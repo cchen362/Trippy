@@ -192,6 +192,27 @@
       "Piran",
       "Rijeka",
       "Zagreb"
+    ],
+    "nights": [
+      [
+        "Ljubljana"
+      ],
+      [
+        "Ljubljana"
+      ],
+      [
+        "Bled"
+      ],
+      [
+        "Piran"
+      ],
+      [
+        "Piran"
+      ],
+      [
+        "Zagreb",
+        ""
+      ]
     ]
   }
 }

@@ -129,6 +129,20 @@
       "Reffen",
       "La Banchina"
     ],
-    "mustNotBeStays": []
+    "mustNotBeStays": [],
+    "nights": [
+      [
+        "Copenhagen",
+        ""
+      ],
+      [
+        "Copenhagen",
+        ""
+      ],
+      [
+        "",
+        "Copenhagen"
+      ]
+    ]
   }
 }

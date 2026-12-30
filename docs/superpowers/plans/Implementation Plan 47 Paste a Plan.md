@@ -1,6 +1,6 @@
 # Implementation Plan 47 — Paste a Plan
 
-**Status:** **APPROVED 2026-12-31. W0 COMPLETE 2026-12-31 after three passes: GO for W1, not started. Nothing in the product is built.** Two faults were found and ruled on: a night with no hotel named is no longer a booking (D-47-13, closed), and a town only travelled to is mostly no longer a place (D-47-12; terse notes still bring it back, and W1 closes that with the town slept in, §5 W1). One gate, "no place is added", is therefore still missed. The owner ruled the scope and D-47-1 to D-47-11 on 2026-12-31 (§3). No owner question is open (§4).
+**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 IN PROGRESS: Part A (the town slept in) measured 2026-12-31, waiting for the owner's go and for Q-47-5 (§4); the rest of W1 is not started. Nothing in the product is built.** A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-13 on 2026-12-31 (§3).
 
 **Origin.** The session that scoped sign-in for the connector (Plan 46, shelved by the owner 2026-12-31) ended on a different way to lower the barrier for a friend trying Trippy: plan the trip in the assistant they already use, copy the result, paste it into Trippy. No connection, no token.
 
@@ -116,7 +116,9 @@ W1 stamps D-47-12 and D-47-13, and W2 and W3 stamp D-47-2, D-47-3 and D-47-5, in
 
 ## 4. Owner questions
 
-None open. Q-47-4 was answered on 2026-12-31 and is D-47-13. Q-47-3 was answered on 2026-12-31 and is D-47-12. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
+**Q-47-5 (open, 2026-12-31): a day the plan gives to the town itself, naming no sight.** "Day 4: A full day in Bruges. No fixed plans, follow the canals wherever they lead", while sleeping in Bruges. The reader returns no place, so the day is empty under the heading "Bruges" and the plan's words are lost. It does state them apart (`doneThere`), so code can add one row, "Follow the canals wherever they lead", placed in Bruges, whenever a day has no place and the plan says what to do in its town. Over the 247 days read in W1 Part A, that adds the three Bruges rows and nothing else. *Recommended: add the row,* because a paste should not lose a line that says what the day is for (D-47-5). The other choice is to leave the day empty.
+
+Q-47-4 was answered on 2026-12-31 and is D-47-13. Q-47-3 was answered on 2026-12-31 and is D-47-12. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
 
 ---
 
@@ -239,6 +241,8 @@ The third pass cost $1.94, of the "about $2" the owner agreed to. Plan 47 has sp
 
 ### W1 — The reader and the save (backend)
 
+**Status:** Part A (the first bullet) measured 2026-12-31. The rest waits for the owner's go.
+
 **Orchestrator:** Opus 5.6 at high effort, coding it itself. One writer: the reader's contract, the rules profile and the one-transaction save are tightly joined, and the region lock and the D-34 rules leave no room for a near miss.
 
 - First, the last piece of the reader: each day carries the town slept in (`""` when the plan does not say). It sets the day's city, and a place that is only that town's name is dropped by code (D-47-12, W0 third pass). Measured on the `towns-*`, `nights-*` and `messy-*` plans and on new ones before the rest is built; about $2.
@@ -249,6 +253,48 @@ The third pass cost $1.94, of the "about $2" the owner agreed to. Plan 47 has sp
 - The map check for the review screen.
 
 **Verification:** `npm test`; the live smoke on three W0 plans; a save of the Lisbon plan on a scratch database, read back row by row; a save cut off mid-lookup leaves nothing behind.
+
+#### W1 Part A result (2026-12-31): the town slept in
+
+**In plain language.** Trippy now knows which town you sleep in each night, and stops listing that town as a thing to do just because you arrive in it. "Boat to Balestrand" makes the day a Balestrand day and adds no row. "Just walk round Óbidos all afternoon", sleeping there too, still gives a row.
+
+**The rule.** In the places request, each day carries a `night`: the town as the plan writes it, its English name, its country, and `doneThere`, what the plan has the traveller do in that town as a whole. `keepsPlace()` then drops a row when its name is only the town slept in that night, its type is `explore`, and `doneThere` is empty. The second fact is there for the opposite fault: a town both slept in and visited stays. The row is judged against its own day's night, so a day trip on Tuesday to a town slept in on Thursday stays too. The bookings request is unchanged, so W0's booking results stand. The places schema compiles.
+
+It was frozen (`planContract.mjs`, blob `a7bfe83`) before five new plans were written (`sleeps-*`), and was not changed after. The orchestrator corrected three of the new sheets and added the nights to the sixteen older ones, all before any run. 41 reads on two calls: the new plans three times, the older sixteen once, two of those again twice and one once more, and five orderly plans once, because the list now holds days with no place.
+
+| | Result |
+|---|---|
+| Town slept in right, with its country | **230 of 230 nights** |
+| Arrivals in a town slept in that came back as a place | **0 of 127** (Balestrand 2 of 3 reads and Piran 2 of 5 before) |
+| Rows for a town both slept in and visited, kept | 15 of 18; the three lost are one line, Q-47-5 |
+| Places kept, right day | 429 of 432, the same three |
+| Bookings | 76 of 76 right, none made up; every stay right, 29 of 29 |
+| Rows added | **12: the gate is still missed** |
+
+As with `keepsBooking()`, the code check never had to drop anything: having a field to put the town in was enough. It stays as the guarantee, and is proven only on hand-made cases.
+
+**The 12 added rows, read one by one:**
+
+| Row | How often | What it is |
+|---|---|---|
+| "Bus to Flåm" | 3 of 3 | the known change of trains, not covered |
+| "Train Flåm to Myrdal" | 1 of 3 | the end of a booked train, listed as a place too; new |
+| "Probably a curry in the evening" | 3 of 3 | a meal with no restaurant named, which the prompt says is not a place |
+| "Dinner back in Portree" | 3 of 3 | a meal in the town slept in. The sheet says no; the rule says something is done there, so the code keeps it |
+| "Fish and chips on the harbour" (Ullapool) | 2 of 3 | the sheet's fault: the harbour is somewhere the plan goes |
+
+The last eight are the traveller's own words from one chatty plan, each one tap to remove in review. No further wording is proposed for them.
+
+**The lost Bruges day is older than this change.** The previous wording, run twice on the same plan, lost it both times. No W0 plan had such a day. Before, the day was missing altogether; now it is there with its town and its words, which is what makes Q-47-5 possible.
+
+**For the rest of W1:**
+
+- **F-47-24. The trip's destinations come from the nights, not from the reader's list.** The reader lists a city only flown out of, or one city twice (Lisbon 3 of 3, Christchurch, Glasgow, Paris). The unique night towns matched the sheet on 36 of 36 reads, against 30 of 36 for the reader's list. A plan with no nights (a bare list) falls back to the reader's list. Fewer false destinations also means fewer Discovery pre-warms.
+- **F-47-25. The seeded `day.city` cannot carry the town.** In `deriveDayGeo` it is the last layer, below the previous day's city, so after a first hotel an unnamed night would keep that hotel's town. The town has to go into the day's own override (`city_override`, layer 1), and only on days where the bookings do not already give the same city, so that a hotel changed later still moves the day. The precedence (D-26-2, D-40-27) is not touched.
+- **F-47-26. A tour of a town is named by the tour.** "Ghent food tasting tour" stands as the place's name in 10 of 12 rows, so the map search will likely find nothing. It is kept with no pin (D-47-5).
+- The usable-form score for flight codes counts a flight whose plan prints no number (3 of 5 here). It is not a fault of the reader.
+
+Part A cost **$1.78** of the "about $2" agreed. Plan 47 has spent $14.37 on measuring.
 
 ### W2 — Saved holds any place (backend)
 

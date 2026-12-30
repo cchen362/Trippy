@@ -251,6 +251,33 @@
       "Ottawa",
       "Montreal",
       "home"
+    ],
+    "nights": [
+      [
+        "Toronto",
+        ""
+      ],
+      [
+        "Toronto",
+        ""
+      ],
+      [
+        "Ottawa"
+      ],
+      [
+        "Montreal"
+      ],
+      [
+        "Quebec City",
+        "Quebec"
+      ],
+      [
+        "Quebec City",
+        "Quebec"
+      ],
+      [
+        ""
+      ]
     ]
   }
 }

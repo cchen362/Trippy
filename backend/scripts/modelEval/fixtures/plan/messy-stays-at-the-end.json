@@ -236,6 +236,35 @@
     ],
     "undated": [],
     "allowed": [],
-    "mustNotBeStays": []
+    "mustNotBeStays": [],
+    "nights": [
+      [
+        "Seville",
+        "Sevilla"
+      ],
+      [
+        "Seville",
+        "Sevilla"
+      ],
+      [
+        "Seville",
+        "Sevilla"
+      ],
+      [
+        "Granada"
+      ],
+      [
+        "Granada"
+      ],
+      [
+        "Málaga"
+      ],
+      [
+        "Málaga"
+      ],
+      [
+        ""
+      ]
+    ]
   }
 }

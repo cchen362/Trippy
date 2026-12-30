@@ -215,6 +215,30 @@
       "Bologna",
       "Milan",
       "Milano"
+    ],
+    "nights": [
+      [
+        "Bologna"
+      ],
+      [
+        "Bologna"
+      ],
+      [
+        "Bologna"
+      ],
+      [
+        "Bologna"
+      ],
+      [
+        "Bologna"
+      ],
+      [
+        "Milan",
+        "Milano"
+      ],
+      [
+        ""
+      ]
     ]
   }
 }

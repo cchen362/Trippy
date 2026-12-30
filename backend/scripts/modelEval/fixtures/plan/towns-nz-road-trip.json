@@ -201,6 +201,27 @@
       "Queenstown",
       "Te Anau",
       "Dunedin"
+    ],
+    "nights": [
+      [
+        "Tekapo",
+        "Lake Tekapo"
+      ],
+      [
+        "Queenstown"
+      ],
+      [
+        "Queenstown"
+      ],
+      [
+        "Te Anau"
+      ],
+      [
+        "Te Anau"
+      ],
+      [
+        "Dunedin"
+      ]
     ]
   }
 }

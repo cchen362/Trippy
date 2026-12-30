@@ -195,6 +195,28 @@
       "Ios",
       "Santorini",
       "Fira"
+    ],
+    "nights": [
+      [
+        "Naxos"
+      ],
+      [
+        "Naxos"
+      ],
+      [
+        "Naxos"
+      ],
+      [
+        "Fira",
+        "Santorini"
+      ],
+      [
+        "Fira",
+        "Santorini"
+      ],
+      [
+        ""
+      ]
     ]
   }
 }

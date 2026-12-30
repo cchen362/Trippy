@@ -24,6 +24,7 @@ import {
   DISCOVERY_CATEGORIES, EXTRACTION_DETAIL_FIELDS, EXTRACTION_OUTPUT_SCHEMA, classifyStop, requestSettings, validateAgainstSchema,
 } from '../../../src/services/claude.js';
 import { MCP_RULES } from '../../../src/services/itineraryOps.js';
+import { canonicalGeoKey } from '../../../src/utils/geoIdentity.js';
 
 function deepFreeze(value) {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
@@ -104,14 +105,31 @@ const PLACE = object({
   photoQuery: { type: 'string', description: 'An English stock-photo search of 3 to 8 words for this place.' },
 });
 
+const DAY = {
+  day: { ...DAY_NUMBER, description: 'The day of the trip, counted from 1 on its first day. "" for the places without a day.' },
+  date: DATE,
+};
+const DAY_PLACES = { places: { type: 'array', items: { $ref: '#/$defs/place' } } };
+
 const DAYS = {
   type: 'array',
   description: 'One entry for each day of the plan that has a place, in order, then one with day "" for the places the plan gives no day.',
-  items: object({
-    day: { ...DAY_NUMBER, description: 'The day of the trip, counted from 1 on its first day. "" for the places without a day.' },
-    date: DATE,
-    places: { type: 'array', items: { $ref: '#/$defs/place' } },
-  }),
+  items: object({ ...DAY, ...DAY_PLACES }),
+};
+
+// Where the traveller sleeps at the end of a day: the day's city, and what keepsPlace() judges a town by
+// (D-47-12). Only the places request asks for it, so the bookings request is the one W0 measured.
+const NIGHT = object({
+  town: { type: 'string', description: 'The town the traveller sleeps in, as the plan writes it, worked out from the whole plan: the town of the stay that covers this night, else the town the day ends in. The town, not the hotel or the district. "" when the plan does not say, on a night spent travelling, on the day they go home, and for the places without a day.' },
+  city: { type: 'string', description: 'The canonical English name of that town. "" when town is "".' },
+  countryCode: { type: 'string', pattern: '^([A-Z]{2})?$' },
+  doneThere: { type: 'string', description: 'What the plan has the traveller do this day in that town as a whole, in its own words: "wander the canals", "the whole day", "a walking tour". Not the places it names there. "" when it only says that they travel to it, arrive, return or sleep there.' },
+});
+
+const DAYS_WITH_NIGHTS = {
+  type: 'array',
+  description: 'One entry for each day of the plan, in order, with no places when it names none, then one with day "" for the places the plan gives no day.',
+  items: object({ ...DAY, night: NIGHT, ...DAY_PLACES }),
 };
 
 const HEAD = {
@@ -151,7 +169,7 @@ export const PLAN_BOOKINGS_SCHEMA = planSchema({
 
 export const PLAN_PLACES_SCHEMA = planSchema({
   head: {},
-  parts: { days: DAYS },
+  parts: { days: DAYS_WITH_NIGHTS },
   defs: { place: PLACE },
 });
 
@@ -178,7 +196,7 @@ Rules:
 const PART_TEXT = {
   all: null,
   bookings: 'This request asks for the trip and its bookings only. The places are read by a separate request: apply the rules that tell a booking from a place, and leave the places out.',
-  places: 'This request asks for the places only, by day and undated. The trip and its bookings are read by a separate request: apply the rules that tell a booking from a place, and leave the bookings out.',
+  places: 'This request asks for the places only, by day and undated. The trip and its bookings are read by a separate request: apply the rules that tell a booking from a place, and leave the bookings out. Give every day its `night`. The town a day ends in belongs there; it is a place as well only when the plan has the traveller do something in it.',
 };
 
 export const PLAN_PARTS = Object.freeze({
@@ -245,6 +263,19 @@ export function keepsBooking(b) {
   return Boolean(b.startDatetime || b.endDatetime || b.startTime || b.endTime || b.details.flightNumber || b.details.trainNumber || b.confirmationRef);
 }
 
+// The owner's ruling on a town only travelled to (D-47-12), decided the same way: the town slept in is a
+// place of the day when the plan has the traveller do something in it, and otherwise only the day's city.
+// It is judged against its own day's night, so a day trip to a town slept in later stays a place. A name
+// that holds more than the town ("Rouen Cathedral", "Naxos Old Town") is never the town, and something
+// eaten there or taken part in was done there, whatever `doneThere` says.
+export function keepsPlace(place, night) {
+  if (!night?.town || night.doneThere || place.type !== 'explore') return true;
+  // A plan can print both spellings ("丽江 Lijiang"), so each is taken out and nothing may be left.
+  const rest = [night.town, night.city].map(canonicalGeoKey).filter(Boolean)
+    .reduce((name, town) => name.replace(town, ''), canonicalGeoKey(place.name));
+  return rest.trim() !== '';
+}
+
 // One plan out of one or two answers. The two requests of `two-call` classify separately; either one
 // holding something makes the input a plan, and the disagreement is kept so the score can show it.
 export function toPlan(values) {
@@ -252,6 +283,7 @@ export function toPlan(values) {
   const pick = (key, empty) => values.map((v) => v.result[key]).find((v) => v !== undefined) ?? empty;
   const head = values.find((v) => v.summary !== undefined);
   const days = pick('days', []);
+  const dated = days.filter((d) => d.day !== '');
   const bookings = pick('bookings', []).map((b) => ({ ...b, details: Object.fromEntries(b.details.map((d) => [d.key, d.value])) }));
   return {
     kind: kinds.includes('plan') ? 'plan' : kinds[0],
@@ -261,7 +293,8 @@ export function toPlan(values) {
     trip: pick('trip', null),
     bookings: bookings.filter(keepsBooking),
     droppedBookings: bookings.filter((b) => !keepsBooking(b)),
-    days: days.filter((d) => d.day !== ''),
+    days: dated.map((d) => ({ ...d, places: d.places.filter((p) => keepsPlace(p, d.night)) })),
+    droppedPlaces: dated.flatMap((d) => d.places.filter((p) => !keepsPlace(p, d.night)).map((p) => ({ ...p, day: d.day }))),
     undated: days.filter((d) => d.day === '').flatMap((d) => d.places),
   };
 }

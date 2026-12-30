@@ -232,6 +232,26 @@
     "untimedJourneys": [
       "Kilkenny",
       "Cork"
+    ],
+    "nights": [
+      [
+        "Dublin"
+      ],
+      [
+        "Kilkenny"
+      ],
+      [
+        "Cork"
+      ],
+      [
+        "Killarney"
+      ],
+      [
+        "Dingle"
+      ],
+      [
+        ""
+      ]
     ]
   }
 }
