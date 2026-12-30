@@ -1,6 +1,6 @@
 # Implementation Plan 47 — Paste a Plan
 
-**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 COMPLETE 2026-12-31, local, not deployed (§5, "W1 Part B result"); its live check on three plans passed. W2 not started.** The backend reads, checks and saves a pasted plan; no screen offers it. A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-14 on 2026-12-31 (§3).
+**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 COMPLETE 2026-12-31, local, not deployed (§5, "W1 Part B result"); its live check on three plans passed. W2 COMPLETE 2026-12-31, local, not deployed (§5, "W2 result"); one question open (Q-47-6, §4). W3 not started.** The backend reads, checks and saves a pasted plan, its places without a day included; no screen offers it. A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-14 on 2026-12-31 (§3).
 
 **Origin.** The session that scoped sign-in for the connector (Plan 46, shelved by the owner 2026-12-31) ended on a different way to lower the barrier for a friend trying Trippy: plan the trip in the assistant they already use, copy the result, paste it into Trippy. No connection, no token.
 
@@ -111,13 +111,20 @@ The screen's layout is not designed here. W3 starts with a mockup the owner appr
 - **D-47-13: a night with no named place to stay is not a booking** (was Q-47-4, ruled "no booking"). A stay is a booking when the plan names the lodging or shows it as already reserved ("our flat, booked, ref DEMO01"). A flight, train, bus or ferry needs a clock time or a service number. The night is used for the day's city instead.
 - **D-47-14: a day given to the town itself gets one row** (was Q-47-5, ruled "add the row"). When a day has no place but the plan says what to do in the town slept in ("A full day in Bruges, follow the canals wherever they lead"), code adds one row for that town with the plan's words.
 
-W1 stamps D-47-12, D-47-13 and D-47-14 (`planRules.js`), and W2 and W3 stamp D-47-2, D-47-3 and D-47-5, in the code they govern and add the Plan 44 amendment to `docs/DECISIONS.md`.
+W1 stamps D-47-12, D-47-13 and D-47-14 (`planRules.js`) and D-47-5 (`planImport.js`), W2 stamped D-47-3 (`savedPlaces.js`, `planImport.js`) and added the Plan 44 amendment to `docs/DECISIONS.md`, and W3 stamps D-47-2 on its review screen.
 
 ---
 
 ## 4. Owner questions
 
-None open. Q-47-5 was answered on 2026-12-31 and is D-47-14. Q-47-4 was answered on 2026-12-31 and is D-47-13. Q-47-3 was answered on 2026-12-31 and is D-47-12. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
+**Q-47-6 (open, found in W2): what should happen to a place without a day in a town the trip does not stay in?**
+
+- **What it is.** A save belongs to a city, and a trip shows the saves of its own cities (Plan 44). A plan can say "still to fit in: Sapa terraces" on a trip that sleeps in Ho Chi Minh City, Hoi An, Hue and Hanoi. Trippy keeps that place under Sapa, so it is not on the trip's Saved tab and Plan never offers it. It shows when someone opens Sapa in Discovery, or once a night in Sapa is added (D-44-11).
+- **How common.** Of the three test plans with such places, one is affected: the 14-day Vietnam plan, three of its four (Da Nang, Phong Nha, Sapa).
+- **The choices.** (a) Keep it so, and have the W3 review say it on the row, for example "Saved under Sapa, which is not in this trip yet". No more backend work: the save already answers `inTrip: false`. (b) Show such places in the trip's Saved tab under a heading of their own. That needs a link from a save to a trip, which Plan 44 does not have, so a migration and a screen change. (c) Add the town to the trip's destinations. It would then show on the trip card and in Discovery as if the traveller were staying there, and Discovery would pay to fill it.
+- **Recommended: (a).** It is the rule Plan 44 already has, the place is not lost, and the person is told. It is what is built; (b) can still be added.
+
+Q-47-5 was answered on 2026-12-31 and is D-47-14. Q-47-4 was answered on 2026-12-31 and is D-47-13. Q-47-3 was answered on 2026-12-31 and is D-47-12. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
 
 ---
 
@@ -343,6 +350,35 @@ A save cut off between lookups left no trip, day, booking or stop behind, on all
 - `docs/DECISIONS.md`: the Plan 44 amendment.
 
 **Verification:** `npm test`; on a scratch server, a pasted undated place appears in Saved, is offered on an empty day, is added to it, and then no longer counts as unplanned.
+
+#### W2 result (2026-12-31): places without a day are saved
+
+**What it is, in plain words.** "Still to fit in: LX Factory" now ends up in the trip's Saved tab when the plan is saved. An empty day offers it with one tap, and once it is on a day it no longer counts as waiting.
+
+**F-47-12 answered: no migration.** Every column has an honest value for a pasted place. `source` is `'plan'`, `provenance` is `'pending'` (nothing has looked it up), `description` is the plan's own words or empty. The next free migration number stays 046.
+
+**What was built.** `savePastedPlaces` (`savedPlaces.js`), called by `savePlan` with the trip, its bookings and its nights, inside the one transaction. The dry run does it too, so a place that cannot be saved is refused before any lookup. No model call and no map lookup is added.
+
+**Details settled by the build, not owner rulings.**
+
+- **`undated` is required in the save's body,** an empty list when there are none, so a screen that forgets it is refused and does not lose the places. Each needs its `ref` and its `category`. The answer lists `saved: [{ ref, cityName, inTrip }]`.
+- **The same name means either name the catalogue holds.** "Oceanário de Lisboa" is matched to a place listed in English with that as its local name, so one place is not shown twice.
+- **A name in two scripts is filed as name and local name,** "Taikoo Li" with 太古里, which is what the pin search needs (F-47-19).
+- **The visit's own words are kept in the description** when they say more than the name ("Fado evening at …"), after a stated time.
+- **A bare list of places can be saved as a trip,** with no booking and nothing on any day.
+
+**Checked.** The backend tests pass, 2,132 in 85 files, and so does the map check. They ran in parts: the test runner twice crashed on closing (the known Windows fault) before printing one part's totals, and every file of that part passed when run by itself. On a scratch server, the recorded Lisbon answer (nights filled in by hand) was saved through the real routes with its fourth day emptied, 16 s with real map lookups. In a real browser at 375px and at 1280px: the three places on the Saved tab, the line on a day with stops, the block on the empty day. LX Factory was added from the empty day at 375px, Gulbenkian from the Saved tab at 1280px. The count went from 3 to 2 to 1, both read as in the trip, and both got a pin. MCP `get_trip` and `add_stop` by `savedId` are proven by test. No screen change was needed.
+
+**Findings.**
+
+- **F-47-29. A place outside the trip's cities is saved but not on the trip's list.** This is Q-47-6.
+- **F-47-30. The plan's note on a place gives way to Discovery's text** once Discovery lists a place of that name, at the save or in a later generation. That follows from §2.5 and Plan 44: a listed place is shown as Discovery has it.
+- **F-47-31. "Details" on a pasted place with no note opens to nothing but who saved it.** Harmless, and left alone.
+- **F-47-32. A trip-mate cannot save a pasted place too,** and the person who removes their own cannot put it back: the mark saves catalogue places only (Plan 44, settled by its W2 build).
+
+**For W3.** §2.3 says each place shows whether it is on the map. `/:id/pins` checks the days only. If the mockup shows this for places without a day as well, that route has to take `undated` too.
+
+**Not verified.** The Vietnam plan through the browser; the MCP path against a running server; a photo on an added place, because the scratch server had no Unsplash key.
 
 ### W3 — The review screen and New Trip (frontend)
 

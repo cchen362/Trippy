@@ -213,6 +213,7 @@ const JOBS = [
       trip: { title: 'Nara', startDate: '2099-05-01', endDate: '2099-05-02', destinations: [{ city: 'Nara', countryCode: 'JP' }] },
       bookings: [{ type: 'hotel', title: 'Hotel Nara', startDatetime: '2099-05-01T15:00', endDatetime: '2099-05-02T11:00', detailsJson: { importedFrom: { filePositions: [0] } } }],
       days: [{ day: 1, night: null, places: [{ ref: 'p1', name: 'Example Park', title: 'Example Park', type: 'explore', city: 'Nara' }] }],
+      undated: [{ ref: 'p2', name: 'Example Lane', title: 'Example Lane', type: 'explore', city: 'Nara', category: 'culture' }],
     }),
     done: (result) => {
       expect(result.events.at(-1)).toMatchObject({ type: 'done', alreadySaved: false });

@@ -451,6 +451,12 @@ From the brief `docs/superpowers/reviews/2026-12-27-trippy-saved-places-brief.md
 - **A failed add in Discovery is told on that same line, never on the page banner,** which the panel covers. `PlanTab` gives the panel its own `useStops` instance without `onError`, and tells the page banner only when the panel that asked was closed before the add failed.
 - **A name made only of generic words keeps them** ("Old Town" is `old town`, not empty), in both copies of `normalizeName`. No stored value was recomputed. Accepted cost: a city whose catalogue already holds such a place under the empty name can gain a second row of it at a later generation, because the new name no longer matches the stored one.
 
+**Amended by Plan 47 (owner ruling D-47-3, 2026-12-31; built the same day, not deployed): Saved may hold a place Discovery never listed.** Until then a save could only be made from a catalogue place. The places a pasted plan gives no day go to the saves of the person who pasted, in the transaction that makes the trip. The owner's reason: saves later help fill the itinerary. No migration was needed.
+
+- **D-47-11: such a save shows to everyone on the trip, with the saver's name,** like any other (D-44-1).
+- **A place the city's catalogue already holds is saved as that place,** matched by its name or its local name. Any other stands on its own copy with `source` `'plan'` and no pin, and becomes the catalogue's place if Discovery lists one of its name later, whose text then replaces the plan's note.
+- **Unchanged:** the bookmark on a card still saves catalogue places only, so nobody can save a trip-mate's pasted place too.
+
 ## Plan 45 — MCP connector refinement (owner rulings 2026-12-29)
 
 Binding on Plan 45 (`docs/superpowers/plans/Implementation Plan 45 MCP Connector Refinement.md`). Ruled after a review that drove the owner's assistant through six real scenarios. W1 to W4 have been in production since 2026-12-31; their code carries D-45-1, D-45-2 and D-45-8 (W1), D-45-3, D-45-4 and D-45-7 (W2), D-45-5 and D-45-6 (W3), and D-45-9 (W4).

@@ -15,7 +15,7 @@ import * as authService from '../src/services/auth.js';
 import { createBooking } from '../src/services/bookings.js';
 import { inviteCollaborator, removeCollaborator } from '../src/services/collaboration.js';
 import { getOrCreateDestination, insertPlaces } from '../src/db/discoveryCatalogue.js';
-import { listSavedPlaces, savePlace } from '../src/services/savedPlaces.js';
+import { listSavedPlaces, savePastedPlaces, savePlace } from '../src/services/savedPlaces.js';
 import { createExpense, listExpenses } from '../src/services/expenses.js';
 import { listTripFacts } from '../src/services/documentFacts.js';
 import { resolvePlace } from '../src/services/placeResolver.js';
@@ -262,6 +262,22 @@ describe('add_stop with a savedId', () => {
     expect(preview.issues[0].message).toContain('the lookup for "Casa Invented" found no matching place');
     await h.apply(preview.draftId);
     expect(stopsOn(trip.id, '2099-05-11')[0]).toMatchObject({ title: 'Lunch in the old streets', lat: null, duration: '2h' });
+  });
+
+  it('lists a place Discovery never listed (D-47-3, Plan 47) and adds it, searched by one name with the other behind it', async () => {
+    savePastedPlaces(trip.id, h.owner.id, [
+      { name: 'Taikoo Example', localName: '太古里', description: '', category: 'food', photoQuery: 'lane at night', city: 'Porto', countryCode: 'PT' },
+    ]);
+    const [listed] = (await section('saved')).value;
+    expect(listed).toMatchObject({
+      name: 'Taikoo Example', localName: '太古里', city: 'Porto', countryCode: 'PT', category: 'food', description: null, whyGo: null,
+      listed: true, savedBy: [{ name: 'MCP Owner', isYou: true }], inPlan: [],
+    });
+    const preview = await prepareAdd({ savedId: listed.savedId, stop: stop('Taikoo Example') });
+    expect(preview.applyAllowed).toBe(true);
+    expect(resolvePlace).toHaveBeenCalledWith(expect.objectContaining({ queryText: 'Taikoo Example', aliases: expect.arrayContaining(['太古里']), city: 'Porto', country: 'PT' }));
+    expect((await h.apply(preview.draftId)).structuredContent.status).toBe('applied');
+    expect((await section('saved')).value[0].inPlan).toEqual(['2099-05-11']);
   });
 
   it('refuses a save this trip does not hold, the same way for a stranger\'s as for no save at all', async () => {

@@ -11,6 +11,7 @@ import {
   findOwnSave,
   findCataloguePlaceById,
   findCataloguePlaceByIdentity,
+  listActiveCataloguePlaces,
   insertSave,
   updateSaveCopy,
   markSaveUnlisted,
@@ -25,7 +26,8 @@ import {
   mergeDestinationPairs,
 } from './trips.js';
 import { cataloguePlaceFields } from './discoveryPlaceWire.js';
-import { canonicalGeoKey } from '../utils/geoIdentity.js';
+import { canonicalGeoKey, scopesMatch } from '../utils/geoIdentity.js';
+import { normalizeName } from '../utils/placeNames.js';
 
 // The trip's cities: its stored scopes, then every city its days resolve to.
 function tripCities(tripId, viewerId) {
@@ -34,7 +36,7 @@ function tripCities(tripId, viewerId) {
     days.map((d) => ({ city: d.resolvedCity, cityCountry: d.resolvedCountry })),
   );
   return mergeDestinationPairs(listTripScopes(tripId), dayDerivedPairs)
-    .map((pair) => ({ cityKey: pair.canonicalKey, countryCode: pair.countryCode }));
+    .map((pair) => ({ cityName: pair.city, cityKey: pair.canonicalKey, countryCode: pair.countryCode }));
 }
 
 const catalogueRowOf = (db, save) => findCataloguePlaceByIdentity(db, {
@@ -196,6 +198,68 @@ export function savePlace(tripId, viewerId, placeId) {
     });
     return { entry: readEntry(db, saves, viewerId, now), created };
   })();
+}
+
+// The Discovery place a pasted one is: the same name in the same city, in either of the names a catalogue row holds.
+function sameCataloguePlace(db, city, names) {
+  const wanted = names.filter(Boolean).map(normalizeName).filter(Boolean);
+  const rows = listActiveCataloguePlaces(db, city);
+  return rows.find((row) => wanted.includes(row.normalized_name))
+    ?? rows.find((row) => row.local_name && wanted.includes(normalizeName(row.local_name)));
+}
+
+/**
+ * Saves places a traveller brought in a plan, for that traveller. Call inside the transaction that makes the trip.
+ *
+ * D-47-3 (Plan 47): a save may be of a place Discovery never listed. It then stands on its own copy, with no pin
+ * ('pending': nothing has looked it up yet), and becomes the catalogue's place if Discovery lists one of its name later.
+ * A place the city's catalogue already holds is saved as that place, as if from its Discovery card.
+ *
+ * A city written another way than the trip writes it is filed under the trip's spelling, or the trip would not list it. A
+ * place in a town the trip does not hold keeps its own town (`inTrip` false): the trip's list leaves it out, and
+ * Discovery shows it when that town is opened (D-44-11).
+ * @param {{name: string, localName: string|null, description: string, category: string, photoQuery: string,
+ *   city: string|null, countryCode: string|null}[]} places
+ * @returns {{cityName: string, inTrip: boolean}[]} in the order given
+ */
+export function savePastedPlaces(tripId, userId, places) {
+  assertTripAccess(userId, tripId);
+  const db = getDb();
+  const cities = tripCities(tripId, userId);
+  const now = new Date().toISOString();
+
+  return places.map((place) => {
+    const tripCity = place.city ? cities.find((city) => scopesMatch(city.cityName, place.city)) : cities[0];
+    const cityName = tripCity?.cityName ?? place.city;
+    const cityKey = tripCity?.cityKey ?? canonicalGeoKey(cityName);
+    if (!cityKey) {
+      throw Object.assign(new Error(`"${place.name}" has no city, so it cannot be saved for later. Give the trip a destination.`), { status: 400 });
+    }
+    const countryCode = (tripCity ? tripCity.countryCode : place.countryCode) ?? '';
+
+    const listed = sameCataloguePlace(db, { cityKey, countryCode }, [place.name, place.localName]);
+    insertSave(db, userId, listed ?? {
+      city_key: cityKey,
+      country_code: countryCode,
+      city_name: cityName,
+      normalized_name: normalizeName(place.name),
+      name: place.name,
+      local_name: place.localName,
+      aliases_json: '[]',
+      category: place.category,
+      description: place.description,
+      why_go: null,
+      estimated_duration: null,
+      opening_hours: null,
+      provider_place_id: null,
+      lat: null,
+      lng: null,
+      provenance: 'pending',
+      photo_query: place.photoQuery || null,
+      scene_type: null,
+    }, now, 'plan');
+    return { cityName, inTrip: Boolean(tripCity) };
+  });
 }
 
 // Returns the place as the trip sees it without the viewer, because the screen keeps an unsaved card

@@ -17,7 +17,7 @@ export function savedSection({ userId, tripId, days }) {
     city: entry.cityName,
     countryCode: entry.countryCode || null,
     category: entry.place.category,
-    description: entry.place.description,
+    description: entry.place.description || null,
     whyGo: entry.place.whyGo,
     estimatedDuration: entry.place.estimatedDuration,
     openingHours: entry.place.openingHours,

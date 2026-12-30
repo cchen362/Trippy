@@ -229,9 +229,10 @@ export function orderDay(places, bookings) {
 
 /**
  * Where each place of a reviewed plan is searched: { query, aliases, city, country }. The plan gives a place its city but
- * no country, so the country comes from whatever else in the plan names that city, and otherwise from its day.
+ * no country, so the country comes from whatever else in the plan names that city, and otherwise from its day, or for a
+ * place without a day from the trip's first destination.
  */
-export function placeSearches({ trip, bookings, days }) {
+export function placeSearches({ trip, bookings, days, undated = [] }) {
   const countries = new Map();
   const learn = (city, countryCode) => {
     const key = canonicalGeoKey(city);
@@ -244,20 +245,19 @@ export function placeSearches({ trip, bookings, days }) {
     learn(d.destinationCity, d.destinationCountryCode);
     learn(d.originCity, d.originCountryCode);
   });
-  let last = trip.destinations[0] ?? { city: null, countryCode: null };
+  const first = trip.destinations[0] ?? { city: null, countryCode: null };
   const searches = new Map();
+  const add = (place, near) => searches.set(place.ref, {
+    ...lookupNames(place.name),
+    city: place.city || near.city || null,
+    country: countries.get(canonicalGeoKey(place.city)) ?? near.countryCode ?? null,
+  });
+  let last = first;
   for (const day of days) {
     if (day.night?.city) last = day.night;
-    for (const place of day.places) {
-      const { query, aliases } = lookupNames(place.name);
-      searches.set(place.ref, {
-        query,
-        aliases,
-        city: place.city || last.city || null,
-        country: countries.get(canonicalGeoKey(place.city)) ?? last.countryCode ?? null,
-      });
-    }
+    day.places.forEach((place) => add(place, last));
   }
+  undated.forEach((place) => add(place, first));
   return searches;
 }
 

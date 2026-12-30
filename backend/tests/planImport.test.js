@@ -16,6 +16,8 @@ const { initDb, getDb } = await import('../src/db/database.js');
 const { runMigrations } = await import('../src/db/migrations.js');
 const authService = await import('../src/services/auth.js');
 const { getTripDetail, updateDayCityOverride } = await import('../src/services/trips.js');
+const { getOrCreateDestination, insertPlaces } = await import('../src/db/discoveryCatalogue.js');
+const { listSavedPlaces } = await import('../src/services/savedPlaces.js');
 const { createArtifactAndExtract, reextractArtifact } = await import('../src/services/importer.js');
 const { savePlan } = await import('../src/services/planImport.js');
 const { prewarmTripScopes } = await import('../src/services/discoveryPrewarm.js');
@@ -26,12 +28,12 @@ const { default: importRoutes } = await import('../src/routes/imports.js');
 const { errorHandler } = await import('../src/middleware/errorHandler.js');
 const { streamJob } = await import('../src/utils/eventStream.js');
 const {
-  lisbonHalves, planBooking, planDay, planNight, planPlace, planStream,
+  NO_NIGHT, lisbonHalves, planBooking, planDay, planNight, planPlace, planStream,
 } = await import('./helpers/planReply.js');
 
 const PLAN_TEXT = 'Day 1: Lisbon, an invented plan';
 const count = (table) => getDb().prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
-const rowCounts = () => ['trips', 'days', 'bookings', 'stops', 'trip_scopes'].map(count);
+const rowCounts = () => ['trips', 'days', 'bookings', 'stops', 'trip_scopes', 'saved_places'].map(count);
 
 let server;
 let baseUrl;
@@ -94,7 +96,7 @@ async function post(path, body, { token = 'token-1', signal } = {}) {
 }
 
 const upload = (extra = {}, options) => post('/api/import/plans', { inputs: [{ kind: 'text', content: PLAN_TEXT }], ...extra }, options);
-const reviewOf = ({ extraction: { bookings, plan } }) => ({ trip: plan.trip, bookings, days: plan.days });
+const reviewOf = ({ extraction: { bookings, plan } }) => ({ trip: plan.trip, bookings, days: plan.days, undated: plan.undated });
 const save = (id, body, options) => post(`/api/import/plans/${id}/save`, body, options);
 
 async function pasted(halves = lisbonHalves()) {
@@ -221,6 +223,96 @@ describe('checking the places on the map', () => {
     resolvePlace.mockClear();
     await post(`/api/import/plans/${id}/pins`, review);
     expect(resolvePlace).toHaveBeenCalledWith(expect.objectContaining({ queryText: 'Taikoo Li', aliases: ['太古里'], city: 'Chengdu', country: 'CN', allowNetwork: true }));
+  });
+});
+
+describe('the places without a day (D-47-3)', () => {
+  const withUndated = (...places) => {
+    const halves = lisbonHalves();
+    halves.places.result.days = [...halves.places.result.days.slice(0, 4), planDay('', NO_NIGHT, places)];
+    return halves;
+  };
+  const savedOf = (tripId) => listSavedPlaces(tripId, user.id);
+
+  it('saves them for the person who pasted, in the plan\'s own words, with no lookup and no stop', async () => {
+    const { id, review } = await pasted(withUndated(
+      planPlace('LX Example', { note: 'best on a Sunday', time: '10:00' }),
+      planPlace('Casa Fado Example', { title: 'Fado evening at Casa Fado Example', city: 'Porto', category: 'nightlife' }),
+    ));
+    const [lx, fado] = review.undated;
+    const { events, last } = await save(id, review);
+    expect(last.saved).toEqual([{ ref: lx.ref, cityName: 'Lisbon', inTrip: true }, { ref: fado.ref, cityName: 'Porto', inTrip: true }]);
+    expect(last.stops).toHaveLength(6);
+    expect(events.filter((e) => e.type === 'progress').at(-1)).toMatchObject({ done: 9, total: 9 });
+    expect(resolvePlace.mock.calls.some(([query]) => /LX|Fado/.test(query.queryText))).toBe(false);
+
+    const entries = savedOf(last.tripId);
+    expect(entries.map((e) => [e.key, e.listed, e.place.id, e.place.description, e.place.category])).toEqual(expect.arrayContaining([
+      ['lisbon|PT|lx example', true, null, '10:00 · best on a Sunday', 'culture'],
+      ['porto|PT|casa fado example', true, null, 'Fado evening at Casa Fado Example', 'nightlife'],
+    ]));
+    expect(entries[0].savedBy).toEqual([expect.objectContaining({ userId: user.id, isYou: true })]);
+    expect(entries[0].place).toMatchObject({ provenance: 'pending', lat: null, lng: null, aliases: [] });
+    expect(getDb().prepare('SELECT DISTINCT source FROM saved_places').pluck().all()).toEqual(['plan']);
+  });
+
+  it('is the catalogue\'s place when the city lists one of that name, in either of its names', async () => {
+    const lisbon = getOrCreateDestination(getDb(), { cityKey: 'lisbon', countryCode: 'PT', displayName: 'Lisbon' });
+    const [lx, museum] = insertPlaces(getDb(), lisbon.id, [
+      { category: 'hidden_gems', name: 'LX Example', description: 'From the catalogue' },
+      { category: 'culture', name: 'Tile Museum Example', localName: 'Museu Example', description: 'Tiles' },
+    ], 0);
+    const { id, review } = await pasted(withUndated(planPlace('LX Example', { note: 'the plan\'s note' }), planPlace('Museu Example')));
+    const { last } = await save(id, review);
+    expect(savedOf(last.tripId).map((e) => [e.place.id, e.place.name, e.place.description]).sort()).toEqual([
+      [lx.id, 'LX Example', 'From the catalogue'], [museum.id, 'Tile Museum Example', 'Tiles'],
+    ].sort());
+  });
+
+  it('files two scripts as a name and a local name, and a city under the trip\'s own spelling', async () => {
+    const halves = withUndated(planPlace('太古里 Taikoo Example', { city: 'Chengdu' }), planPlace('Tea House Example', { city: '' }));
+    halves.bookings.result.bookings = [];
+    halves.places.result.days[0] = planDay(1, planNight('Chengdu City', 'CN'), []);
+    halves.places.result.days.splice(1, 3);
+    const { id, review } = await pasted(halves);
+    const { last } = await save(id, review);
+    expect(last.saved.map((s) => [s.cityName, s.inTrip])).toEqual([['Chengdu City', true], ['Chengdu City', true]]);
+    expect(savedOf(last.tripId).map((e) => [e.countryCode, e.place.name, e.place.localName]).sort()).toEqual([['CN', 'Taikoo Example', '太古里'], ['CN', 'Tea House Example', null]]);
+  });
+
+  it('keeps a place in a town the trip does not hold under that town, and says so (D-44-11)', async () => {
+    const { id, review } = await pasted(withUndated(planPlace('Chapel Example', { city: 'Évora' })));
+    const { last } = await save(id, review);
+    expect(last.saved).toEqual([expect.objectContaining({ cityName: 'Évora', inTrip: false })]);
+    expect(savedOf(last.tripId)).toEqual([]);
+    expect(listSavedPlaces(last.tripId, user.id, { city: 'Evora', countryCode: 'PT' }).map((e) => e.place.name)).toEqual(['Chapel Example']);
+  });
+
+  it('leaves an earlier save of the same place alone', async () => {
+    const { id, review } = await pasted(withUndated(planPlace('LX Example', { note: 'first' })));
+    await save(id, review);
+    const copy = (await upload()).last;
+    const second = await save(copy.artifact.id, { ...reviewOf(copy), undated: review.undated.map((p) => ({ ...p, note: 'second' })) });
+    expect(second.last.alreadySaved).toBe(false);
+    expect(getDb().prepare('SELECT description FROM saved_places').pluck().all()).toEqual(['first']);
+  });
+
+  it('makes a trip of a bare list, and refuses a list that cannot be saved before any lookup', async () => {
+    const { id, review } = await pasted();
+    const bare = { trip: review.trip, bookings: [], days: [], undated: review.undated };
+    resolvePlace.mockClear();
+    const [place] = bare.undated;
+    const refused = async (body) => (await save(id, body)).json?.error;
+    expect(await refused({ ...bare, undated: undefined })).toMatch(/undated must be a list/);
+    expect(await refused({ ...bare, undated: [place, place] })).toMatch(/ref of its own/);
+    expect(await refused({ ...bare, undated: [{ ...place, ref: review.days[0].places[0].ref }], days: review.days })).toMatch(/ref of its own/);
+    expect(await refused({ ...bare, undated: [{ ...place, category: 'shopping' }] })).toMatch(/no usable category/);
+    expect(await refused({ ...bare, undated: [{ ...place, note: 'x'.repeat(4001) }] })).toMatch(/too long/);
+    expect(resolvePlace).not.toHaveBeenCalled();
+    expect(rowCounts()).toEqual([0, 0, 0, 0, 0, 0]);
+
+    const { last } = await save(id, bare);
+    expect(last).toMatchObject({ type: 'done', stops: [], bookings: [], saved: [{ inTrip: true }] });
   });
 });
 
@@ -392,7 +484,7 @@ describe('saving the reviewed plan', () => {
     ['a type that is not one', (r) => { r.days[0].places[0].type = 'transit'; }, /"Miradouro Example" has no usable type/],
     ['a note that is too long', (r) => { r.days[0].places[0].note = 'x'.repeat(4001); }, /too long/],
     ['a file the upload does not hold', (r) => { r.bookings[0].detailsJson.importedFrom.filePositions = [3]; }, /filePositions/],
-    ['nothing at all', (r) => { r.bookings = []; r.days = []; }, /nothing left/],
+    ['nothing at all', (r) => { r.bookings = []; r.days = []; r.undated = []; }, /nothing left/],
   ])('refuses %s before any lookup', async (_name, change, message) => {
     const { id, review } = await pasted();
     const before = rowCounts();

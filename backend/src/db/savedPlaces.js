@@ -69,16 +69,27 @@ export function findCataloguePlaceByIdentity(db, { cityKey, countryCode, normali
   `).get(cityKey, countryCode, normalizedName);
 }
 
-// Returns true when a row was written; a person's second save of one place leaves the first alone.
-export function insertSave(db, userId, cataloguePlace, now) {
+export function listActiveCataloguePlaces(db, { cityKey, countryCode }) {
+  return db.prepare(`
+    SELECT p.*, d.city_key, d.country_code, d.display_name AS city_name
+    FROM discovery_destinations d
+    JOIN discovery_places p ON p.destination_id = d.id
+    WHERE d.city_key = ? AND d.country_code = ? AND p.status = 'active'
+    ORDER BY p.id
+  `).all(cityKey, countryCode);
+}
+
+// `place` is a catalogue row, or an object with the same column names. Returns true when a row was
+// written; a person's second save of one place leaves the first alone.
+export function insertSave(db, userId, place, now, source = 'discovery') {
   const columns = [
     'user_id', 'city_key', 'country_code', 'city_name', 'normalized_name',
     ...COPIED_PLACE_COLUMNS, 'source', 'copied_at', 'created_at',
   ];
   const values = {
-    ...cataloguePlace,
+    ...place,
     user_id: userId,
-    source: 'discovery',
+    source,
     copied_at: now,
     created_at: now,
   };

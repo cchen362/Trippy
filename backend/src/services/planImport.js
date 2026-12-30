@@ -10,7 +10,7 @@ import { scopesMatch } from '../utils/geoIdentity.js';
 import { isRealDate } from '../utils/wallClock.js';
 import { assertAiAllowed } from './aiAccess.js';
 import { writeBookingRow } from './bookings.js';
-import { readPlan } from './claude.js';
+import { DISCOVERY_CATEGORIES, readPlan } from './claude.js';
 import { prewarmTripScopes } from './discoveryPrewarm.js';
 import { kickDocumentReads } from './documentFacts.js';
 import { artifactFileKey, importFileRowsOf } from './documents.js';
@@ -21,6 +21,7 @@ import {
 import { PLAN_RULES, judgeOperations, resolveOperations, writeOperations } from './itineraryOps.js';
 import { normalizeFlightDetails, validCarrierCode, validFlightNumber } from './lookups.js';
 import { addDays, layBooking, orderDay, placeSearches } from './planRules.js';
+import { savePastedPlaces } from './savedPlaces.js';
 import { previewStopLocation, reorderStops, resolveBookingStopData, writeBookingStop } from './stops.js';
 import { createTrip, getDayGeo, listTripScopes, writeDayCityOverride } from './trips.js';
 
@@ -180,10 +181,44 @@ function ownPlan(userId, artifactId) {
   return row;
 }
 
-function reviewedDays(value) {
+// One place, on a day or on none; `where` is how a refusal names that. seenRefs holds the refs of the whole plan.
+function reviewedPlace(place, where, seenRefs) {
+  const title = text(place.title) || text(place.name);
+  if (!title) throw bad(`A place ${where} has no name.`);
+  const ref = text(place.ref);
+  if (!ref || seenRefs.has(ref)) throw bad(`"${title}" ${where} needs a ref of its own.`);
+  seenRefs.add(ref);
+  if (text(place.time) && !CLOCK_RE.test(text(place.time))) throw bad(`"${title}" ${where} has a time that is not a clock time.`);
+  return {
+    ref,
+    title,
+    name: text(place.name) || title,
+    type: place.type,
+    time: text(place.time),
+    note: text(place.note),
+    city: text(place.city),
+    category: place.category,
+    photoQuery: text(place.photoQuery),
+  };
+}
+
+function reviewedUndated(value, seenRefs) {
+  if (!Array.isArray(value) || !value.every(isObject)) throw bad('undated must be a list');
+  const { limits } = PLAN_RULES;
+  if (value.length > limits.maxOperations) throw bad(`A plan can hold at most ${limits.maxOperations} places without a day.`);
+  return value.map((entry) => {
+    const place = reviewedPlace(entry, 'without a day', seenRefs);
+    if (!DISCOVERY_CATEGORIES.includes(place.category)) throw bad(`"${place.title}" has no usable category.`);
+    if (place.name.length > limits.locationQueryMax || place.title.length > limits.titleMax || place.note.length > limits.noteMax) {
+      throw bad(`"${place.title.slice(0, 80)}" ${ISSUE_TEXT.too_long}.`);
+    }
+    return place;
+  });
+}
+
+function reviewedDays(value, seenRefs) {
   if (!Array.isArray(value) || !value.every(isObject)) throw bad('days must be a list');
   const seenDays = new Set();
-  const seenRefs = new Set();
   return value.map((entry) => {
     const day = entry.day;
     if (!Number.isInteger(day) || day < 1 || seenDays.has(day)) throw bad('Each day needs its own number, counted from 1.');
@@ -192,24 +227,7 @@ function reviewedDays(value) {
       ? { city: text(entry.night.city), countryCode: text(entry.night.countryCode).toUpperCase() || null }
       : null;
     if (!Array.isArray(entry.places) || !entry.places.every(isObject)) throw bad(`Day ${day} needs a list of places.`);
-    const places = entry.places.map((place) => {
-      const title = text(place.title) || text(place.name);
-      if (!title) throw bad(`A place on day ${day} has no name.`);
-      const ref = text(place.ref);
-      if (!ref || seenRefs.has(ref)) throw bad(`"${title}" on day ${day} needs a ref of its own.`);
-      seenRefs.add(ref);
-      if (text(place.time) && !CLOCK_RE.test(text(place.time))) throw bad(`"${title}" on day ${day} has a time that is not a clock time.`);
-      return {
-        ref,
-        title,
-        name: text(place.name) || title,
-        type: place.type,
-        time: text(place.time),
-        note: text(place.note),
-        city: text(place.city),
-        photoQuery: text(place.photoQuery),
-      };
-    });
+    const places = entry.places.map((place) => reviewedPlace(place, `on day ${day}`, seenRefs));
     return { day, night, places };
   }).sort((a, b) => a.day - b.day);
 }
@@ -242,7 +260,9 @@ function reviewedPlan(row, body) {
   if (!isRealDate(startDate) || !isRealDate(endDate) || endDate < startDate) throw bad('The trip needs a start date and an end date, in order.');
   if (endDate >= addDays(startDate, MAX_TRIP_DAYS)) throw bad(`A trip can hold at most ${MAX_TRIP_DAYS} days.`);
 
-  const days = reviewedDays(body.days);
+  const seenRefs = new Set();
+  const days = reviewedDays(body.days, seenRefs);
+  const undated = reviewedUndated(body.undated, seenRefs);
   const outside = days.find((d) => d.places.length > 0 && addDays(startDate, d.day - 1) > endDate);
   if (outside) throw bad(`"${outside.places[0].title}" is on day ${outside.day}, after the trip's last day.`);
 
@@ -262,6 +282,7 @@ function reviewedPlan(row, body) {
     },
     bookings: bookings.map((booking) => layBooking(booking, startDate)),
     days: days.filter((d) => addDays(startDate, d.day - 1) <= endDate),
+    undated,
   };
 }
 
@@ -289,7 +310,7 @@ const cancelled = () => Object.assign(new Error('Stopped before anything was sav
  */
 export async function checkPlanPins(userId, artifactId, body, { onPin, signal }) {
   ownPlan(userId, artifactId);
-  const days = reviewedDays(body?.days);
+  const days = reviewedDays(body?.days, new Set());
   const trip = { destinations: reviewedDestinations(body.trip?.destinations) };
   const bookings = (Array.isArray(body.bookings) ? body.bookings : []).filter((b) => isObject(b) && isObject(b.detailsJson));
   const places = days.flatMap((d) => d.places);
@@ -328,15 +349,39 @@ function writeNightTowns(tripId, days, dateOf) {
   }
 }
 
-// The trip with its bookings and its days' cities, without a stop. Runs twice: once inside a transaction that always rolls
-// back, to know the days before anything is looked up, and once for good.
-function writeTripFrame(userId, plan, dateOf) {
+// A saved place in the plan's words: its own name is the save's, so what the plan calls the visit ("Dinner at …") and a
+// time without a day are kept in front of its note.
+const savedDescription = ({ title, name, time, note }) => [time, title === name ? '' : title, note].filter(Boolean).join(' · ');
+
+// D-47-3 (Plan 47): the plan's places without a day go to the traveller's saves. A name in two scripts is filed as the
+// catalogue files one, a name and a local name (F-47-19). Nothing is looked up: the pin is found when a day takes the place.
+function writeUndated(userId, tripId, plan, searches) {
+  const saves = savePastedPlaces(tripId, userId, plan.undated.map((place) => {
+    const { query, aliases, city, country } = searches.get(place.ref);
+    return {
+      name: query,
+      localName: aliases[0] ?? null,
+      description: savedDescription(place),
+      category: place.category,
+      photoQuery: place.photoQuery,
+      city,
+      countryCode: country,
+    };
+  }));
+  return plan.undated.map(({ ref }, i) => ({ ref, ...saves[i] }));
+}
+
+// The trip with its bookings, its days' cities and its places without a day, but without a stop. Runs twice: once inside a
+// transaction that always rolls back, to know the days before anything is looked up, and once for good.
+function writeTripFrame(userId, plan, searches, dateOf) {
   // Pre-warming starts work outside the transaction, so savePlan kicks it after the commit.
   const { trip } = createTrip(userId, plan.trip, { prewarmDiscovery: false });
   const bookingRows = plan.bookings.map((booking) => writeBookingRow(trip.id, booking));
   writeNightTowns(trip.id, plan.days, dateOf);
+  // After the bookings and the nights, which decide the trip's cities.
+  const saved = writeUndated(userId, trip.id, plan, searches);
   const dayRows = getDb().prepare('SELECT * FROM days WHERE trip_id = ? ORDER BY date').all(trip.id);
-  return { tripId: trip.id, bookingRows, dayRows };
+  return { tripId: trip.id, bookingRows, dayRows, saved };
 }
 
 const stopOperations = (plan, searches, dayIdOf) => plan.days.flatMap(({ day, places }) => places.map((place) => ({
@@ -372,7 +417,7 @@ function dryRun(userId, plan, searches, dateOf) {
   let frame;
   try {
     getDb().transaction(() => {
-      const { tripId, bookingRows, dayRows } = writeTripFrame(userId, plan, dateOf);
+      const { tripId, bookingRows, dayRows } = writeTripFrame(userId, plan, searches, dateOf);
       const days = new Map(dayRows.map((row) => {
         const geo = getDayGeo(row.id);
         return [row.date, { id: row.id, day: standInDay({ date: row.date, city: geo.city, countryCode: geo.countryCode }) }];
@@ -402,17 +447,21 @@ function writeDayOrder(userId, dayId, places, bookings) {
 }
 
 /**
- * Saves a reviewed plan as a new trip: the trip, its bookings, and its places on their days, all or nothing.
+ * Saves a reviewed plan as a new trip: the trip, its bookings, its places on their days, and its places without a day as
+ * saved places (D-47-3), all or nothing.
  * body: {
  *   trip: { title, startDate, endDate, destinations: [{ city, countryCode }], travellers?, pace?, interestTags? },
  *   bookings: [a booking of the stored extraction, edited or not],
  *   days: [{ day, night: { city, countryCode } | null, places: [{ ref, name, title, type, time, note, city, photoQuery }] }],
+ *   undated: [a place as in `days`, with its `category`],
  * }
  * Every lookup comes first and is reported through onProgress({ done, total }); `signal` stops it between two of them, with
  * nothing written. The writes then share one transaction (F-47-2). An upload becomes one trip, so sending it again after a
  * lost answer returns that trip with `alreadySaved`.
- * Returns { tripId, alreadySaved, bookings: [{ bookingId, stopId, stopReason? }], stops: [{ ref, stopId, pinned }] };
- * stopReason is 'no_day_for_date' (outside the trip) or 'no_time' (the plan gives none, so there is nowhere to put it).
+ * Returns { tripId, alreadySaved, bookings: [{ bookingId, stopId, stopReason? }], stops: [{ ref, stopId, pinned }],
+ * saved: [{ ref, cityName, inTrip }] }; stopReason is 'no_day_for_date' (outside the trip) or 'no_time' (the plan gives
+ * none, so there is nowhere to put it); a saved place that is not inTrip is in a town the trip does not hold, so the trip's
+ * own list of saves leaves it out.
  */
 export async function savePlan(userId, artifactId, body, { onProgress = () => {}, signal } = {}) {
   const artifact = ownPlan(userId, artifactId);
@@ -421,7 +470,7 @@ export async function savePlan(userId, artifactId, body, { onProgress = () => {}
 
   const plan = reviewedPlan(artifact, body);
   const placeCount = plan.days.reduce((n, d) => n + d.places.length, 0);
-  if (placeCount === 0 && plan.bookings.length === 0) throw bad('There is nothing left in this plan to save.');
+  if (placeCount === 0 && plan.undated.length === 0 && plan.bookings.length === 0) throw bad('There is nothing left in this plan to save.');
   const dateOf = (day) => addDays(plan.trip.startDate, day - 1);
   const searches = placeSearches(plan);
   const { bookingRows, days, operations } = dryRun(userId, plan, searches, dateOf);
@@ -453,7 +502,7 @@ export async function savePlan(userId, artifactId, body, { onProgress = () => {}
     const already = savedTripOf(artifactId);
     if (already) return { tripId: already, alreadySaved: true };
 
-    const frame = writeTripFrame(userId, plan, dateOf);
+    const frame = writeTripFrame(userId, plan, searches, dateOf);
     const dayRowOf = new Map(frame.dayRows.map((row) => [row.date, row]));
     const dayOfStandIn = new Map([...days].map(([date, { id }]) => [id, dayRowOf.get(date)]));
 
@@ -504,6 +553,7 @@ export async function savePlan(userId, artifactId, body, { onProgress = () => {}
       alreadySaved: false,
       bookings,
       stops: createdStops.map(({ ref, stopId, pinned }) => ({ ref, stopId, pinned })),
+      saved: frame.saved,
     };
   })();
 
@@ -512,7 +562,7 @@ export async function savePlan(userId, artifactId, body, { onProgress = () => {}
     const files = new Set(plan.bookings.flatMap((b) => importFileRowsOf(b.detailsJson)).map((file) => artifactFileKey(file.id)));
     kickDocumentReads([...files]);
     prewarmTripScopes(getDb(), listTripScopes(result.tripId), { tripId: result.tripId, actor: userId });
-    console.log('[plan] saved trip=%s bookings=%d stops=%d', result.tripId, result.bookings.length, result.stops.length);
+    console.log('[plan] saved trip=%s bookings=%d stops=%d undated=%d', result.tripId, result.bookings.length, result.stops.length, result.saved.length);
   }
   return result;
 }
