@@ -471,7 +471,7 @@ Binding on Plan 45 (`docs/superpowers/plans/Implementation Plan 45 MCP Connector
 - **The address comes from `GET /api/integrations/setup`, not `/api/health`.** Health is public and never carried it; the panel's reader is signed in. The source is still `MCP_PUBLIC_URL`.
 - **`trips:write` covers the file a new booking was read from; `documents:write` is for a booking already saved.** That is what the tools have done since Plan 28. The words now say it; no scope changed.
 - **Claude Code's line uses `--scope user`,** or Trippy appears only in the folder where the line was typed. **Codex's step is a `config.toml` section with `http_headers`,** not an environment variable: it is the same on every system, and the command line and editor extension both read it.
-- **The screen says the Claude and ChatGPT apps connect by signing in, which Trippy does not offer yet.** It does not say they cannot use a token: on 2026-12-31 Anthropic's documentation says a custom connector can send a fixed `authorization` header on every plan. Not tried against Trippy. Plan 46's spike tries it first, because it may make sign-in unnecessary for Claude.
+- **The screen says the ChatGPT apps connect by signing in, which Trippy does not offer yet.** It said the same of the Claude app until the token connection was tried and worked (F-45-35, 2026-12-31); that app now has its own steps there.
 
 **Settled by the W3 build (2026-12-31).** Details the plan left open, not owner rulings:
 

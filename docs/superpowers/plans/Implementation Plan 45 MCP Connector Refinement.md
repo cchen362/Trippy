@@ -140,7 +140,7 @@ None open. Q-45-1 became D-45-7 (yes). Q-45-2 became D-45-8 (the owner asked for
 
 **Carried to Plan 46's spike, not decided here**
 - What each app requires to connect today, measured against the real apps. **The Claude app needs no sign-in (F-45-35, tried 2026-12-31):** it connects with a token. ChatGPT's apps are still to be measured.
-- How a signed-in caller owns a draft and an upload ticket (F-45-22).
+- How a signed-in caller owns a draft and an upload ticket (F-45-22). Since D-45-10 `token_id` also decides whose `idempotencyKey` it is, so a signed-in caller needs an identity that stays the same when its access token is renewed.
 - How a chat app with no shell sends a document (F-45-23).
 - Whether a chat app reads the second text block or the structured result (D-29-1).
 

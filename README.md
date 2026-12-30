@@ -52,7 +52,7 @@ Your own assistant can read your trips and, if you allow it, change them. Open *
 
 An assistant can read the plan, bookings, saved places, costs and what your booking documents say. It can add, change and delete bookings, create a trip or change its dates, rearrange the stops of a day, and attach the original screenshot or PDF. Every change starts as a preview in plain words, is saved all at once or not at all, and follows the same access rules as the app. The assistant does its own reading: Trippy makes no AI call for any of it.
 
-The setup steps, the three permissions and the limits are in [Connect an assistant to Trippy](docs/mcp.md). The Claude and ChatGPT apps connect by signing in, which Trippy does not offer yet.
+The setup steps, the three permissions and the limits are in [Connect an assistant to Trippy](docs/mcp.md). The ChatGPT apps connect by signing in, which Trippy does not offer yet.
 
 ## Yours, and Only Yours
 
