@@ -3,6 +3,35 @@ export const TOKEN_PLACEHOLDER = 'YOUR_TOKEN';
 // Plan 45 §2, rule 7 (D-45-9): the setup screen is a list of clients. One that signs in instead of pasting a token is one more entry here.
 export const CLIENTS = [
   {
+    id: 'claude-app',
+    name: 'Claude app',
+    steps: ({ address, token }) => [
+      {
+        text: 'Use your own Claude account for this. On a Team or Enterprise plan, everyone in it would share your token. On a computer, sign in to Claude in your browser and open this page.',
+        code: 'https://claude.ai/customize/connectors',
+        copyLabel: 'Copy link',
+      },
+      {
+        text: 'Choose Add, then Add custom connector. Paste this address and choose Continue.',
+        code: address,
+        copyLabel: 'Copy address',
+      },
+      {
+        // Claude puts "Bearer" in front itself here, so the token goes in alone.
+        text: 'Name it Trippy. Under Sign-in method choose API key and paste this token. Under Send as choose Authorization: Bearer, then choose Add.',
+        code: token,
+        copyLabel: 'Copy token',
+      },
+      {
+        text: 'Only if Claude shows Request headers instead: choose authorization, paste this as its value, then choose Add.',
+        code: `Bearer ${token}`,
+        copyLabel: 'Copy header value',
+      },
+      { text: 'Start a new chat and ask it to list your trips. Trippy is then in your other Claude apps too.' },
+      { text: 'Only when you replace an older token: remove Trippy from that page first, then start again from the second step.' },
+    ],
+  },
+  {
     id: 'claude-code',
     name: 'Claude Code',
     steps: ({ address, token }) => [

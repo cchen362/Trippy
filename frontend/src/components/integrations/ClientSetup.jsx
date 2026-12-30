@@ -59,7 +59,7 @@ export default function ClientSetup({ address, token }) {
         })}
       </div>
       <p className="font-body text-base mt-3" style={{ color: 'var(--cream-dim)' }}>
-        The Claude and ChatGPT apps connect by signing in, which Trippy does not offer yet.
+        The ChatGPT apps connect by signing in, which Trippy does not offer yet.
       </p>
     </div>
   );

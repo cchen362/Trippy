@@ -1,6 +1,6 @@
 # Connect an assistant to Trippy
 
-Trippy can be read, and with your permission changed, by an assistant you already use: Claude Code, Codex, or any tool that speaks MCP (the Model Context Protocol). The assistant reads your screenshots and emails itself. Trippy checks what it sends and stores it, and makes no AI call of its own for any of this.
+Trippy can be read, and with your permission changed, by an assistant you already use: the Claude app, Claude Code, Codex, or any tool that speaks MCP (the Model Context Protocol). The assistant reads your screenshots and emails itself. Trippy checks what it sends and stores it, and makes no AI call of its own for any of this.
 
 **Everything you need is on one screen: Account → Integrations.** It shows the server address, creates your token and gives each tool's setup steps with the address and token already filled in. This page says the same thing in one place, and what to expect afterwards.
 
@@ -11,11 +11,25 @@ Trippy can be read, and with your permission changed, by an assistant you alread
 3. Choose what it may do (see [The three permissions](#the-three-permissions)) and when it expires.
 4. Copy the token. Trippy shows it once and keeps only a fingerprint of it.
 
-A token is a password to your trips. Both Claude Code and Codex keep it as plain text in a file in your home folder, so create one only for a computer you trust, and never put it in a shared folder or a repository.
+A token is a password to your trips. Both Claude Code and Codex keep it as plain text in a file in your home folder, so create one only for a computer you trust, and never put it in a shared folder or a repository. The Claude app keeps it with your Claude account, on Anthropic's servers.
 
 ## 2. Set up your tool
 
 In the steps below, replace `YOUR_TOKEN` with your token and `YOUR_ADDRESS` with the address on the Integrations screen. For the hosted Trippy that is `https://trippy.zyroi.com/mcp`.
+
+### The Claude app
+
+Use your own Claude account. On a Team or Enterprise plan everyone in the organisation would share your token, and so your trips.
+
+1. On a computer, sign in to Claude in your browser and open `https://claude.ai/customize/connectors`.
+2. Choose **Add**, then **Add custom connector**. Paste `YOUR_ADDRESS` and choose **Continue**.
+3. Name it `Trippy`. Under **Sign-in method** choose **API key** and paste `YOUR_TOKEN` on its own. Under **Send as** choose **Authorization: Bearer**, which puts the word `Bearer` in front for you. Then choose **Add**.
+4. Only if Claude shows **Request headers** instead: choose `authorization`, enter `Bearer YOUR_TOKEN`, with the space, then choose **Add**.
+5. Start a new chat to use it. Trippy is then in your other Claude apps too.
+
+To swap in a new token, remove Trippy from that page first, then add it again: Claude cannot change the token of a connector it has saved.
+
+If the token can change trips, do not choose **Allow always** when Claude asks to apply a draft. That is the step that saves.
 
 ### Claude Code
 
@@ -56,7 +70,7 @@ To check a token without an assistant, the MCP Inspector lists what the server o
 npx @modelcontextprotocol/inspector --cli YOUR_ADDRESS --transport http --header "Authorization: Bearer YOUR_TOKEN" --method tools/list
 ```
 
-### The Claude and ChatGPT apps
+### The ChatGPT apps
 
 These connect by signing in, which Trippy does not offer yet. There are no steps for them here.
 

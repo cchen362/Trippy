@@ -48,7 +48,7 @@ The in-trip Co-Pilot is a second set of eyes, not an autopilot. It can search th
 
 ## Connect Your Own AI Tools
 
-Your own assistant can read your trips and, if you allow it, change them. Open **Account → Integrations**, create a token, and the same screen gives the setup steps for Claude Code, Codex or any other tool that speaks MCP, with the address already filled in. A token can be limited to reading, can expire, and can be revoked at any time.
+Your own assistant can read your trips and, if you allow it, change them. Open **Account → Integrations**, create a token, and the same screen gives the setup steps for the Claude app, Claude Code, Codex or any other tool that speaks MCP, with the address already filled in. A token can be limited to reading, can expire, and can be revoked at any time.
 
 An assistant can read the plan, bookings, saved places, costs and what your booking documents say. It can add, change and delete bookings, create a trip or change its dates, rearrange the stops of a day, and attach the original screenshot or PDF. Every change starts as a preview in plain words, is saved all at once or not at all, and follows the same access rules as the app. The assistant does its own reading: Trippy makes no AI call for any of it.
 
