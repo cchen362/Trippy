@@ -29,7 +29,7 @@ Use your own Claude account. On a Team or Enterprise plan everyone in the organi
 
 To swap in a new token, remove Trippy from that page first, then add it again: Claude cannot change the token of a connector it has saved.
 
-If the token can change trips, do not choose **Allow always** when Claude asks to apply a draft. That is the step that saves.
+If the token can change trips, look at the permission mode beside Claude's message box. In **Auto**, Claude can save without a permission prompt: when tried, it showed the change and asked in the chat first, but nothing forces it to. In a mode that does prompt, do not choose **Allow always** for applying a draft, the step that saves. For no risk at all, give the token **Read your trips** only.
 
 ### Claude Code
 
