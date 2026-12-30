@@ -178,6 +178,12 @@ None open. Q-45-1 became D-45-7 (yes). Q-45-2 became D-45-8 (the owner asked for
 - The exclusion tests change on purpose: `documentFactsPrivacy` keeps every other exclusion and gains the opt-in case; a new test holds that none of the three is in a default `get_trip`.
 - **Done when:** a default `get_trip` is byte-identical to today's; each section matches what the app shows for the same trip and viewer; a collaborator's token sees exactly what that collaborator sees in the app.
 
+**Read on 2026-12-30, before W2 starts**
+
+- **F-45-25.** `listSavedPlaces` returns one entry per place, not per save, and sends `savedId` only on the viewer's own saver (Plan 44's wire). A place saved only by a companion has no id to cite. For MCP each entry carries one `savedId`: the viewer's own save, else the first saver's. This gives nobody a way to remove another person's save: `removeSavedPlace` finds the viewer's own rows only, and MCP has no tool to un-save. The app's wire does not change.
+- **F-45-26.** Every amount in `expenses` is an integer in minor units (9000 is EUR 90.00; 9000 is JPY 9,000). An assistant given the bare number would misreport it. The `costs` section shows each amount through `formatMinor` (`utils/currency.js`), as `prepare_delete` does, and names a raw number `amountMinor` where it sends one.
+- **F-45-27.** `listTripFacts` lists only bookings whose document has been read, and returns `readsPending` and `readsHeld` beside them. `conditions` passes on both as counts, so "nothing found" cannot be mistaken for "not read yet".
+
 ### W3 — Words, instructions and annotations
 
 **Orchestrator:** Opus 5.6 at medium effort, coding it itself.
