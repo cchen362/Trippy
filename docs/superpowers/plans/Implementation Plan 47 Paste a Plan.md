@@ -1,6 +1,6 @@
 # Implementation Plan 47 — Paste a Plan
 
-**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 COMPLETE 2026-12-31, local, not deployed (§5, "W1 Part B result"); its live check on three plans passed. W2 COMPLETE 2026-12-31, local, not deployed (§5, "W2 result"). W3 not started.** The backend reads, checks and saves a pasted plan, its places without a day included; no screen offers it. A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-15 on 2026-12-31 (§3).
+**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 COMPLETE 2026-12-31, local, not deployed (§5, "W1 Part B result"); its live check on three plans passed. W2 COMPLETE 2026-12-31, local, not deployed (§5, "W2 result"). W3: the mockup is drawn (`docs/superpowers/mockups/plan47-paste-a-plan.html`) and waits for the owner's approval; no screen code is written.** The backend reads, checks and saves a pasted plan, its places without a day included; no screen offers it. A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-15 on 2026-12-31 (§3).
 
 **Origin.** The session that scoped sign-in for the connector (Plan 46, shelved by the owner 2026-12-31) ended on a different way to lower the barrier for a friend trying Trippy: plan the trip in the assistant they already use, copy the result, paste it into Trippy. No connection, no token.
 
@@ -118,7 +118,13 @@ W1 stamps D-47-12, D-47-13 and D-47-14 (`planRules.js`) and D-47-5 (`planImport.
 
 ## 4. Owner questions
 
-None open. Q-47-6 was answered on 2026-12-31 and is D-47-15. Q-47-5 was answered on 2026-12-31 and is D-47-14. Q-47-4 was answered on 2026-12-31 and is D-47-13. Q-47-3 was answered on 2026-12-31 and is D-47-12. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
+**Open, asked with the W3 mockup (2026-12-31):**
+
+- **Q-47-7. A small map for each day in the review.** A wrong pin (F-47-27) shows only beside the day's other pins. It needs a small server change: `/:id/pins` answers only `pinned` or `no_pin` and a name, so each pin also has to carry its display position and the answer its map tiles. Recommended: yes.
+- **Q-47-8. Interests, travellers and pace move to the end of the review,** below the plan. Recommended: yes.
+- **Q-47-9. "Saved for later" shows no pin state,** because a saved place gets its pin only when a day takes it. `/:id/pins` then stays days-only. Recommended: yes.
+
+Q-47-6 was answered on 2026-12-31 and is D-47-15. Q-47-5 was answered on 2026-12-31 and is D-47-14. Q-47-4 was answered on 2026-12-31 and is D-47-13. Q-47-3 was answered on 2026-12-31 and is D-47-12. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
 
 ---
 
