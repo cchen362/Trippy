@@ -1,6 +1,6 @@
 # Implementation Plan 47 — Paste a Plan
 
-**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 COMPLETE 2026-12-31, local, not deployed (§5, "W1 Part B result"); its live check on three plans passed. W2 COMPLETE 2026-12-31, local, not deployed (§5, "W2 result"). W3: the first mockup, one long review, was turned down; the second, in four steps (D-47-19), is drawn (`docs/superpowers/mockups/plan47-paste-a-plan.html`) and waits for the owner's approval; no screen code is written.** The backend reads, checks and saves a pasted plan, its places without a day included; no screen offers it. A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-15 on 2026-12-31 (§3).
+**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 COMPLETE 2026-12-31, local, not deployed (§5, "W1 Part B result"); its live check on three plans passed. W2 COMPLETE 2026-12-31, local, not deployed (§5, "W2 result").** **W3 COMPLETE 2026-12-31, local, not deployed (§5, "W3 result"): New Trip reads a pasted plan, walks through it in four steps and saves it. Next: W4 (Word and Excel) or W6 (deploy).** A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-21 on 2026-12-31 (§3).
 
 **Origin.** The session that scoped sign-in for the connector (Plan 46, shelved by the owner 2026-12-31) ended on a different way to lower the barrier for a friend trying Trippy: plan the trip in the assistant they already use, copy the result, paste it into Trippy. No connection, no token.
 
@@ -115,19 +115,16 @@ The screen's layout is not designed here. W3 starts with a mockup the owner appr
 - **D-47-17: interests, travellers and pace come last in the review** (was Q-47-8).
 - **D-47-18: "Saved for later" shows no pin state** (was Q-47-9), because a saved place gets its pin only when a day takes it. `/:id/pins` stays days-only.
 - **D-47-19: the review is split into steps, never one long scroll.** The first mockup put everything on one sheet and the owner turned it down: "basically a trip dump, in a nicer interface". The trip and its bookings come first, then the days with a day picker, so nobody has to scroll through a 7 to 10 day trip, and how you travel comes last.
+- **D-47-20: the days step shows one day at a time,** with its map open, day pills and a row that leads to the next day (was Q-47-10). All days in one scroll was drawn beside it and not chosen.
+- **D-47-21: the first step offers "Save it now",** for someone who trusts the plan (was Q-47-11). It shows whenever nothing blocks the save.
 
-W1 stamps D-47-12, D-47-13 and D-47-14 (`planRules.js`) and D-47-5 (`planImport.js`), W2 stamped D-47-3 (`savedPlaces.js`, `planImport.js`) and added the Plan 44 amendment to `docs/DECISIONS.md`, and W3 stamps D-47-2 and D-47-15 on its review screen.
+W1 stamps D-47-12, D-47-13 and D-47-14 (`planRules.js`) and D-47-5 (`planImport.js`), W2 stamped D-47-3 (`savedPlaces.js`, `planImport.js`) and added the Plan 44 amendment to `docs/DECISIONS.md`, and W3 stamped D-47-2, D-47-15 to D-47-21 (`utils/planReview.js`, `components/planReview/`, `planImport.js`).
 
 ---
 
 ## 4. Owner questions
 
-**Open, asked with the W3 mockup (2026-12-31):**
-
-- **Q-47-10. How the days step moves.** A: one day at a time, its map open, with the day pills and a row that leads to the next day. B: all days in one scroll under a day picker that stays on screen, maps closed. Both are drawn. Recommended: A.
-- **Q-47-11. "Save it now" on the first step,** for someone who trusts the plan and does not want to walk through it. Recommended: yes.
-
-Q-47-7, Q-47-8 and Q-47-9 were answered on 2026-12-31 and are D-47-16, D-47-17 and D-47-18. Q-47-6 was answered on 2026-12-31 and is D-47-15. Q-47-5 was answered on 2026-12-31 and is D-47-14. Q-47-4 was answered on 2026-12-31 and is D-47-13. Q-47-3 was answered on 2026-12-31 and is D-47-12. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
+None open. Q-47-10 and Q-47-11 were answered on 2026-12-31 with the approval of the mockup and are D-47-20 and D-47-21. Q-47-7, Q-47-8 and Q-47-9 were answered on 2026-12-31 and are D-47-16, D-47-17 and D-47-18. Q-47-6 was answered on 2026-12-31 and is D-47-15. Q-47-5 was answered on 2026-12-31 and is D-47-14. Q-47-4 was answered on 2026-12-31 and is D-47-13. Q-47-3 was answered on 2026-12-31 and is D-47-12. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
 
 ---
 
@@ -393,6 +390,28 @@ A save cut off between lookups left no trip, day, booking or stop behind, on all
 - The pause-date line reads the plan's bookings and destinations (F-47-13).
 
 **Verification:** in a real browser at 375px and desktop, on a scratch server: paste the Lisbon plan, the no-dates plan and the list of places; remove an item; edit the assumed stay; save; open the trip and check Plan, Logistics and Saved. A screenshot and a PDF through the same path. The paused state.
+
+#### W3 result (2026-12-31): the review screen
+
+**What it is, in plain words.** New Trip now takes a whole plan. You paste it, wait a few seconds, and walk through four short steps: the trip and its dates, what is booked, your days one at a time with a small map each, and how you travel. "Save it now" on the first step skips the walk. "Start from scratch" is the form as before. The approved mockup is `docs/superpowers/mockups/plan47-paste-a-plan.html`.
+
+**How it is built.** `NewTripModal.jsx` holds the state (paste, reading, review, saving, or the from-scratch form). `utils/planReview.js` holds every rule of the review and no React; its `layBooking` mirrors the backend's and a test holds them equal. `components/planReview/` draws the steps, `hooks/usePlanPins.js` runs the map check and `services/planApi.js` reads the three streams. The day map is loaded on its own, so Leaflet stays out of the Trips Home bundle. New Trip no longer uses the booking import, so its two-request save (trip first, bookings after, a banner in Logistics when the second failed) is gone; the import in Logistics is unchanged.
+
+**Three changes to the backend, all in `planImport.js`:**
+
+- `/:id/pins` first sends a `maps` event, the map settings of each day that has places, and every `pin` carries its `position` as that day's map draws it (D-47-16).
+- A stored booking keeps only the dates the plan states. It used to be stored with its day numbers already turned into dates, and then moving the trip's first day would have left those bookings behind. The review and the save each work the dates out from the first day.
+- A destination picked in the review keeps its `kind`, `placeId` and `bounds`, as in the trip form.
+
+**What the check found and what was fixed:**
+
+- **F-47-33. Day maps were kept by day number.** "Start the trip on …" numbers the days anew, so a day would have been drawn with another day's map, or none. They are kept by place.
+- **F-47-34. On a phone, the reason a paste was not read lay under the paste box, out of sight.** It now stands above the buttons.
+- **F-47-35. A plan's last day shows the town the plan ends in during the review, and the town the flight home lands in once saved** (Porto, then Zurich). That is the geography ladder's layer 3, as on every trip. Not changed.
+
+**Verified.** Frontend 1,209 tests in 105 files, backend 2,134 tests, build. In a real browser at 375px and 1280px, against a scratch backend that replays recorded or invented answers and does real map lookups: a nine-day plan in three towns, the no-dates plan and the bare list, two screenshots and a PDF; a booking and a place removed; the assumed stay edited; a stopped save (nothing written after 20 s), a dropped save repeated; a trip made too short; bookings outside its dates; a mainland-China plan on its own map with the AI pause line; the paused state; a failed read and a text that is no plan. Plan, Logistics and Saved held what the review showed.
+
+**Not verified.** A real model read through the new screen (the answers were replayed; W1 checked the reader itself on three plans). Photos (the scratch server has no Unsplash key). A real iPhone, its keyboard and its date fields.
 
 ### W4 — Word and Excel
 

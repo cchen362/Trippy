@@ -1,12 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useMemo, useState } from 'react';
 import AddBookingModal from '../components/logistics/AddBookingModal.jsx';
 import FlightBookingCard from '../components/logistics/FlightBookingCard.jsx';
 import TrainBookingCard from '../components/logistics/TrainBookingCard.jsx';
 import HotelBookingCard from '../components/logistics/HotelBookingCard.jsx';
 import OtherBookingCard from '../components/logistics/OtherBookingCard.jsx';
 import CaptureFlow from '../components/import/CaptureFlow.jsx';
-import ErrorBanner from '../components/common/ErrorBanner.jsx';
 import BookingSheetHost from '../components/logistics/BookingSheetHost.jsx';
 import JourneyCard from '../components/logistics/JourneyCard.jsx';
 import { sectionEntries } from '../components/logistics/sectionEntries.js';
@@ -62,19 +60,8 @@ export default function LogisticsTab() {
   const [addOpen, setAddOpen] = useState(false);
   const [captureOpen, setCaptureOpen] = useState(false);
   const [selectedBooking, setSelectedBooking] = useState(null);
-  const location = useLocation();
-  const navigate = useNavigate();
-  const [importBanner, setImportBanner] = useState(location.state?.bannerMessage || null);
 
   const defaultCurrency = currencyForCountry(activeDay?.resolvedCountry) || expensesState.summaryCurrency || 'SGD';
-
-  // Clear the navigation-state flag once read so a page refresh or revisit doesn't
-  // resurface the same one-time import-failure message.
-  useEffect(() => {
-    if (location.state?.bannerMessage) {
-      navigate(location.pathname, { replace: true, state: null });
-    }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const grouped = useMemo(() => groupBookings(bookings), [bookings]);
   const bookingsById = useMemo(() => Object.fromEntries(bookings.map((b) => [b.id, b])), [bookings]);
@@ -98,7 +85,6 @@ export default function LogisticsTab() {
 
   return (
     <div className="space-y-8">
-      <ErrorBanner message={importBanner} onDismiss={() => setImportBanner(null)} />
 
       {/* Header */}
       <section className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">

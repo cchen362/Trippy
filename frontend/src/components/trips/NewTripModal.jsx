@@ -1,14 +1,29 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import InterestTagPicker from './InterestTagPicker';
 import DestinationChipPicker from './DestinationChipPicker';
 import CaptureInput from '../import/CaptureInput.jsx';
 import ImportPaused from '../import/ImportPaused.jsx';
 import AiPauseLine from '../ai/AiPauseLine.jsx';
+import AddBookingModal from '../logistics/AddBookingModal.jsx';
+import LeaveBox from '../planReview/LeaveBox.jsx';
+import PlanReading from '../planReview/PlanReading.jsx';
+import PlanSaving from '../planReview/PlanSaving.jsx';
+import ReviewFooter from '../planReview/ReviewFooter.jsx';
+import StepBookings from '../planReview/StepBookings.jsx';
+import StepDays from '../planReview/StepDays.jsx';
+import StepRoute from '../planReview/StepRoute.jsx';
+import StepTrip from '../planReview/StepTrip.jsx';
+import StepYou from '../planReview/StepYou.jsx';
 import { useAiStatus } from '../../context/AiStatusContext.jsx';
 import { useAiPausePreview } from '../../hooks/useAiPausePreview.js';
+import { usePlanPins } from '../../hooks/usePlanPins.js';
 import ModalShell from '../shell/ModalShell.jsx';
-import { importApi, fileToInput, textToInput, MAX_INPUTS } from '../../services/importApi.js';
-import { toBookingConfirmPayload } from '../../services/bookingPayload.js';
+import { fileToInput, textToInput, MAX_INPUTS } from '../../services/importApi.js';
+import { bookingsApi } from '../../services/bookingsApi.js';
+import { planApi } from '../../services/planApi.js';
+import {
+  blockReason, draftOf, keptBookings, laidBooking, mergeBookingEdit, nothingToSave, openingLine, pinsBody, saveBody, stepsOf,
+} from '../../utils/planReview.js';
 
 const EMPTY_FORM = {
   title: '',
@@ -19,51 +34,23 @@ const EMPTY_FORM = {
   pace: 'moderate',
 };
 
-const TRANSIT_TYPES = ['flight', 'train', 'bus'];
-
 const FORM_ID = 'new-trip-form';
 
-// Chips = unique {city, country} pairs in chronological booking order; dates = the
-// span across every extracted booking; title = "{firstCity} {Month YYYY}".
-// destinations/destinationCountries are independent arrays on the trip record, not a
-// 1:1 pairing — chips just happen to carry both fields together here.
-function deriveTripPrefill(extraction) {
-  const bookings = extraction.bookings || [];
-  const sorted = [...bookings].sort((a, b) => (a.startDatetime || '').localeCompare(b.startDatetime || ''));
+const READ_FAILED = 'Trippy could not read that plan. Your text is still here. Try again.';
+const DROPPED = 'The connection dropped. Save again: it never makes a second trip.';
+const SAVE_FAILED = 'The trip could not be saved, and nothing was left half done.';
+const NO_CHIPS = [];
 
-  const chips = [];
-  const seen = new Set();
-  for (const booking of sorted) {
-    const details = booking.detailsJson || {};
-    const candidates = TRANSIT_TYPES.includes(booking.type)
-      ? [
-          { city: details.originCity, country: details.originCountryCode },
-          { city: details.destinationCity, country: details.destinationCountryCode },
-        ]
-      : [{ city: details.city, country: details.countryCode || null }];
-    for (const { city, country } of candidates) {
-      if (!city || seen.has(city)) continue;
-      seen.add(city);
-      chips.push({ city, country: country || null });
-    }
-  }
+// What the reading screen shows of the upload: the pasted words, else the file names.
+const excerptOf = (pastedText, inputs) => pastedText.trim() || inputs.map((input) => input.filename).join('\n');
 
-  const allDates = bookings.flatMap((b) => [b.startDatetime, b.endDatetime]).filter(Boolean);
-  const startDate = allDates.length ? allDates.reduce((min, d) => (d < min ? d : min)).slice(0, 10) : '';
-  const endDate = allDates.length ? allDates.reduce((max, d) => (d > max ? d : max)).slice(0, 10) : '';
-
-  let suggestedTitle = '';
-  if (chips[0]?.city && startDate) {
-    const monthYear = new Date(`${startDate}T00:00:00`).toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-    suggestedTitle = `${chips[0].city} ${monthYear}`;
-  }
-
-  return { chips, startDate, endDate, suggestedTitle };
-}
-
-export default function NewTripModal({ open, onClose, onSubmit, saving, lookupCities }) {
+/**
+ * New Trip: paste a plan, wait while it is read, walk through the review and save it in one go (Plan 47), or start from
+ * scratch. phase: 'capture' | 'reading' | 'review' | 'saving' | 'details' (the from-scratch form, which calls onSubmit).
+ */
+export default function NewTripModal({ open, onClose, onSubmit, onSaved, saving, lookupCities }) {
   const { off, reportRefusal } = useAiStatus();
-  const [phase, setPhase] = useState('capture'); // 'capture' | 'details'
+  const [phase, setPhase] = useState('capture');
   const [form, setForm] = useState(EMPTY_FORM);
   const [destinationChips, setDestinationChips] = useState([]);
   const [error, setError] = useState(null);
@@ -71,40 +58,50 @@ export default function NewTripModal({ open, onClose, onSubmit, saving, lookupCi
   const [inputs, setInputs] = useState([]);
   const [pastedText, setPastedText] = useState('');
   const [inputError, setInputError] = useState(null);
-  const [extracting, setExtracting] = useState(false);
-  const [emptySummary, setEmptySummary] = useState(null);
-  const [captureResult, setCaptureResult] = useState(null); // { artifactId, bookings }
+  const [notAPlan, setNotAPlan] = useState(null);
+  const [readProgress, setReadProgress] = useState(null);
 
+  const [plan, setPlan] = useState(null); // { artifactId, extraction }
+  const [draft, setDraft] = useState(null);
+  const [step, setStep] = useState('trip');
+  const [day, setDay] = useState(null);
+  const [leaving, setLeaving] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [saveProgress, setSaveProgress] = useState(null);
+  const [saveError, setSaveError] = useState(null);
+  const requestRef = useRef(null); // the read or save under way
+  const bodyRef = useRef(null);
+
+  const isDetails = phase === 'details';
+  const isReview = phase === 'review' && Boolean(draft);
+  const isSaving = phase === 'saving';
+
+  const reviewBookings = useMemo(
+    () => (draft ? keptBookings(draft) : undefined),
+    [draft?.bookings, draft?.removed, draft?.startDate],
+  );
   // D-43-15 (Plan 43): creating the trip can pause AI at once, so the form says so first.
   const aiWindows = useAiPausePreview({
-    active: open && phase === 'details',
-    startDate: form.startDate,
-    endDate: form.endDate,
-    chips: destinationChips,
-    bookings: captureResult?.bookings,
+    active: open && (isDetails || isReview),
+    startDate: isReview ? draft.startDate : form.startDate,
+    endDate: isReview ? draft.endDate : form.endDate,
+    chips: isReview ? draft.chips : isDetails ? destinationChips : NO_CHIPS,
+    bookings: isReview ? reviewBookings : undefined,
   });
+
+  const readPlanBody = useMemo(() => (plan ? pinsBody(plan.extraction) : null), [plan]);
+  const check = usePlanPins({ artifactId: plan?.artifactId ?? null, body: readPlanBody, active: open && isReview });
+  const opening = useMemo(() => (plan ? openingLine(plan.extraction) : ''), [plan]);
+
+  // The form resets itself when the booking it was given changes, so it must be the same object between renders.
+  const editing = useMemo(() => {
+    const entry = draft?.bookings.find((b) => b.id === editingId);
+    return entry ? laidBooking(draft, entry) : null;
+  }, [editingId, draft?.bookings, draft?.startDate]);
 
   const canSubmit = useMemo(() => (
     form.title && form.startDate && form.endDate && destinationChips.length > 0
   ), [form, destinationChips]);
-
-  // ModalShell keeps the parent mounted while closed (unlike the old early-return-null
-  // panel, which unmounted and therefore always remounted with fresh state). Reset every
-  // field whenever the modal transitions to open so a stale capture/details session never
-  // leaks into the next one.
-  useEffect(() => {
-    if (!open) return;
-    setPhase('capture');
-    setForm(EMPTY_FORM);
-    setDestinationChips([]);
-    setError(null);
-    setInputs([]);
-    setPastedText('');
-    setInputError(null);
-    setExtracting(false);
-    setEmptySummary(null);
-    setCaptureResult(null);
-  }, [open]);
 
   const resetAll = () => {
     setPhase('capture');
@@ -114,12 +111,33 @@ export default function NewTripModal({ open, onClose, onSubmit, saving, lookupCi
     setInputs([]);
     setPastedText('');
     setInputError(null);
-    setExtracting(false);
-    setEmptySummary(null);
-    setCaptureResult(null);
+    setNotAPlan(null);
+    setReadProgress(null);
+    setPlan(null);
+    setDraft(null);
+    setStep('trip');
+    setDay(null);
+    setLeaving(false);
+    setEditingId(null);
+    setSaveProgress(null);
+    setSaveError(null);
   };
 
+  // ModalShell keeps the parent mounted while closed, so every field is reset whenever the modal opens. Whatever is
+  // still being read or saved is dropped with it.
+  useEffect(() => {
+    if (!open) return undefined;
+    resetAll();
+    return () => requestRef.current?.abort();
+  }, [open]);
+
+  // A new step, day or question starts at its top.
+  useEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, [phase, step, day, leaving]);
+
   const handleClose = () => {
+    requestRef.current?.abort();
     resetAll();
     onClose();
   };
@@ -147,9 +165,9 @@ export default function NewTripModal({ open, onClose, onSubmit, saving, lookupCi
     setInputs((current) => current.filter((input) => input.localId !== localId));
   };
 
-  const handleExtract = async () => {
+  const handleRead = async () => {
     setInputError(null);
-    setEmptySummary(null);
+    setNotAPlan(null);
 
     let textInput = null;
     try {
@@ -162,41 +180,58 @@ export default function NewTripModal({ open, onClose, onSubmit, saving, lookupCi
       ...inputs.map(({ kind, mediaType, filename, content }) => ({ kind, mediaType, filename, content })),
       ...(textInput ? [textInput] : []),
     ];
-    if (allInputs.length === 0) {
-      setInputError('Add at least one screenshot, PDF, or pasted text.');
-      return;
-    }
+    if (allInputs.length === 0) return;
 
-    setExtracting(true);
+    const controller = new AbortController();
+    requestRef.current = controller;
+    setReadProgress(null);
+    setPhase('reading');
     try {
-      const { artifact, extraction } = await importApi.createArtifact({ tripId: null, inputs: allInputs });
-      if (!extraction.isTravelRelated || extraction.bookings.length === 0) {
-        setEmptySummary(extraction.summary || "We couldn't find any bookings in that.");
+      const { artifact, extraction } = await planApi.read(allInputs, { onProgress: setReadProgress, signal: controller.signal });
+      if (controller.signal.aborted) return;
+      if (extraction.plan.kind !== 'plan') {
+        setNotAPlan(`${extraction.summary} Check what you pasted, or start from scratch.`);
+        setPhase('capture');
         return;
       }
-      const prefill = deriveTripPrefill(extraction);
-      setForm((current) => ({
-        ...current,
-        title: prefill.suggestedTitle || current.title,
-        startDate: prefill.startDate || current.startDate,
-        endDate: prefill.endDate || current.endDate,
-      }));
-      setDestinationChips(
-        prefill.chips.map(({ city, country }) => ({
-          label: city,
-          countryCode: country ?? null,
-          kind: null,
-          placeId: null,
-          bounds: null,
-        }))
-      );
-      setCaptureResult({ artifactId: artifact.id, bookings: extraction.bookings });
-      setPhase('details');
+      setPlan({ artifactId: artifact.id, extraction });
+      setDraft(draftOf(extraction));
+      setStep('trip');
+      setDay(null);
+      setPhase('review');
     } catch (err) {
-      if (!reportRefusal(err)) setInputError(err.message);
-    } finally {
-      setExtracting(false);
+      if (controller.signal.aborted) return;
+      setPhase('capture');
+      if (reportRefusal(err)) return;
+      console.error('[plan] read failed:', err?.message || err);
+      setInputError(err.status === 400 && err.message ? err.message : READ_FAILED);
     }
+  };
+
+  const handleSave = async () => {
+    const controller = new AbortController();
+    requestRef.current = controller;
+    setSaveProgress(null);
+    setSaveError(null);
+    setLeaving(false);
+    setPhase('saving');
+    try {
+      const { tripId } = await planApi.save(plan.artifactId, saveBody(draft), { onProgress: setSaveProgress, signal: controller.signal });
+      if (controller.signal.aborted) return;
+      onSaved(tripId);
+    } catch (err) {
+      if (controller.signal.aborted) return;
+      console.error('[plan] save failed:', err?.message || err);
+      setStep('you');
+      setPhase('review');
+      if (!reportRefusal(err)) setSaveError(err.code === 'NETWORK_ERROR' ? DROPPED : err.message || SAVE_FAILED);
+    }
+  };
+
+  // Aborting the request stops the save with nothing written.
+  const stopSave = () => {
+    requestRef.current?.abort();
+    setPhase('review');
   };
 
   const handleSubmit = async (event) => {
@@ -212,10 +247,6 @@ export default function NewTripModal({ open, onClose, onSubmit, saving, lookupCi
         bounds: chip.bounds || null,
       })),
     };
-    if (captureResult) {
-      payload.captureArtifactId = captureResult.artifactId;
-      payload.captureBookings = captureResult.bookings.map(toBookingConfirmPayload);
-    }
     try {
       await onSubmit(payload);
       resetAll();
@@ -224,11 +255,30 @@ export default function NewTripModal({ open, onClose, onSubmit, saving, lookupCi
     }
   };
 
-  const isDetails = phase === 'details';
-  // D-43-10 (Plan 43): no paste box and no Extract while AI is off.
-  const paused = off && !isDetails;
+  // D-43-10 (Plan 43): no paste box and no reading while AI is off. A review already open goes on: saving makes no
+  // model call (D-47-6, Plan 47).
+  const paused = off && phase === 'capture';
 
-  const footer = isDetails ? (
+  const steps = draft ? stepsOf(draft) : [];
+  const at = Math.max(steps.findIndex((s) => s.key === step), 0);
+  const current = steps[at];
+  const reason = draft ? blockReason(draft) : '';
+  const empty = draft ? nothingToSave(draft) : true;
+
+  const goTo = (key) => {
+    setStep(key);
+    setLeaving(false);
+  };
+
+  let headline = paused ? 'Imports are paused.' : 'Dump your travel chaos here.';
+  if (isDetails) headline = 'Sketch the journey.';
+  if (phase === 'reading') headline = 'Reading your plan.';
+  if (isSaving) headline = 'Saving your trip.';
+  if (isReview) headline = current.headline;
+
+  let footer = null;
+  if (isDetails) {
+    footer = (
     <div className="flex items-center justify-between gap-3">
       <button
         type="button"
@@ -258,70 +308,105 @@ export default function NewTripModal({ open, onClose, onSubmit, saving, lookupCi
         </button>
       </div>
     </div>
-  ) : (
-    <div className="flex justify-end gap-3">
-      <button
-        type="button"
-        onClick={() => setPhase('details')}
-        className="px-4 py-3 rounded-xl font-mono text-xs tracking-[0.22em] uppercase border min-h-[44px]"
-        style={{ color: 'var(--cream-dim)', borderColor: 'var(--ink-border)' }}
-      >
-        Skip — start from scratch
-      </button>
-      {!paused && (
-        <button
-          type="button"
-          onClick={handleExtract}
-          disabled={totalInputCount === 0 || extracting}
-          className="px-5 py-3 rounded-xl font-mono text-xs tracking-[0.22em] uppercase inline-flex items-center justify-center gap-2"
-          style={{ background: 'var(--gold)', color: 'var(--ink-deep)', opacity: totalInputCount === 0 || extracting ? 0.6 : 1 }}
-        >
-          {extracting && (
-            <span className="modal-loading-dots">
-              <span />
-              <span />
-              <span />
-            </span>
+    );
+  } else if (phase === 'capture') {
+    // What went wrong stands above the buttons: under the paste box it would be out of sight on a phone.
+    footer = (
+      <>
+        {!paused && notAPlan && <p className="plan-walk-count" role="status">{notAPlan}</p>}
+        {!paused && inputError && <p className="plan-walk-count is-bad" role="alert">{inputError}</p>}
+        <div className={`flex items-center gap-3 ${paused ? 'justify-end' : 'justify-between'}`}>
+          <button type="button" onClick={() => setPhase('details')} className={paused ? 'plan-walk-btn' : 'plan-walk-btn is-bare'}>
+            {paused ? 'Skip — start from scratch' : 'Start from scratch'}
+          </button>
+          {!paused && (
+            <button type="button" onClick={handleRead} disabled={totalInputCount === 0} className="plan-walk-btn is-gold">Read it</button>
           )}
-          {extracting ? 'Reading...' : 'Extract'}
-        </button>
-      )}
-    </div>
-  );
+        </div>
+      </>
+    );
+  } else if (isSaving) {
+    footer = (
+      <div className="flex items-center justify-between gap-3">
+        <button type="button" onClick={stopSave} className="plan-walk-btn is-bare">Stop</button>
+        <span className="plan-walk-count" style={{ margin: 0 }}>Nothing is saved until it is done</span>
+      </div>
+    );
+  } else if (isReview) {
+    footer = (
+      <ReviewFooter
+        reason={reason}
+        empty={empty}
+        saveError={saveError}
+        next={steps[at + 1]?.next}
+        onBack={() => (at === 0 ? setLeaving(true) : goTo(steps[at - 1].key))}
+        onNext={() => goTo(steps[at + 1].key)}
+        onSave={handleSave}
+      />
+    );
+  }
+
+  let onRequestClose = handleClose;
+  if (isSaving) onRequestClose = stopSave;
+  if (isReview) onRequestClose = () => setLeaving(true);
 
   return (
-    <ModalShell
-      open={open}
-      onRequestClose={handleClose}
-      eyebrow="New Trip"
-      headline={isDetails ? 'Sketch the journey.' : paused ? 'Imports are paused.' : 'Dump your travel chaos here.'}
-      maxWidth="2xl"
-      footer={footer}
-    >
-      {paused && (
-        <div className="pb-5 sm:pb-7">
-          <ImportPaused />
-        </div>
-      )}
+    <>
+      <ModalShell
+        open={open}
+        onRequestClose={onRequestClose}
+        eyebrow="New Trip"
+        headline={headline}
+        subheader={isReview ? <StepRoute steps={steps} current={current.key} blocked={Boolean(reason)} onSelect={goTo} /> : null}
+        tall={isReview}
+        bodyRef={bodyRef}
+        maxWidth={isReview ? '3xl' : '2xl'}
+        footer={footer}
+      >
+        {paused && (
+          <div className="pb-5 sm:pb-7">
+            <ImportPaused />
+          </div>
+        )}
 
-      {!isDetails && !paused && (
-        <div className="pb-5 sm:pb-7">
-          <CaptureInput
-            inputs={inputs}
-            pastedText={pastedText}
-            onPastedTextChange={setPastedText}
-            onAddFiles={handleAddFiles}
-            onRemoveInput={handleRemoveInput}
-            error={inputError}
-          />
+        {phase === 'capture' && !paused && (
+          <div className="pb-5 sm:pb-7">
+            <CaptureInput
+              inputs={inputs}
+              pastedText={pastedText}
+              onPastedTextChange={setPastedText}
+              onAddFiles={handleAddFiles}
+              onRemoveInput={handleRemoveInput}
+              intro="A whole plan from another assistant or your own notes, or a single confirmation. Trippy sorts out the days, the bookings and the places."
+              rows={7}
+              placeholder="Day 1: land in Lisbon, check in, walk down to the river…"
+              dropHint="screenshot or PDF"
+              countWhenEmpty={false}
+            />
+          </div>
+        )}
 
-          {emptySummary && (
-            <p className="mt-3 font-body text-base" style={{ color: 'var(--cream-dim)' }}>
-              {emptySummary}
-            </p>
-          )}
-        </div>
-      )}
+        {phase === 'reading' && <PlanReading excerpt={excerptOf(pastedText, inputs)} progress={readProgress} />}
+        {isSaving && <PlanSaving progress={saveProgress} />}
+
+        {isReview && (
+          <div className="pb-4">
+            {leaving && <LeaveBox onStay={() => setLeaving(false)} onLeave={handleClose} />}
+            {current.key === 'trip' && (
+              <StepTrip
+                draft={draft}
+                onChange={setDraft}
+                opening={opening}
+                aiWindows={aiWindows}
+                lookupCities={lookupCities}
+                onSaveNow={!reason && !empty ? handleSave : null}
+              />
+            )}
+            {current.key === 'booked' && <StepBookings draft={draft} onChange={setDraft} onEdit={setEditingId} />}
+            {current.key === 'days' && <StepDays draft={draft} day={day} check={check} onSelectDay={setDay} onChange={setDraft} />}
+            {current.key === 'you' && <StepYou draft={draft} onChange={setDraft} />}
+          </div>
+        )}
 
       {isDetails && (
         <form id={FORM_ID} onSubmit={handleSubmit} className="pb-5 sm:pb-7">
@@ -398,6 +483,23 @@ export default function NewTripModal({ open, onClose, onSubmit, saving, lookupCi
           {error && <p className="mt-4 font-mono text-xs" style={{ color: '#e05a5a' }}>{error}</p>}
         </form>
       )}
-    </ModalShell>
+      </ModalShell>
+
+      {open && editing && (
+        <AddBookingModal
+          key={editingId}
+          open
+          onClose={() => setEditingId(null)}
+          onSubmit={async (formData) => setDraft((d) => mergeBookingEdit(d, editingId, formData))}
+          saving={false}
+          lookupHotels={bookingsApi.lookupHotels}
+          lookupHotelDetails={bookingsApi.lookupHotelDetails}
+          lookupFlight={bookingsApi.lookupFlight}
+          lookupCities={bookingsApi.lookupCities}
+          booking={editing}
+          mode="draft"
+        />
+      )}
+    </>
   );
 }

@@ -9,7 +9,7 @@ function statusLabel(stop) {
   return 'Resolved';
 }
 
-function buildStopIcon(stop) {
+export function buildStopIcon(stop) {
   const estimated = stop.isEstimated || stop.locationStatus === 'estimated';
   const fill = estimated ? 'rgba(201,168,76,0.72)' : '#c9a84c';
   const ring = estimated

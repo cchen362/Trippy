@@ -139,13 +139,20 @@ describe('reading an upload', () => {
     expect(flight.assumptions).toEqual([expect.stringContaining('"TAP Air"')]);
   });
 
-  it('says that a journey without a time will not be on a day', async () => {
+  it('keeps the dates a plan states apart from those that follow from its day numbers, so moving the trip moves only the latter', async () => {
     const halves = lisbonHalves();
-    halves.bookings.result.bookings = [planBooking({ type: 'ferry', title: 'Ferry', confirmationRef: 'DEMO03', startDay: '2', details: {} })];
-    sdk.stream.mockImplementation(planStream(halves));
-    const [ferry] = (await upload()).last.extraction.bookings;
-    expect(ferry.startDatetime).toBeNull();
-    expect(ferry.assumptions).toEqual([expect.stringContaining('no departure time for day 2')]);
+    halves.bookings.result.bookings = [
+      halves.bookings.result.bookings[0],
+      planBooking({ type: 'train', title: 'Train to Porto', startDay: '3', endDay: '3', startTime: '13:09', details: { originCity: 'Lisbon', destinationCity: 'Porto' } }),
+    ];
+    const { id, review } = await pasted(halves);
+    expect(review.bookings.map((b) => b.startDatetime)).toEqual(['2099-05-12T08:20:00', null]);
+    expect(review.bookings[1].plan).toMatchObject({ startDay: 3, startTime: '13:09' });
+
+    const { last } = await save(id, { ...review, trip: { ...review.trip, startDate: '2099-05-11' } });
+    expect(getTripDetail(last.tripId, user.id).bookings.map((b) => [b.title, b.startDatetime])).toEqual([
+      ['TP 1359', '2099-05-12T08:20:00'], ['Train to Porto', '2099-05-13T13:09:00'],
+    ]);
   });
 
   it('makes no second model call for the same upload, before and after it became a trip', async () => {
@@ -214,6 +221,27 @@ describe('checking the places on the map', () => {
     await save(id, review);
     const saved = resolvePlace.mock.calls.map(([query]) => searched(query));
     expect(saved).toEqual(expect.arrayContaining(checked));
+  });
+
+  it('gives each day its own map, and each pin where that map draws it (D-47-16)', async () => {
+    const halves = lisbonHalves();
+    halves.places.result.days = [
+      planDay(1, planNight('Hong Kong', 'HK'), [planPlace('Peak Example', { city: 'Hong Kong' })]),
+      planDay(2, planNight('Shenzhen', 'CN'), [planPlace('Bay Example', { city: 'Shenzhen' }), planPlace('Lost Example', { city: 'Shenzhen' })]),
+      planDay(3, planNight('Shenzhen', 'CN'), []),
+    ];
+    const { id, review } = await pasted(halves);
+    resolvePlace.mockImplementation(async ({ queryText }) => (queryText === 'Lost Example'
+      ? { lat: null, lng: null, locationStatus: 'unresolved', resolvedName: null }
+      : { lat: 22.5, lng: 113.9, resolvedName: queryText, coordinateSystem: 'wgs84', locationStatus: 'resolved', confidence: 0.9 }));
+    const { events } = await post(`/api/import/plans/${id}/pins`, review);
+    expect(events[0].type).toBe('maps');
+    expect(events[0].days.map(({ day, map }) => [day, map.coordinateSystem])).toEqual([[1, 'wgs84'], [2, 'gcj02']]);
+    const [peak, bay, lost] = events.filter((e) => e.type === 'pin').map((e) => e.position);
+    expect(peak).toEqual({ lat: 22.5, lng: 113.9 });
+    expect(bay.lng).not.toBe(113.9);
+    expect(bay.lng).toBeCloseTo(113.905, 2);
+    expect(lost).toBeNull();
   });
 
   it('searches one script at a time (F-47-19)', async () => {
@@ -405,6 +433,14 @@ describe('saving the reviewed plan', () => {
     const { last } = await save(id, review);
     expect(dayRows(last.tripId)[1][2]).toEqual(['Palace Example']);
     expect(last.bookings[3].stopId).toBe(last.stops.find((s) => s.ref === review.days[1].places[0].ref).stopId);
+  });
+
+  it('keeps what a destination picked in the review carries, as the trip form does', async () => {
+    const { id, review } = await pasted();
+    const bounds = { low: { lat: 38, lng: -10 }, high: { lat: 39, lng: -8 } };
+    const { last } = await save(id, { ...review, trip: { ...review.trip, destinations: [...review.trip.destinations, { city: 'Alentejo', countryCode: 'pt', kind: 'region', placeId: 'place-1', bounds }] } });
+    const scope = getDb().prepare("SELECT * FROM trip_scopes WHERE trip_id = ? AND label = 'Alentejo'").get(last.tripId);
+    expect(scope).toMatchObject({ country_code: 'PT', kind: 'region', place_id: 'place-1', bounds_json: JSON.stringify(bounds) });
   });
 
   it('keeps a booking outside the trip and says it has no day', async () => {

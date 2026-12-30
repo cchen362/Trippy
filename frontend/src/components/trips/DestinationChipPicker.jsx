@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import CityInput from '../logistics/CityInput.jsx';
 import { bookingsApi } from '../../services/bookingsApi.js';
 
-export default function DestinationChipPicker({ chips, onChange, lookupCities }) {
+export default function DestinationChipPicker({ chips, onChange, lookupCities, placeholder = 'e.g. Chengdu' }) {
   const [query, setQuery] = useState('');
   const sessionTokenRef = useRef(null);
   if (!sessionTokenRef.current) {
@@ -71,7 +71,7 @@ export default function DestinationChipPicker({ chips, onChange, lookupCities })
         onCitySelect={addChip}
         onFreeTextCommit={addFreeText}
         lookupCities={lookupCities ? (q) => lookupCities(q, sessionTokenRef.current) : lookupCities}
-        placeholder="e.g. Chengdu"
+        placeholder={placeholder}
         label="Destinations"
       />
       {chips.length > 0 && (

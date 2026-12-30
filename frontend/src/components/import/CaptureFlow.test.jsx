@@ -76,7 +76,7 @@ describe('NewTripModal while AI is off (D-43-10, Plan 43)', () => {
     expect(screen.getByText('Imports are paused.')).toBeInTheDocument();
     expect(screen.getByText(/AI is paused while you are in China/)).toBeInTheDocument();
     expect(pasteBox()).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Extract' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Read it' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /start from scratch/i })).toBeInTheDocument();
   });
 });

@@ -46,7 +46,9 @@ router.post('/import/plans', (req, res, next) => {
 
 router.post('/import/plans/:id/pins', (req, res, next) => {
   streamJob(res, next, ({ send, signal }) => checkPlanPins(req.user.id, req.params.id, req.body, {
-    signal, onPin: (pin) => send({ type: 'pin', ...pin }),
+    signal,
+    onMaps: (days) => send({ type: 'maps', days }),
+    onPin: (pin) => send({ type: 'pin', ...pin }),
   }));
 });
 

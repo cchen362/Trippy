@@ -11,7 +11,6 @@ import EmptyTripsState from '../components/trips/EmptyTripsState.jsx';
 import { useAiStatus } from '../context/AiStatusContext.jsx';
 import { tripsApi } from '../services/tripsApi.js';
 import { bookingsApi } from '../services/bookingsApi.js';
-import { importApi } from '../services/importApi.js';
 import { localIso } from '../utils/date.js';
 import { friendlyError } from '../utils/apiError.js';
 
@@ -73,35 +72,24 @@ export default function TripsHomePage() {
   // not "No journeys yet" — so gate the empty state on the absence of an error.
   const isEmpty = !error && trips.length === 0;
 
-  const handleCreateTrip = async ({ captureArtifactId, captureBookings, ...tripFields }) => {
+  const handleCreateTrip = async (tripFields) => {
     setSaving(true);
     try {
       const created = await tripsApi.create(tripFields);
       setOpen(false);
       await loadTrips();
-      if (captureArtifactId) {
-        // Trip creation is the point of no return — if confirming the captured
-        // bookings fails, the trip still exists (recoverable via Logistics' own
-        // capture entry point) rather than risking a duplicate trip on retry.
-        let importFailed = false;
-        try {
-          await importApi.confirm(captureArtifactId, { tripId: created.trip.id, bookings: captureBookings });
-        } catch (err) {
-          console.error('Failed to import captured bookings into new trip', err);
-          importFailed = true;
-        }
-        navigate(`/trips/${created.trip.id}/logistics`, {
-          state: importFailed
-            ? { bannerMessage: "We saved your trip but couldn't import the bookings — try Add bookings again." }
-            : undefined,
-        });
-      } else {
-        navigate(`/trips/${created.trip.id}/plan`);
-      }
+      navigate(`/trips/${created.trip.id}/plan`);
     } finally {
       setSaving(false);
       refreshAi(); // a new trip can start a lock (Plan 43)
     }
+  };
+
+  // A pasted plan is already saved as a trip when the modal says so (Plan 47).
+  const handleSaved = (tripId) => {
+    setOpen(false);
+    refreshAi();
+    navigate(`/trips/${tripId}/plan`);
   };
 
   if (loading) {
@@ -184,6 +172,7 @@ export default function TripsHomePage() {
         open={open}
         onClose={() => setOpen(false)}
         onSubmit={handleCreateTrip}
+        onSaved={handleSaved}
         saving={saving}
         lookupCities={bookingsApi.lookupCities}
       />

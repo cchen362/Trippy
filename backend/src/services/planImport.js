@@ -3,8 +3,10 @@
 // The upload is an import artifact like any other (importer.js), so a booking made from it still shows the file it came from
 // (D-38-1). What was read is stored on it as { isTravelRelated, summary, language, bookings, plan: { kind, trip, days,
 // undated } }, `bookings` in the import reader's own shape so its cards and its confirm rules apply unchanged; each also
-// carries `plan`: the day it falls on, and what an assumed stay was worked out from (D-47-2). What counts as a booking or a
-// place is ruled in planRules.js. Only readPlanUpload makes a model call; saving never does (F-47-8).
+// carries `plan`: the day it falls on, and what an assumed stay was worked out from (D-47-2). Its dates are only the ones the
+// plan states. One the plan places by its day number gets a date from the trip's first day (layBooking), in the review and
+// again in the save, so moving that first day moves it. What counts as a booking or a place is ruled in planRules.js. Only
+// readPlanUpload makes a model call; saving never does (F-47-8).
 import { getDb } from '../db/database.js';
 import { scopesMatch } from '../utils/geoIdentity.js';
 import { isRealDate } from '../utils/wallClock.js';
@@ -12,6 +14,7 @@ import { assertAiAllowed } from './aiAccess.js';
 import { writeBookingRow } from './bookings.js';
 import { DISCOVERY_CATEGORIES, readPlan } from './claude.js';
 import { prewarmTripScopes } from './discoveryPrewarm.js';
+import { toDisplayCoordinates } from './coordinates.js';
 import { kickDocumentReads } from './documentFacts.js';
 import { artifactFileKey, importFileRowsOf } from './documents.js';
 import {
@@ -20,6 +23,7 @@ import {
 } from './importer.js';
 import { PLAN_RULES, judgeOperations, resolveOperations, writeOperations } from './itineraryOps.js';
 import { normalizeFlightDetails, validCarrierCode, validFlightNumber } from './lookups.js';
+import { getMapConfigForCountry } from './mapConfig.js';
 import { addDays, layBooking, orderDay, placeSearches } from './planRules.js';
 import { savePastedPlaces } from './savedPlaces.js';
 import { previewStopLocation, reorderStops, resolveBookingStopData, writeBookingStop } from './stops.js';
@@ -28,7 +32,6 @@ import { createTrip, getDayGeo, listTripScopes, writeDayCityOverride } from './t
 const MAX_TRIP_DAYS = 366;
 const MAX_PLAN_BOOKINGS = 60;
 const CLOCK_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-const TRANSPORT_TYPES = new Set(['flight', 'train', 'bus', 'ferry']);
 
 const bad = (message) => Object.assign(new Error(message), { status: 400 });
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -54,13 +57,13 @@ function checkedFlight(raw) {
 }
 
 // One booking of readPlan() in the shape an import's bookings have, plus its `plan` part.
-function storedBooking(raw, startDate, stamp) {
+function storedBooking(raw, stamp) {
   const booking = normalizeExtractedBooking({
     ...checkedFlight(raw),
     confidence: { overall: raw.confidence.overall, fields: {} },
     filePositions: raw.sourceFiles.map((n) => n - 1),
   }, stamp);
-  const laid = layBooking({
+  return {
     ...booking,
     plan: {
       startDay: raw.startDay ? Number(raw.startDay) : null,
@@ -70,10 +73,7 @@ function storedBooking(raw, startDate, stamp) {
       assumed: raw.assumed === 'yes',
       assumedFrom: raw.assumedFrom,
     },
-  }, startDate);
-  if (!TRANSPORT_TYPES.has(laid.type) || laid.startDatetime || laid.plan.startTime) return laid;
-  const day = laid.plan.startDay ? ` for day ${laid.plan.startDay}` : '';
-  return { ...laid, assumptions: [...laid.assumptions, `The plan gives no departure time${day}. Without one it is saved, but not shown in the day plan.`] };
+  };
 }
 
 function storedExtraction(plan, stamp) {
@@ -82,7 +82,7 @@ function storedExtraction(plan, stamp) {
     isTravelRelated: kind !== 'not_travel',
     summary,
     language,
-    bookings: plan.bookings.map((booking) => storedBooking(booking, trip.startDate, stamp)),
+    bookings: plan.bookings.map((booking) => storedBooking(booking, stamp)),
     plan: { kind, trip, days, undated },
   };
 }
@@ -232,9 +232,16 @@ function reviewedDays(value, seenRefs) {
   }).sort((a, b) => a.day - b.day);
 }
 
+// `kind`, `placeId` and `bounds` come with a destination the traveller picked in the review, as in the trip form.
 const reviewedDestinations = (value) => (Array.isArray(value) ? value : [])
   .filter((d) => isObject(d) && text(d.city))
-  .map((d) => ({ city: text(d.city), countryCode: text(d.countryCode).toUpperCase() || null }));
+  .map((d) => ({
+    city: text(d.city),
+    countryCode: text(d.countryCode).toUpperCase() || null,
+    kind: text(d.kind) || null,
+    placeId: text(d.placeId) || null,
+    bounds: isObject(d.bounds) ? d.bounds : null,
+  }));
 
 function reviewedBookings(value, stamp) {
   if (!Array.isArray(value) || !value.every(isObject)) throw bad('bookings must be a list');
@@ -304,18 +311,25 @@ const cancelled = () => Object.assign(new Error('Stopped before anything was sav
 
 /**
  * D-47-5 (Plan 47): which places of a plan under review Trippy finds on the map, one by one: onPin({ ref, pin: 'pinned' |
- * 'no_pin', resolvedName }). A place without a pin is kept and shown as such. Saves nothing to the trip. The search is the one the
- * save makes, so the save reads these answers back from the place cache. body: { trip: { destinations }, bookings, days },
- * as for savePlan, except that the trip needs no dates yet.
+ * 'no_pin', resolvedName, position }). Each day has a map of its own (D-47-16, Plan 47): onMaps([{ day, map }]) is called once,
+ * first, with the map settings of each day that has places, and a `position` is { lat, lng } as that day's map draws it. A
+ * place without a pin is kept and shown as such. Saves nothing to the trip. The search is the one the save makes, so the
+ * save reads these answers back from the place cache. body: { trip: { destinations }, bookings, days }, as for savePlan,
+ * except that the trip needs no dates yet.
  */
-export async function checkPlanPins(userId, artifactId, body, { onPin, signal }) {
+export async function checkPlanPins(userId, artifactId, body, { onMaps = () => {}, onPin, signal }) {
   ownPlan(userId, artifactId);
   const days = reviewedDays(body?.days, new Set());
   const trip = { destinations: reviewedDestinations(body.trip?.destinations) };
   const bookings = (Array.isArray(body.bookings) ? body.bookings : []).filter((b) => isObject(b) && isObject(b.detailsJson));
-  const places = days.flatMap((d) => d.places);
+  const places = days.flatMap(({ day, places: onDay }) => onDay.map((place) => ({ ...place, day })));
   if (places.length > PLAN_RULES.limits.maxOperations) throw bad(`A plan can hold at most ${PLAN_RULES.limits.maxOperations} places.`);
   const searches = placeSearches({ trip, bookings, days });
+  // A day is drawn on the map of the country it is slept in, and on its first place's where the plan names no night.
+  const mapOf = new Map(days.filter((d) => d.places.length > 0).map(({ day, night, places: [first] }) => (
+    [day, getMapConfigForCountry(night?.countryCode ?? searches.get(first.ref).country)]
+  )));
+  onMaps([...mapOf].map(([day, map]) => ({ day, map })));
   let pinned = 0;
   for (const place of places) {
     if (signal?.aborted) throw cancelled();
@@ -326,7 +340,13 @@ export async function checkPlanPins(userId, artifactId, body, { onPin, signal })
     });
     const found = location.lat != null && location.lng != null;
     if (found) pinned += 1;
-    onPin({ ref: place.ref, pin: found ? 'pinned' : 'no_pin', resolvedName: location.resolvedName ?? null });
+    const { canRenderMarker, displayLat, displayLng } = toDisplayCoordinates(location, mapOf.get(place.day));
+    onPin({
+      ref: place.ref,
+      pin: found ? 'pinned' : 'no_pin',
+      resolvedName: location.resolvedName ?? null,
+      position: canRenderMarker ? { lat: displayLat, lng: displayLng } : null,
+    });
   }
   return { checked: places.length, pinned };
 }

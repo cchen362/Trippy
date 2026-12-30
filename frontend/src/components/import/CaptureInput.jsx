@@ -10,6 +10,11 @@ export default function CaptureInput({
   onAddFiles,
   onRemoveInput,
   error,
+  intro = 'Paste a confirmation email, or drop a screenshot / PDF.',
+  rows = 5,
+  placeholder = 'Paste a booking confirmation email, itinerary, or note...',
+  dropHint = 'or drag & drop',
+  countWhenEmpty = true,
 }) {
   const totalCount = inputs.length + (pastedText.trim() ? 1 : 0);
 
@@ -26,7 +31,7 @@ export default function CaptureInput({
   return (
     <>
       <p className="font-body text-lg mb-6" style={{ color: 'var(--cream-dim)' }}>
-        Paste a confirmation email, or drop a screenshot / PDF.
+        {intro}
       </p>
 
       <label className="block mb-4">
@@ -35,8 +40,8 @@ export default function CaptureInput({
           value={pastedText}
           onChange={(e) => onPastedTextChange(e.target.value)}
           className="modal-input resize-none"
-          rows={5}
-          placeholder="Paste a booking confirmation email, itinerary, or note..."
+          rows={rows}
+          placeholder={placeholder}
         />
       </label>
 
@@ -54,7 +59,7 @@ export default function CaptureInput({
           className="sr-only"
         />
         <span className="font-mono text-[11px] tracking-[0.22em] uppercase">Tap to choose files</span>
-        <span className="font-mono text-[11px] tracking-[0.22em] uppercase">or drag &amp; drop</span>
+        <span className="font-mono text-[11px] tracking-[0.22em] uppercase">{dropHint}</span>
       </label>
 
       {inputs.length > 0 && (
@@ -90,9 +95,11 @@ export default function CaptureInput({
         </div>
       )}
 
-      <p className="mt-3 font-mono text-[11px] tracking-[0.22em] uppercase" style={{ color: 'var(--cream-mute)' }}>
-        {totalCount} / {MAX_INPUTS} inputs
-      </p>
+      {(countWhenEmpty || totalCount > 0) && (
+        <p className="mt-3 font-mono text-[11px] tracking-[0.22em] uppercase" style={{ color: 'var(--cream-mute)' }}>
+          {totalCount} / {MAX_INPUTS} inputs
+        </p>
+      )}
 
       {error && (
         <p className="mt-3 font-mono text-xs" style={{ color: '#e05a5a' }}>

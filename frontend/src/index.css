@@ -206,6 +206,10 @@ input[type="datetime-local"]::-webkit-date-and-time-value {
   animation: pulse 1.2s ease-in-out infinite;
 }
 
+/* A sheet whose content changes step by step keeps one height, so it never jumps. */
+.modal-shell-tall { height: 85dvh; }
+@media (min-width: 640px) { .modal-shell-tall { height: min(85dvh, 720px); } }
+
 .modal-shell-footer {
   /* D-40-20: the sheet is obsidian, so the footer is transparent over an obsidian hairline. */
   border-top: 1px solid var(--obsidian-divider);
@@ -2184,4 +2188,136 @@ button.share-day-row:hover .share-day-chev { color: var(--cream); }
 
 @media (prefers-reduced-motion: reduce) {
   .integration-client svg { transition: none; }
+}
+
+/* The pasted-plan review (components/planReview, Plan 47). The sheet is obsidian, so nothing here is filled
+   but the one gold action, the fields and the excerpt. */
+.plan-walk-btn { min-height: 44px; padding: 0 20px; border: 1px solid var(--ink-border); border-radius: 12px; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; }
+.plan-walk-btn.is-gold { border-color: var(--gold); background: var(--gold); color: var(--ink-deep); }
+.plan-walk-btn.is-bare { padding: 0; border: 0; }
+.plan-walk-btn.modal-danger-text { border-color: rgba(224,90,90,0.35); }
+.plan-walk-btn:disabled { opacity: 0.45; cursor: default; }
+.plan-walk-act { min-height: 44px; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; }
+.plan-walk-act:hover { color: var(--cream); }
+.plan-walk-outline { min-height: 44px; padding: 0 14px; border: 1px solid var(--gold-line); border-radius: 12px; color: var(--gold); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; }
+.plan-walk-x { display: inline-flex; width: 44px; height: 44px; margin: -9px -13px -9px 0; align-items: center; justify-content: center; justify-self: end; color: var(--cream-mute); }
+.plan-walk-x:hover { color: var(--cream); }
+/* A short line of text keeps a finger's height by reaching past its own box. */
+.plan-walk-fix { display: inline-block; min-height: 44px; margin: -7px 0; color: var(--gold); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.18em; text-align: left; text-transform: uppercase; }
+.plan-walk-notes { min-height: 44px; margin: -6px 0 -12px; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.12em; }
+
+.plan-walk-intro { margin: 0 0 20px; font-size: 20px; line-height: 1.4; }
+.plan-walk-hint { font-size: 16px; line-height: 1.4; color: var(--cream-dim); }
+.plan-walk-hint + ul, .plan-walk-from + .plan-walk-hint { margin-top: 8px; }
+.plan-walk-big { font-size: 20px; line-height: 1.45; color: var(--cream-dim); }
+.plan-walk-count { margin: 0 0 12px; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.06em; line-height: 1.5; }
+.plan-walk-count.is-bad { color: #e05a5a; }
+
+.plan-walk-excerpt { position: relative; max-height: 128px; overflow: hidden; padding: 14px 16px; border: 1px solid var(--obsidian-divider); border-radius: 12px; background: var(--ink-deep); color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 12px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.plan-walk-excerpt::after { content: ''; position: absolute; inset: 40% 0 0; background: linear-gradient(transparent, var(--ink-deep)); }
+.plan-walk-manifest { margin: 22px 0 18px; border-bottom: 1px solid var(--ink-border); }
+.plan-walk-manifest li { display: flex; min-height: 56px; align-items: center; gap: 14px; border-top: 1px solid var(--ink-border); }
+.plan-walk-manifest-name { flex: 1; color: var(--cream); font-size: 20px; }
+.plan-walk-manifest-value { color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 12px; }
+.plan-walk-dot { width: 7px; height: 7px; flex: none; border: 1px solid var(--cream-mute); border-radius: 50%; }
+.plan-walk-dot.is-done { border-color: transparent; background: var(--cream-dim); }
+.plan-walk-dot.is-live { border: 0; background: var(--gold); animation: plan-walk-pulse 1.6s ease-in-out infinite; }
+@keyframes plan-walk-pulse { 50% { opacity: 0.35; } }
+.plan-walk-bar { height: 2px; margin: 26px 0 12px; background: var(--ink-border-strong); }
+.plan-walk-bar i { display: block; height: 100%; background: var(--gold); transition: width 0.4s; }
+
+.plan-walk-route { display: flex; margin: 0 20px 18px; border-bottom: 1px solid var(--obsidian-divider); }
+.plan-walk-route li { position: relative; flex: 1; }
+.plan-walk-route li + li::before { content: ''; position: absolute; top: 9px; right: calc(50% + 9px); width: calc(100% - 18px); height: 1px; background: var(--ink-border-strong); }
+.plan-walk-route li.is-past + li::before { background: var(--gold-line); }
+.plan-walk-route button { position: relative; display: flex; width: 100%; min-height: 48px; padding-top: 5px; flex-direction: column; align-items: center; gap: 6px; }
+.plan-walk-route button:disabled { cursor: default; }
+.plan-walk-route i { width: 9px; height: 9px; border: 1px solid var(--cream-mute); border-radius: 50%; }
+.plan-walk-route .is-past i { border-color: var(--gold-line); background: var(--gold-line); }
+.plan-walk-route .is-now i { border-color: var(--gold); background: var(--gold); }
+.plan-walk-route span { color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; }
+.plan-walk-route .is-past span { color: var(--cream-dim); }
+.plan-walk-route .is-now span { color: var(--cream); }
+
+.plan-walk-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.plan-walk-dates .modal-input { padding-left: 12px; padding-right: 12px; }
+.plan-walk-dates select.modal-input { padding-right: 36px; }
+.plan-walk-full { grid-column: 1 / -1; }
+.plan-walk-needed { color: var(--gold); font-weight: 400; letter-spacing: 0.12em; }
+.plan-walk-fast { margin-top: 4px; font-size: 17px; line-height: 1.4; }
+.plan-walk-fast button { min-height: 44px; color: var(--gold); }
+.plan-walk-over { margin-top: 10px; padding: 12px 14px; border: 1px solid var(--ink-border-strong); border-radius: 10px; font-size: 16px; line-height: 1.4; }
+.plan-walk-over > div { display: flex; margin-top: 8px; flex-wrap: wrap; align-items: center; gap: 4px 18px; }
+.plan-walk-leave { margin-bottom: 20px; padding: 16px; border-width: 1px; border-style: solid; border-radius: 12px; font-size: 17px; line-height: 1.4; }
+.plan-walk-leave > div { display: flex; margin-top: 12px; flex-wrap: wrap; gap: 10px; }
+
+.plan-walk-bookings { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.plan-walk-booking { min-width: 0; padding: 12px 16px 13px; border: 1px solid var(--obsidian-border); border-radius: 10px; background: var(--obsidian-surface); box-shadow: 0 10px 18px rgba(0,0,0,0.28); }
+.plan-walk-booking-head { display: flex; height: 20px; align-items: center; justify-content: space-between; }
+.plan-walk-booking-head .plan-walk-act { margin-right: 6px; }
+.plan-walk-booking-head .plan-walk-x { margin: 0 -14px 0 0; }
+.plan-walk-type { flex: 1; color: var(--cream-mute); font-family: 'DM Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.32em; text-transform: uppercase; }
+.plan-walk-type::before { content: '\2014 '; color: var(--gold-line); }
+.plan-walk-booking h4 { margin-top: 6px; color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-size: 20px; font-weight: 500; line-height: 1.2; overflow-wrap: anywhere; }
+.plan-walk-when { display: flex; margin-top: 5px; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 12.5px; line-height: 1.5; }
+.plan-walk-ref { color: var(--gold); }
+.plan-walk-note { margin-top: 9px; padding-left: 12px; border-left: 1px solid var(--ink-border-strong); color: var(--cream-dim); font-size: 16px; line-height: 1.35; }
+.plan-walk-note q { color: var(--cream); quotes: '\201C' '\201D'; }
+.plan-walk-note .plan-walk-fix { display: block; margin: 0; }
+.plan-walk-booking.is-gone { display: flex; padding: 2px 16px; align-items: center; justify-content: space-between; gap: 12px; border-style: dashed; border-color: var(--ink-border-strong); background: none; box-shadow: none; }
+.plan-walk-booking.is-gone h4 { margin: 0; font-size: 18px; }
+.plan-walk-booking.is-gone h4, .plan-walk-place.is-gone .plan-walk-name { color: var(--cream-mute); text-decoration: line-through; text-decoration-color: var(--cream-mute); }
+
+.plan-walk-pick { display: flex; margin: 0 -20px 16px; padding: 0 20px 4px; gap: 8px; overflow-x: auto; scrollbar-width: none; position: relative; }
+.plan-walk-pick::-webkit-scrollbar { display: none; }
+.plan-walk-pick-town { display: none; }
+.plan-walk-pick button { display: inline-flex; min-height: 44px; padding: 0 14px; flex: none; align-items: center; gap: 7px; border: 1px solid var(--ink-border); border-radius: 999px; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; }
+.plan-walk-pick button[aria-current="true"] { border-color: var(--gold); color: var(--gold); }
+.plan-walk-dayhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+.plan-walk-dayhead h3 { color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-size: 26px; line-height: 1.2; }
+.plan-walk-dayhead p { font-family: 'DM Mono', monospace; font-size: 11.5px; letter-spacing: 0.1em; text-transform: uppercase; }
+.plan-walk-dayhead b { color: var(--cream); font-weight: 500; }
+.plan-walk-from { margin-top: 3px; color: var(--cream-dim); font-size: 16px; line-height: 1.35; }
+/* isolation keeps Leaflet's own layer numbers inside the box. */
+.plan-walk-map { position: relative; isolation: isolate; height: 150px; margin: 12px 0 8px; overflow: hidden; border: 1px solid var(--obsidian-border); border-radius: 10px; background: var(--ink-deep); }
+.plan-walk-map em { position: absolute; z-index: 1000; top: 8px; left: 8px; padding: 4px 9px; border-radius: 999px; background: rgba(13,11,9,0.86); color: var(--cream); font-family: 'DM Mono', monospace; font-size: 11px; font-style: normal; }
+.plan-walk-map .leaflet-control-attribution { background: rgba(13,11,9,0.8); color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 10px; }
+.plan-walk-map .leaflet-control-attribution a { color: var(--cream-dim); }
+.plan-walk-place { display: grid; grid-template-columns: 26px minmax(0, 1fr) 44px; column-gap: 12px; align-items: start; padding: 9px 0; }
+.plan-walk-place.is-gone { grid-template-columns: 26px minmax(0, 1fr) auto; }
+.plan-walk-place.is-gone .plan-walk-ring { visibility: hidden; }
+.plan-walk-back { margin: -9px 0; }
+.plan-walk-ring { display: flex; width: 24px; height: 24px; margin-top: 1px; align-items: center; justify-content: center; border: 1px solid var(--cream-dim); border-radius: 50%; color: var(--cream); font-family: 'DM Mono', monospace; font-size: 11px; }
+.plan-walk-ring.is-waiting { border-color: var(--cream-mute); color: var(--cream-mute); animation: plan-walk-pulse 1.6s ease-in-out infinite; }
+.plan-walk-ring.is-none { border-style: dashed; border-color: var(--cream-mute); color: var(--cream-mute); }
+.plan-walk-ring.is-mark { border: 0; color: var(--cream-dim); }
+.plan-walk-name { color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-size: 18px; line-height: 1.35; overflow-wrap: anywhere; }
+.plan-walk-name span { margin-right: 9px; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 13px; font-style: normal; }
+.plan-walk-sub { font-size: 16px; line-height: 1.35; }
+.plan-walk-status { margin-top: 3px; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.03em; line-height: 1.5; }
+.plan-walk-nextday { display: grid; width: 100%; margin-top: 10px; padding: 14px 0; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 12px; border-top: 1px solid var(--obsidian-divider); color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.1em; text-align: left; text-transform: uppercase; }
+.plan-walk-nextday b { color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-size: 18px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.plan-walk-ready { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--obsidian-divider); }
+.plan-walk-ready p { color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-size: 24px; line-height: 1.2; }
+.plan-walk-ready p + p { margin-top: 6px; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 12px; font-style: normal; line-height: 1.6; }
+
+@media (min-width: 640px) {
+  .plan-walk-route { margin: 0 28px 22px; }
+  .plan-walk-bookings { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .plan-walk-two { display: grid; grid-template-columns: 172px minmax(0, 1fr); column-gap: 32px; align-items: start; }
+  .plan-walk-two .plan-walk-pick { position: sticky; top: 0; margin: 0; padding: 0 0 12px; flex-direction: column; gap: 2px; overflow: visible; }
+  .plan-walk-two .plan-walk-pick-town { display: block; margin: 12px 0 4px; color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-size: 18px; }
+  .plan-walk-two .plan-walk-pick-town:first-child { margin-top: 0; }
+  .plan-walk-pick-town span { color: var(--cream-mute); font-family: 'DM Mono', monospace; font-style: normal; font-size: 10px; letter-spacing: 0.08em; }
+  .plan-walk-two .plan-walk-pick button { padding: 0 10px; border: 0; border-left: 1px solid var(--ink-border-strong); border-radius: 0; }
+  .plan-walk-two .plan-walk-pick button[aria-current="true"] { border-color: var(--gold); }
+  .plan-walk-two .plan-walk-pick .is-later { margin-top: 14px; }
+  /* The list may be tighter for a mouse; a finger keeps 44px. */
+  @media (hover: hover) and (pointer: fine) { .plan-walk-two .plan-walk-pick button { min-height: 32px; } }
+  .plan-walk-map { height: 170px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .plan-walk-dot.is-live, .plan-walk-ring.is-waiting { animation: none; }
+  .plan-walk-bar i { transition: none; }
 }

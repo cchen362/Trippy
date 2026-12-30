@@ -18,9 +18,6 @@ vi.mock('../services/tripsApi.js', () => ({
 vi.mock('../services/bookingsApi.js', () => ({
   bookingsApi: { lookupCities: vi.fn() },
 }));
-vi.mock('../services/importApi.js', () => ({
-  importApi: { confirm: vi.fn() },
-}));
 vi.mock('../components/trips/TripCard.jsx', () => ({
   default: ({ trip }) => <div data-testid="trip-card">{trip.id}</div>,
 }));

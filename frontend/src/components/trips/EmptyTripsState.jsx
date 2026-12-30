@@ -1,12 +1,12 @@
 // First-run / all-empty state for Trips Home. Rather than a generic centered
 // block, the empty space is drawn in Trippy's own cartographic language: a faint
 // atlas graticule ground with the trip's life rendered as an itinerary-route —
-// bookings → itinerary → navigate — that terminates in the single New Trip CTA
+// a plan or a booking → itinerary → navigate — that terminates in the single New Trip CTA
 // as its destination. It teaches what Trippy does while reading as a designed
 // state, not a void. Left-aligned to stay coherent with the page header hero.
 
 const STEPS = [
-  { label: 'Bookings', copy: 'Flights, hotels, and trains — captured and lined up.' },
+  { label: 'A plan, or a booking', copy: 'Paste the plan you made elsewhere, or a confirmation. Trippy lines it all up.' },
   { label: 'Itinerary', copy: 'Shape each day, place by place.' },
   { label: 'On the ground', copy: 'Live guidance the moment you land.' },
 ];

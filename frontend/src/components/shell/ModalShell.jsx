@@ -86,6 +86,9 @@ export default function ModalShell({
   eyebrow,
   headline,
   headerAccessory,
+  subheader,
+  tall = false,
+  bodyRef,
   maxWidth = '2xl',
   zBase = 40,
   footer,
@@ -201,7 +204,7 @@ export default function ModalShell({
         role="dialog"
         aria-modal="true"
         aria-labelledby={headlineId}
-        className={`modal-shell-panel${isOpenClass ? ' is-open' : ''} w-full ${maxWidthClass} rounded-t-2xl sm:rounded-2xl border flex flex-col`}
+        className={`modal-shell-panel${isOpenClass ? ' is-open' : ''} w-full ${maxWidthClass}${tall ? ' modal-shell-tall' : ''} rounded-t-2xl sm:rounded-2xl border flex flex-col`}
         // D-40-20 (Plan 40): every sheet wears the obsidian material of the booking cards.
         style={{
           background: 'var(--obsidian-surface)',
@@ -234,9 +237,11 @@ export default function ModalShell({
           )}
         </div>
 
+        {subheader}
+
         {/* Footer-less content sheets need their own bottom inset; footered modals get
             that spacing from .modal-shell-footer instead. */}
-        <div className={`flex-1 min-h-0 overflow-y-auto px-5 sm:px-7${footer ? '' : ' pb-6 sm:pb-7'}`}>
+        <div ref={bodyRef} className={`flex-1 min-h-0 overflow-y-auto px-5 sm:px-7${footer ? '' : ' pb-6 sm:pb-7'}`}>
           {children}
         </div>
 
