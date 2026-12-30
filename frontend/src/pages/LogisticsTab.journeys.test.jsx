@@ -32,7 +32,6 @@ vi.mock('../hooks/useExpenses.js', () => ({
 vi.mock('../hooks/useCollaboration.js', () => ({ useCollaboration: () => ({ owner: null, collaborators: [] }) }));
 vi.mock('../services/factsApi.js', () => ({ factsApi: { list: vi.fn() } }));
 vi.mock('../services/bookingsApi.js', () => ({ bookingsApi: { addAttachment: vi.fn(), removeAttachment: vi.fn() } }));
-vi.mock('../services/importApi.js', () => ({ fileToInput: vi.fn() }));
 vi.mock('../components/logistics/AddBookingModal.jsx', () => ({ default: () => null }));
 vi.mock('../components/import/CaptureFlow.jsx', () => ({ default: () => null }));
 vi.mock('../components/expenses/ExpenseSheet.jsx', () => ({ default: () => null }));

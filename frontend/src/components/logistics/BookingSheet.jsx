@@ -2,9 +2,12 @@ import { FileText, Paperclip, X } from 'lucide-react';
 import ModalShell from '../shell/ModalShell.jsx';
 import BookingConditions from './BookingConditions.jsx';
 import BookingDeleteReview from './BookingDeleteReview.jsx';
+import PasteKeys from '../import/PasteKeys.jsx';
+import PastedDocument from './PastedDocument.jsx';
 import { buildSheetModel } from './bookingSheetModel.js';
 import { categoryMeta } from '../expenses/categoryMeta.js';
 import { formatMinor } from '../../utils/currency.js';
+import { DOCUMENT_ACCEPT } from '../../utils/captureFile.js';
 
 // The booking's detail sheet (Plan 40 W3, D-40-20 … D-40-25), built on ModalShell. It sits above the
 // page and the co-pilot (z 199/200) and below the document viewer (z 210) and the expense sheet
@@ -87,6 +90,9 @@ export default function BookingSheet({
   onFileChange,
   attaching,
   attachError,
+  offered,
+  onKeepOffered,
+  onLeaveOffered,
   // delete
   saving,
   confirmDelete,
@@ -103,6 +109,7 @@ export default function BookingSheet({
 
   const footer = showDeleteReview ? undefined : (
     <div className="booking-sheet-actions">
+      <PasteKeys>adds a screenshot</PasteKeys>
       <button
         type="button"
         className="booking-sheet-btn booking-sheet-btn-quiet"
@@ -171,7 +178,7 @@ export default function BookingSheet({
           </div>
         )}
 
-        {documents.length > 0 && (
+        {(documents.length > 0 || offered || attachError) && (
           <div className="booking-sheet-section">
             <p className="modal-section-label">Documents</p>
             <div className="flex flex-wrap gap-2">
@@ -217,6 +224,16 @@ export default function BookingSheet({
                 </div>
               ))}
             </div>
+            {offered && (
+              <PastedDocument
+                item={offered}
+                bookingTitle={model.headline}
+                saving={attaching}
+                onKeep={() => onKeepOffered(offered)}
+                onLeave={() => onLeaveOffered(offered)}
+              />
+            )}
+            {attachError && <p className="mt-3 font-body text-base" role="alert" style={{ color: '#e05a5a' }}>{attachError}</p>}
           </div>
         )}
 
@@ -244,13 +261,12 @@ export default function BookingSheet({
           </button>
         </div>
 
-        {attachError && <p className="mt-3 font-body text-sm" style={{ color: '#e05a5a' }}>{attachError}</p>}
         {deleteError && !showDeleteReview && <p className="mt-3 font-body text-sm" style={{ color: '#e05a5a' }}>{deleteError}</p>}
 
         <input
           ref={fileInputRef}
           type="file"
-          accept="image/png,image/jpeg,image/webp,application/pdf"
+          accept={DOCUMENT_ACCEPT}
           onChange={onFileChange}
           className="sr-only"
         />

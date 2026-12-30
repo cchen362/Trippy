@@ -58,6 +58,8 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         navigateFallbackDenylist: [/^\/api\//],
         globPatterns: ['**/*.{js,css,html,ico,svg,woff2}', 'assets/*.webp'],
+        // Plan 47: only someone who adds a Word or Excel file needs these, and reading it needs the network anyway.
+        globIgnores: ['**/node_modules/**/*', 'assets/wordToText-*.js', 'assets/excelToText-*.js'],
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         runtimeCaching: [
           {

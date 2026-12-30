@@ -1,6 +1,6 @@
 # Implementation Plan 47 — Paste a Plan
 
-**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 COMPLETE 2026-12-31, local, not deployed (§5, "W1 Part B result"); its live check on three plans passed. W2 COMPLETE 2026-12-31, local, not deployed (§5, "W2 result").** **W3 COMPLETE 2026-12-31, local, not deployed (§5, "W3 result"): New Trip reads a pasted plan, walks through it in four steps and saves it. Next: W4 (one box for everything, with Word and Excel), planned and approved with its mockup 2026-12-31, not started; or W6 (deploy).** A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-21 on 2026-12-31 (§3).
+**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 COMPLETE 2026-12-31, local, not deployed (§5, "W1 Part B result"); its live check on three plans passed. W2 COMPLETE 2026-12-31, local, not deployed (§5, "W2 result").** **W3 COMPLETE 2026-12-31, local, not deployed (§5, "W3 result"): New Trip reads a pasted plan, walks through it in four steps and saves it.** **W4 COMPLETE 2026-12-31, local, not deployed (§5, "W4 result"): one box takes text, screenshots, PDF, Word and Excel, in New Trip and Import, and a picture can be pasted into a booking. Next: W6 (deploy), or W5 once Q-47-16 is ruled.** A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-27 on 2026-12-31 (§3).
 
 **Origin.** The session that scoped sign-in for the connector (Plan 46, shelved by the owner 2026-12-31) ended on a different way to lower the barrier for a friend trying Trippy: plan the trip in the assistant they already use, copy the result, paste it into Trippy. No connection, no token.
 
@@ -29,7 +29,7 @@
 | "Afternoon tea at the Banyan Tree" | n/a | A place on that day, never a hotel stay |
 | A street stall or a photo spot no map knows | n/a | Kept, shown as having no pin yet, never dropped |
 | A screenshot or PDF of an itinerary | Bookings only | The same full review |
-| A Word or Excel file | Refused: "use an image or PDF" | Read like pasted text (W4) |
+| A Word or Excel file | Refused: "use an image or PDF" | Read like pasted text (W4, built) |
 | Paste into the co-pilot inside a trip | Works for places, but under half get a map pin | Places get their pin; the box takes several lines (W5) |
 
 **Cost.** One new reader (a model call of about 2 to 3 cents per paste, measured on the current reader). One new review screen. One server operation that saves a reviewed plan. Saved learns to hold a place Discovery never listed. Two new dependencies for Word and Excel (W4 only). Probably no migration (F-47-12); the next free number is 046.
@@ -128,7 +128,7 @@ The reader's API accepts neither Word nor Excel: its documentation says to conve
 - **D-47-26: New Trip and Import handle an upload the same way** (was Q-47-14, from the owner's "both should do the same job"): one box, the same files, the same refusals. A Word or Excel file is not listed under the booking's Documents, because only its words are kept.
 - **D-47-27: a phone gets a Paste button, as long as it stays small** (was Q-47-15). It uses the same hook as every other way in. If it needs more than the button and one clipboard read, it is left out and the result says so.
 
-W1 stamps D-47-12, D-47-13 and D-47-14 (`planRules.js`) and D-47-5 (`planImport.js`), W2 stamped D-47-3 (`savedPlaces.js`, `planImport.js`) and added the Plan 44 amendment to `docs/DECISIONS.md`, and W3 stamped D-47-2, D-47-15 to D-47-21 (`utils/planReview.js`, `components/planReview/`, `planImport.js`).
+W1 stamps D-47-12, D-47-13 and D-47-14 (`planRules.js`) and D-47-5 (`planImport.js`), W2 stamped D-47-3 (`savedPlaces.js`, `planImport.js`) and added the Plan 44 amendment to `docs/DECISIONS.md`, and W3 stamped D-47-2, D-47-15 to D-47-21 (`utils/planReview.js`, `components/planReview/`, `planImport.js`). W4 stamped D-47-22 and D-47-24 to D-47-27 (`clipboardPaste.js`, `useSheetIntake.js`, `useCaptureInputs.js`, `captureFile.js`, `CaptureInput.jsx`, `PastedDocument.jsx`).
 
 ---
 
@@ -429,7 +429,7 @@ A save cut off between lookups left no trip, day, booking or stop behind, on all
 
 ### W4 — One box for everything, with Word and Excel
 
-**Status:** approved 2026-12-31 (D-47-22 to D-47-27). Not started.
+**Status:** COMPLETE 2026-12-31, local, not deployed (approved the same day, D-47-22 to D-47-27).
 
 **Orchestrator:** Opus 5.6 at high effort, coding it itself. The parts share the same few files, and clipboard and spreadsheet faults are silent: a wrong hour or a picture in place of text looks like a normal result. One Haiku 5.5 subagent writes the words of the new test files (D-47-23).
 
@@ -473,6 +473,39 @@ A save cut off between lookups left no trip, day, booking or stop behind, on all
 - **A paid check, about $0.50:** the eleven files read once each, scored on the harness against the answer sheets. The eight match their pasted text; the hard three lose no place, booking or date, and nothing comes from the hidden sheet. If merged days are misread, the converter repeats the day on each row.
 - In a real browser at 375px and desktop: a real screenshot pasted in all three places; cells copied from Excel and text copied from Word (both are installed on the owner's computer; copying replaces what is on its clipboard, so ask first); a file copied in Explorer; a drop beside the box; five things; a HEIC file; four large screenshots; the paused state.
 - **For the owner:** the Paste button on a real iPhone.
+
+#### W4 result (2026-12-31): one box for everything
+
+**What it is, in plain words.** New Trip and Import now have the same box. Take a screenshot and press Ctrl+V anywhere on the sheet, and it is in the box with a small picture of itself. A PDF, a Word file or an Excel file goes in the same way, and the box says what it found: "2 sheets, 27 rows. 1 hidden sheet left out". What Trippy cannot read is refused at once, in words that say what to do instead. In a booking, a pasted picture is shown with "Add this picture to Hotel Avenida Palace?" and kept only on a yes.
+
+**How it is built.** `hooks/useCaptureInputs.js` holds the text and the things for both sheets, `hooks/useSheetIntake.js` catches a paste or a drop anywhere on a sheet, `utils/clipboardPaste.js` holds the paste rule, `utils/captureFile.js` opens every kind of file, `utils/pictureFile.js` redraws pictures, and `utils/wordToText.js` and `utils/excelToText.js` are the converters. The backend is unchanged. The phone's Paste button took one button and one clipboard read, so it stayed (D-47-27).
+
+**The converted text.** All eleven files were read line by line: every word is there, dates and times are right to the minute, columns keep their place, merged days stand on their first row, and nothing of the hidden sheet is in it.
+
+**The paid check: $0.55** (eleven files, once each; the wave's records now hold $14.92, and the harness's cap is $15.50).
+
+| | Result |
+|---|---|
+| Places kept, on the right day | 176 of 176 |
+| Bookings, with every checked field right | 35 of 35 |
+| Stated times right; times made up | 25 of 25; 0 |
+| Town slept in | 15 of 15 |
+| Anything from the hidden sheet | nothing |
+| Merged days misread | none, so the converter does not repeat the day |
+| Places added | **2: "dinner near the hotel" became a place in the Excel version of the Lisbon and Kyoto plans.** In the earlier reads of the pasted texts this happened once, with Kyoto. The person can remove it in the review |
+| Trip dates, days and destinations right | 10 of 11: Inverness, where the Scotland trip only ends, came back as a destination |
+
+**What the work found:**
+
+- **F-47-44. The reader refuses a picture with a side over 8,000 pixels.** A long scrolling screenshot can pass that. It is refused when added, with "Add it in two or three parts". A booking's document has no such limit, because it is only kept.
+- **F-47-45. A picture's name and type are often wrong** (a WebP saved as .jpg), and the reader refuses a picture that is not what it says. The kind is read from the file's first bytes.
+- **F-47-46. A text file from an older Windows program is not UTF-8,** and every accent in it would have been spoiled without a word. It is now read as what it is.
+
+**Limits, accepted.** A hidden row or column on a visible sheet is read like any other. A formula saved without its result is an empty cell. A HEIC photo opens in Safari only, elsewhere it is refused with what to do. A file with a password is refused.
+
+**Verified.** Frontend 1,299 tests, backend 2,124 (10 skipped), the build; the converters are two files of their own (16 KB and 99 KB compressed) and not in the precache. In a real browser at 375px with touch and at 1280px, against the scratch server: a picture pasted in New Trip, Import and a booking, "Add it" and "Not this"; text with a picture beside it, as Excel copies; a file with its name as text, as Explorer copies; a drop beside the box; a fifth thing; a HEIC and a `.doc`; one small and three 13 MB pictures (all opened in under a second, one request of 8.8 MB); an Excel and a Word file chosen; a paste and a drop while reading; a failed import; the reading screen; the paused state. The screens match the mockup.
+
+**Not verified.** The pastes were made-up clipboard events, so a real copy from Excel, Word, Explorer or the screenshot key was not tried: it replaces the owner's clipboard. Import's reading of such files, because the scratch server refuses that model call; its reader and its request are unchanged. A HEIC photo in Safari. **For the owner:** the Paste button on a real iPhone.
 
 ### W5 — Pasting inside a trip (the co-pilot)
 

@@ -1,12 +1,19 @@
-// The wait while a plan is read: what was pasted, and what has been found in it so far.
-export default function PlanReading({ excerpt, progress }) {
+import CaptureThumb from '../import/CaptureThumb.jsx';
+
+// The wait while a plan is read: what was added, as in the box, and what has been found in it so far.
+export default function PlanReading({ items, text, progress }) {
   const rows = [
     { name: 'Bookings', value: progress?.bookingsRead ? 'read' : 'reading', done: Boolean(progress?.bookingsRead) },
     { name: 'Places', value: `${progress?.places ?? 0} so far`, done: false },
   ];
   return (
     <div className="pb-5 sm:pb-7">
-      {excerpt && <div className="plan-walk-excerpt">{excerpt}</div>}
+      {items.length > 0 && (
+        <ul className="capture-given">
+          {items.map((item) => <li key={item.id} title={item.name}><CaptureThumb item={item} /></li>)}
+        </ul>
+      )}
+      {text.trim() && <div className="plan-walk-excerpt">{text.trim()}</div>}
       <ul className="plan-walk-manifest" aria-live="polite">
         {rows.map((row) => (
           <li key={row.name}>
@@ -17,7 +24,7 @@ export default function PlanReading({ excerpt, progress }) {
         ))}
       </ul>
       <p className="plan-walk-hint">
-        A long plan takes up to 40 seconds. You can close this: Trippy finishes reading, and the same plan opens at once when you paste it again.
+        A long plan takes up to 40 seconds. You can close this: Trippy finishes reading, and the same plan opens at once when you add it again.
       </p>
     </div>
   );

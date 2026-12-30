@@ -2,12 +2,15 @@
 //
 //   cd backend; NODE_ENV=test node scripts/modelEval/plan.mjs --compile
 //   cd backend; NODE_ENV=test node scripts/modelEval/plan.mjs [--profile bookings-only] [--repeat 3] [--from 1] [--only id,id]
-//        [--rendered | --all] [--concurrency 3] [--max-usd 4]
+//        [--rendered | --office | --all] [--concurrency 3] [--max-usd 4]
 //   node scripts/modelEval/score.mjs plan --profile control --detail
 //
 // Reads every sheet in fixtures/plan/ with the live reader's own requests, answer check and rules
-// (src/services/claude.js, src/services/planRules.js) and writes one JSON line per plan and run to data/model-eval/runs/plan/<profile>/. By default only the pasted texts
-// run; --rendered runs the screenshots and PDFs instead, --all runs both. --compile sends each of the
+// (src/services/claude.js, src/services/planRules.js) and writes one JSON line per plan and run to
+// data/model-eval/runs/plan/<profile>/. By default only the pasted texts run; --rendered runs the
+// screenshots and PDFs instead, --all runs both. --office runs the Word and Excel files, as the words the
+// app makes of them (fixtures/plan/converted/, written by frontend/src/utils/officeToText.test.js).
+// --compile sends each of the
 // two schemas twice on a one-line plan (cold, then warm) and reports whether the API compiles them;
 // --only compile-places keeps to one.
 //
@@ -33,9 +36,10 @@ import { toPlan } from '../../src/services/planRules.js';
 
 const WORKLOAD = 'plan';
 // W0's $10 was ruled with the plan; $8.09 of it was spent. The owner added about $3 for the
-// second pass (D-47-12; $2.55 spent), about $2 for the third (D-47-13; $1.94 spent) and about $2 for W1's
-// town slept in.
-const PLAN_BUDGET_USD = 14.6;
+// second pass (D-47-12; $2.55 spent), about $2 for the third (D-47-13; $1.94 spent), about $2 for W1's
+// town slept in and about $0.50 for the eleven Word and Excel files of W4 ($0.55 spent). The rest is the
+// reserve for reads in flight.
+const PLAN_BUDGET_USD = 15.5;
 // Above the dearest single plan measured ($0.134, 14 days and 79 places).
 const ITEM_RESERVE_USD = 0.15;
 const DIR = join(FIXTURES_DIR, WORKLOAD);
@@ -48,6 +52,16 @@ function loadFixtures() {
       return { ...file, content: bytes.toString(file.kind === 'text' ? 'utf8' : 'base64') };
     });
     return { ...sheet, files };
+  });
+}
+
+// A Word or Excel file is scored on the sheet of the plan it holds.
+function loadOffice() {
+  const dir = join(DIR, 'converted');
+  return readdirSync(dir).sort().map((f) => {
+    const [, id, ending] = /^(.*)\.(docx|xlsx)\.txt$/.exec(f);
+    const sheet = JSON.parse(readFileSync(join(DIR, `${id}.json`), 'utf8'));
+    return { ...sheet, id: `${ending}-${id}`, tags: [...sheet.tags, 'office'], files: [{ kind: 'text', content: readFileSync(join(dir, f), 'utf8').trim() }] };
   });
 }
 
@@ -105,7 +119,8 @@ async function main() {
     items = filterItems(Object.keys(PLAN_PARTS).flatMap((part) => ['cold', 'warm'].map((variant) => (
       { ...COMPILE_FIXTURE, id: `compile-${part}`, variant, parts: [part], expected: null, tags: ['compile'] }))), args);
   } else {
-    const wanted = loadFixtures().filter((f) => args.flags.has('all') || f.tags.includes('rendered') === args.flags.has('rendered'));
+    const wanted = args.flags.has('office') ? loadOffice() : loadFixtures().filter((f) => !f.tags.includes('office')
+      && (args.flags.has('all') || f.tags.includes('rendered') === args.flags.has('rendered')));
     const fixtures = filterItems(wanted, args);
     if (!fixtures.length) throw new Error('no fixtures selected');
     items = Array.from({ length: args.repeat }, (_, i) => fixtures.map((f) => ({ ...f, variant: `run${args.from + i}`, parts: profile.parts }))).flat();

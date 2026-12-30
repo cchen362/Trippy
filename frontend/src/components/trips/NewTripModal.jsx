@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import InterestTagPicker from './InterestTagPicker';
 import DestinationChipPicker from './DestinationChipPicker';
 import CaptureInput from '../import/CaptureInput.jsx';
+import CaptureSays from '../import/CaptureSays.jsx';
 import ImportPaused from '../import/ImportPaused.jsx';
 import AiPauseLine from '../ai/AiPauseLine.jsx';
 import AddBookingModal from '../logistics/AddBookingModal.jsx';
@@ -16,9 +17,9 @@ import StepTrip from '../planReview/StepTrip.jsx';
 import StepYou from '../planReview/StepYou.jsx';
 import { useAiStatus } from '../../context/AiStatusContext.jsx';
 import { useAiPausePreview } from '../../hooks/useAiPausePreview.js';
+import { useCaptureInputs } from '../../hooks/useCaptureInputs.js';
 import { usePlanPins } from '../../hooks/usePlanPins.js';
 import ModalShell from '../shell/ModalShell.jsx';
-import { fileToInput, textToInput, MAX_INPUTS } from '../../services/importApi.js';
 import { bookingsApi } from '../../services/bookingsApi.js';
 import { planApi } from '../../services/planApi.js';
 import {
@@ -36,13 +37,10 @@ const EMPTY_FORM = {
 
 const FORM_ID = 'new-trip-form';
 
-const READ_FAILED = 'Trippy could not read that plan. Your text is still here. Try again.';
+const READ_FAILED = 'Trippy could not read that plan. What you added is still here. Try again.';
 const DROPPED = 'The connection dropped. Save again: it never makes a second trip.';
 const SAVE_FAILED = 'The trip could not be saved, and nothing was left half done.';
 const NO_CHIPS = [];
-
-// What the reading screen shows of the upload: the pasted words, else the file names.
-const excerptOf = (pastedText, inputs) => pastedText.trim() || inputs.map((input) => input.filename).join('\n');
 
 /**
  * New Trip: paste a plan, wait while it is read, walk through the review and save it in one go (Plan 47), or start from
@@ -55,10 +53,10 @@ export default function NewTripModal({ open, onClose, onSubmit, onSaved, saving,
   const [destinationChips, setDestinationChips] = useState([]);
   const [error, setError] = useState(null);
 
-  const [inputs, setInputs] = useState([]);
-  const [pastedText, setPastedText] = useState('');
-  const [inputError, setInputError] = useState(null);
-  const [notAPlan, setNotAPlan] = useState(null);
+  // D-43-10 (Plan 43): no paste box and no reading while AI is off. A review already open goes on: saving makes no
+  // model call (D-47-6, Plan 47).
+  const paused = off && phase === 'capture';
+  const capture = useCaptureInputs({ open, accepting: phase === 'capture' && !paused });
   const [readProgress, setReadProgress] = useState(null);
 
   const [plan, setPlan] = useState(null); // { artifactId, extraction }
@@ -108,10 +106,7 @@ export default function NewTripModal({ open, onClose, onSubmit, onSaved, saving,
     setForm(EMPTY_FORM);
     setDestinationChips([]);
     setError(null);
-    setInputs([]);
-    setPastedText('');
-    setInputError(null);
-    setNotAPlan(null);
+    capture.reset();
     setReadProgress(null);
     setPlan(null);
     setDraft(null);
@@ -142,55 +137,20 @@ export default function NewTripModal({ open, onClose, onSubmit, onSaved, saving,
     onClose();
   };
 
-  const totalInputCount = inputs.length + (pastedText.trim() ? 1 : 0);
-
-  const handleAddFiles = async (fileList) => {
-    setInputError(null);
-    const files = Array.from(fileList);
-    if (totalInputCount + files.length > MAX_INPUTS) {
-      setInputError(`Only ${MAX_INPUTS} inputs allowed — remove some first.`);
-      return;
-    }
-    for (const file of files) {
-      try {
-        const input = await fileToInput(file);
-        setInputs((current) => [...current, { ...input, localId: crypto.randomUUID() }]);
-      } catch (err) {
-        setInputError(err.message);
-      }
-    }
-  };
-
-  const handleRemoveInput = (localId) => {
-    setInputs((current) => current.filter((input) => input.localId !== localId));
-  };
-
   const handleRead = async () => {
-    setInputError(null);
-    setNotAPlan(null);
-
-    let textInput = null;
-    try {
-      textInput = textToInput(pastedText);
-    } catch (err) {
-      setInputError(err.message);
-      return;
-    }
-    const allInputs = [
-      ...inputs.map(({ kind, mediaType, filename, content }) => ({ kind, mediaType, filename, content })),
-      ...(textInput ? [textInput] : []),
-    ];
-    if (allInputs.length === 0) return;
+    capture.quiet();
+    const inputs = capture.inputs();
+    if (!inputs) return;
 
     const controller = new AbortController();
     requestRef.current = controller;
     setReadProgress(null);
     setPhase('reading');
     try {
-      const { artifact, extraction } = await planApi.read(allInputs, { onProgress: setReadProgress, signal: controller.signal });
+      const { artifact, extraction } = await planApi.read(inputs, { onProgress: setReadProgress, signal: controller.signal });
       if (controller.signal.aborted) return;
       if (extraction.plan.kind !== 'plan') {
-        setNotAPlan(`${extraction.summary} Check what you pasted, or start from scratch.`);
+        capture.say(`${extraction.summary} Check what you added, or start from scratch.`, false);
         setPhase('capture');
         return;
       }
@@ -204,7 +164,7 @@ export default function NewTripModal({ open, onClose, onSubmit, onSaved, saving,
       setPhase('capture');
       if (reportRefusal(err)) return;
       console.error('[plan] read failed:', err?.message || err);
-      setInputError(err.status === 400 && err.message ? err.message : READ_FAILED);
+      capture.say(err.status === 400 && err.message ? err.message : READ_FAILED);
     }
   };
 
@@ -254,10 +214,6 @@ export default function NewTripModal({ open, onClose, onSubmit, onSaved, saving,
       setError(err.message);
     }
   };
-
-  // D-43-10 (Plan 43): no paste box and no reading while AI is off. A review already open goes on: saving makes no
-  // model call (D-47-6, Plan 47).
-  const paused = off && phase === 'capture';
 
   const steps = draft ? stepsOf(draft) : [];
   const at = Math.max(steps.findIndex((s) => s.key === step), 0);
@@ -313,14 +269,13 @@ export default function NewTripModal({ open, onClose, onSubmit, onSaved, saving,
     // What went wrong stands above the buttons: under the paste box it would be out of sight on a phone.
     footer = (
       <>
-        {!paused && notAPlan && <p className="plan-walk-count" role="status">{notAPlan}</p>}
-        {!paused && inputError && <p className="plan-walk-count is-bad" role="alert">{inputError}</p>}
+        {!paused && <CaptureSays says={capture.says} />}
         <div className={`flex items-center gap-3 ${paused ? 'justify-end' : 'justify-between'}`}>
           <button type="button" onClick={() => setPhase('details')} className={paused ? 'plan-walk-btn' : 'plan-walk-btn is-bare'}>
             {paused ? 'Skip — start from scratch' : 'Start from scratch'}
           </button>
           {!paused && (
-            <button type="button" onClick={handleRead} disabled={totalInputCount === 0} className="plan-walk-btn is-gold">Read it</button>
+            <button type="button" onClick={handleRead} disabled={!capture.ready} className="plan-walk-btn is-gold">Read it</button>
           )}
         </div>
       </>
@@ -372,21 +327,14 @@ export default function NewTripModal({ open, onClose, onSubmit, onSaved, saving,
         {phase === 'capture' && !paused && (
           <div className="pb-5 sm:pb-7">
             <CaptureInput
-              inputs={inputs}
-              pastedText={pastedText}
-              onPastedTextChange={setPastedText}
-              onAddFiles={handleAddFiles}
-              onRemoveInput={handleRemoveInput}
-              intro="A whole plan from another assistant or your own notes, or a single confirmation. Trippy sorts out the days, the bookings and the places."
-              rows={7}
-              placeholder="Day 1: land in Lisbon, check in, walk down to the river…"
-              dropHint="screenshot or PDF"
-              countWhenEmpty={false}
+              capture={capture}
+              intro="A whole plan, your own notes or one confirmation. Trippy sorts out the days, the bookings and the places."
+              placeholder="Paste or type your plan here. Day 1: land in Lisbon, check in…"
             />
           </div>
         )}
 
-        {phase === 'reading' && <PlanReading excerpt={excerptOf(pastedText, inputs)} progress={readProgress} />}
+        {phase === 'reading' && <PlanReading items={capture.items} text={capture.text} progress={readProgress} />}
         {isSaving && <PlanSaving progress={saveProgress} />}
 
         {isReview && (

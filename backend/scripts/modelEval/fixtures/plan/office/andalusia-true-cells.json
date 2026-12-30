@@ -1,0 +1,338 @@
+{
+  "id": "andalusia-true-cells",
+  "kind": "xlsx",
+  "sheets": [
+    {
+      "name": "Days",
+      "columns": [
+        "Date",
+        "Time",
+        "What",
+        "Where",
+        "Notes"
+      ],
+      "days": [
+        {
+          "date": "2027-04-15",
+          "rows": [
+            {
+              "time": "17:30",
+              "what": "Real Alcázar de Sevilla",
+              "where": "Seville centre",
+              "notes": "gardens stay open late"
+            },
+            {
+              "time": "",
+              "what": "Metropol Parasol",
+              "where": "Plaza de la Encarnación",
+              "notes": "go up at sunset"
+            },
+            {
+              "time": "20:30",
+              "what": "Bar Eslava",
+              "where": "Calle Eslava",
+              "notes": "tapas, loud"
+            },
+            {
+              "time": "",
+              "what": "Plaza de España",
+              "where": "Parque de María Luisa",
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "date": "2027-04-16",
+          "rows": [
+            {
+              "time": "09:00",
+              "what": "Catedral de Sevilla",
+              "where": "Giralda",
+              "notes": "climb the Giralda first, queue is shorter early"
+            },
+            {
+              "time": "",
+              "what": "Barrio Santa Cruz",
+              "where": "old town",
+              "notes": "no list, just walk"
+            },
+            {
+              "time": "13:30",
+              "what": "Mercado de Triana",
+              "where": "Triana",
+              "notes": "lunch, gets busy"
+            },
+            {
+              "time": "",
+              "what": "Calle Betis",
+              "where": "Triana riverside",
+              "notes": "sunset walk"
+            }
+          ]
+        },
+        {
+          "date": "2027-04-17",
+          "rows": [
+            {
+              "time": "10:00",
+              "what": "Museo de Bellas Artes de Sevilla",
+              "where": "Plaza del Museo",
+              "notes": ""
+            },
+            {
+              "time": "",
+              "what": "Itálica",
+              "where": "Santiponce, bus 170 from Prado",
+              "notes": "Roman ruins, allow 2 hrs"
+            },
+            {
+              "time": "20:00",
+              "what": "Casa de la Memoria flamenco show",
+              "where": "Calle Ximénez de Enciso",
+              "notes": "book ahead"
+            }
+          ]
+        },
+        {
+          "date": "2027-04-18",
+          "rows": [
+            {
+              "time": "14:30",
+              "what": "Alhambra",
+              "where": "Granada, Nasrid Palaces slot",
+              "notes": "timed ticket, do not be late"
+            },
+            {
+              "time": "",
+              "what": "Generalife",
+              "where": "Alhambra grounds",
+              "notes": ""
+            },
+            {
+              "time": "",
+              "what": "Plaza Nueva",
+              "where": "Granada centre",
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "date": "2027-04-19",
+          "rows": [
+            {
+              "time": "08:30",
+              "what": "Albaicín",
+              "where": "uphill from Plaza Nueva",
+              "notes": "steep, go early"
+            },
+            {
+              "time": "",
+              "what": "Mirador de San Nicolás",
+              "where": "Albaicín",
+              "notes": "view of the Alhambra"
+            },
+            {
+              "time": "11:00",
+              "what": "Capilla Real de Granada",
+              "where": "Calle Oficios",
+              "notes": ""
+            },
+            {
+              "time": "",
+              "what": "Catedral de Granada",
+              "where": "Gran Vía",
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "date": "2027-04-20",
+          "rows": [
+            {
+              "time": "08:30",
+              "what": "Hammam Al Ándalus",
+              "where": "Calle Basilio Pavón",
+              "notes": "book the 08:30 slot"
+            },
+            {
+              "time": "12:30",
+              "what": "Los Diamantes",
+              "where": "Calle Elvira",
+              "notes": "last lunch, then taxi to Málaga, allow 2 hrs"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Booked",
+      "columns": [
+        "What",
+        "From",
+        "To",
+        "Reference",
+        "Price"
+      ],
+      "rows": [
+        [
+          "Flight to Seville, FR1834 London Stansted to Seville",
+          {
+            "datetime": "2027-04-15T11:20"
+          },
+          {
+            "datetime": "2027-04-15T14:05"
+          },
+          "DEMO01",
+          {
+            "number": 186.4
+          }
+        ],
+        [
+          "Hotel Alfonso XIII, Seville (3 nights)",
+          {
+            "date": "2027-04-15"
+          },
+          {
+            "date": "2027-04-18"
+          },
+          "DEMO03",
+          {
+            "number": 412.5
+          }
+        ],
+        [
+          "Train Seville Santa Justa to Granada, Avant",
+          {
+            "datetime": "2027-04-18T10:05"
+          },
+          {
+            "datetime": "2027-04-18T12:40"
+          },
+          "DEMO04",
+          {
+            "number": 58.2
+          }
+        ],
+        [
+          "Hotel Carmen de los Mártires, Granada (2 nights)",
+          {
+            "date": "2027-04-18"
+          },
+          {
+            "date": "2027-04-20"
+          },
+          "",
+          {
+            "number": 236
+          }
+        ],
+        [
+          "Flight home, FR1841 Málaga to London Stansted",
+          {
+            "datetime": "2027-04-20T17:40"
+          },
+          {
+            "datetime": "2027-04-20T19:40"
+          },
+          "DEMO02",
+          {
+            "number": 143.9
+          }
+        ]
+      ]
+    },
+    {
+      "name": "Old plan",
+      "hidden": true,
+      "columns": [
+        "Date",
+        "Time",
+        "What",
+        "Where",
+        "Notes"
+      ],
+      "days": [
+        {
+          "date": "2027-04-15",
+          "rows": [
+            {
+              "time": "16:00",
+              "what": "Real Alcázar de Sevilla",
+              "where": "Seville",
+              "notes": ""
+            },
+            {
+              "time": "",
+              "what": "Plaza de España",
+              "where": "Seville",
+              "notes": ""
+            },
+            {
+              "time": "",
+              "what": "Hotel Las Casas de la Judería",
+              "where": "Judería, Seville",
+              "notes": "check in, bags up"
+            }
+          ]
+        },
+        {
+          "date": "2027-04-16",
+          "rows": [
+            {
+              "time": "09:30",
+              "what": "Catedral de Sevilla",
+              "where": "Seville",
+              "notes": ""
+            },
+            {
+              "time": "",
+              "what": "Barrio Santa Cruz",
+              "where": "Seville",
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "date": "2027-04-17",
+          "rows": [
+            {
+              "time": "11:00",
+              "what": "Mezquita-Catedral de Córdoba",
+              "where": "Córdoba old town",
+              "notes": "train from Seville, then sleep in Córdoba"
+            },
+            {
+              "time": "",
+              "what": "Alcázar de los Reyes Cristianos",
+              "where": "Córdoba",
+              "notes": ""
+            },
+            {
+              "time": "",
+              "what": "Puente Romano",
+              "where": "Córdoba, river",
+              "notes": ""
+            }
+          ]
+        },
+        {
+          "date": "2027-04-18",
+          "rows": [
+            {
+              "time": "10:00",
+              "what": "Jardines de Viana",
+              "where": "Córdoba",
+              "notes": ""
+            },
+            {
+              "time": "",
+              "what": "Medina Azahara",
+              "where": "outside Córdoba",
+              "notes": "taxi, 20 min"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -266,6 +266,7 @@ counted) the recovered, right, generic and wrong counts and the wrong-place rate
 NODE_ENV=test node scripts/modelEval/plan.mjs --compile                          # does each schema compile
 NODE_ENV=test node scripts/modelEval/plan.mjs --profile control --repeat 3 --concurrency 6
 NODE_ENV=test node scripts/modelEval/plan.mjs --profile control --rendered      # screenshots and PDFs
+NODE_ENV=test node scripts/modelEval/plan.mjs --profile control --office        # Word and Excel files (W4)
 node scripts/modelEval/score.mjs plan --run <file.jsonl>,<file.jsonl> --detail   # files are pooled
 NODE_ENV=test node scripts/modelEval/planMapTiming.mjs --run <file.jsonl> --plan vietnam-fourteen-days
 ```
@@ -287,6 +288,11 @@ NODE_ENV=test node scripts/modelEval/planMapTiming.mjs --run <file.jsonl> --plan
   took out (`keepsPlace()`) are printed as "dropped by the code check".
 - `renderPlanFixtures.mjs` (screenshots, PDFs) and `renderPlanOffice.py` (Word, Excel, for Plan 47 W4; needs
   `python-docx` and `openpyxl`) build the files from the texts and fail if a word is missing.
+- The three hard Word and Excel plans (W4) have no text of their own: their content is `fixtures/plan/office/<id>.json`.
+  Pass their ids to `renderPlanOffice.py`; without ids it also rebuilds the eight older files and changes them in git.
+- `fixtures/plan/converted/` holds the words the app makes of each Word and Excel file, written by
+  `frontend/src/utils/officeToText.test.js`. `--office` reads those, as ids `docx-<id>` and `xlsx-<id>`. `expected.hiddenOnly` names
+  places that stand only on a hidden sheet and must appear nowhere.
 - `planMapTiming.mjs` makes no model call. It works on a database copy, empties the Google key and refuses any
   host but Nominatim, which allows one request a second.
 

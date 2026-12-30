@@ -1,112 +1,68 @@
-import { X } from 'lucide-react';
-import { MAX_INPUTS } from '../../services/importApi.js';
+import { useRef } from 'react';
+import { ClipboardPaste, Paperclip, X } from 'lucide-react';
+import CaptureThumb from './CaptureThumb.jsx';
+import PasteKeys from './PasteKeys.jsx';
+import { ACCEPT } from '../../utils/captureFile.js';
+import { canReadClipboard } from '../../utils/clipboardPaste.js';
 
-const KIND_LABEL = { text: 'TEXT', image: 'IMAGE', pdf: 'PDF' };
+/**
+ * D-47-24 (Plan 47): the one box of New Trip and Import, holding the text, the added things and the ways to add more.
+ * `capture` is useCaptureInputs'. What it has to say stands above the sheet's buttons (CaptureSays), never in here, where
+ * it would be out of sight on a phone. `busy` holds everything still while an import is read.
+ */
+export default function CaptureInput({ capture, intro, placeholder, busy = false }) {
+  const fileRef = useRef(null);
+  const { items, text, over, full } = capture;
+  const filled = items.length > 0;
 
-export default function CaptureInput({
-  inputs,
-  pastedText,
-  onPastedTextChange,
-  onAddFiles,
-  onRemoveInput,
-  error,
-  intro = 'Paste a confirmation email, or drop a screenshot / PDF.',
-  rows = 5,
-  placeholder = 'Paste a booking confirmation email, itinerary, or note...',
-  dropHint = 'or drag & drop',
-  countWhenEmpty = true,
-}) {
-  const totalCount = inputs.length + (pastedText.trim() ? 1 : 0);
-
-  const handleFileInputChange = (event) => {
-    if (event.target.files?.length) onAddFiles(event.target.files);
+  const handleChosen = (event) => {
+    const files = Array.from(event.target.files ?? []);
     event.target.value = '';
-  };
-
-  const handleDrop = (event) => {
-    event.preventDefault();
-    if (event.dataTransfer.files?.length) onAddFiles(event.dataTransfer.files);
+    if (files.length) capture.addFiles(files);
   };
 
   return (
     <>
-      <p className="font-body text-lg mb-6" style={{ color: 'var(--cream-dim)' }}>
-        {intro}
-      </p>
-
-      <label className="block mb-4">
-        <span className="modal-label">Paste text</span>
+      <p className="capture-intro">{intro}</p>
+      <div className={`field-well capture-box${filled ? ' is-filled' : ''}${over ? ' is-over' : ''}`}>
         <textarea
-          value={pastedText}
-          onChange={(e) => onPastedTextChange(e.target.value)}
-          className="modal-input resize-none"
-          rows={rows}
-          placeholder={placeholder}
+          aria-label="Your plan or confirmation"
+          value={text}
+          onChange={(event) => capture.changeText(event.target.value)}
+          disabled={busy}
+          placeholder={filled ? 'Add text too, if you like' : placeholder}
         />
-      </label>
-
-      <label
-        onDrop={handleDrop}
-        onDragOver={(e) => e.preventDefault()}
-        className="flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed cursor-pointer"
-        style={{ borderColor: 'var(--ink-border)', minHeight: '96px', color: 'var(--cream-mute)' }}
-      >
-        <input
-          type="file"
-          multiple
-          accept="image/*,application/pdf"
-          onChange={handleFileInputChange}
-          className="sr-only"
-        />
-        <span className="font-mono text-[11px] tracking-[0.22em] uppercase">Tap to choose files</span>
-        <span className="font-mono text-[11px] tracking-[0.22em] uppercase">{dropHint}</span>
-      </label>
-
-      {inputs.length > 0 && (
-        <div className="mt-4 space-y-2">
-          {inputs.map((input) => (
-            <div
-              key={input.localId}
-              className="flex items-center justify-between gap-3 rounded-xl border px-4 py-2"
-              style={{ borderColor: 'var(--ink-border)' }}
-            >
-              <div className="flex items-center gap-3 min-w-0">
-                <span
-                  className="font-mono text-[10px] tracking-[0.18em] uppercase px-2 py-1 rounded-full border shrink-0"
-                  style={{ color: 'var(--cream-mute)', borderColor: 'var(--ink-border)' }}
-                >
-                  {KIND_LABEL[input.kind]}
-                </span>
-                <span className="font-mono text-xs truncate" style={{ color: 'var(--cream-dim)' }}>
-                  {input.filename}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => onRemoveInput(input.localId)}
-                aria-label={`Remove ${input.filename}`}
-                className="shrink-0 inline-flex items-center justify-center rounded-full"
-                style={{ width: 44, height: 44, color: 'var(--cream-dim)' }}
-              >
-                <X size={16} />
-              </button>
-            </div>
-          ))}
+        {filled && (
+          <ul className={`capture-items${items.length > 1 ? ' is-pairs' : ''}`}>
+            {items.map((item) => (
+              <li key={item.id}>
+                <CaptureThumb item={item} />
+                <div className="min-w-0" aria-live="polite">
+                  <p className="capture-name">{item.name}</p>
+                  {(item.opening || item.note) && <p className="capture-note">{item.opening ? 'Opening…' : item.note}</p>}
+                </div>
+                <button type="button" onClick={() => capture.remove(item.id)} disabled={busy} aria-label={`Remove ${item.name}`} className="capture-x">
+                  <X size={16} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="capture-bar">
+          {canReadClipboard() && (
+            <button type="button" onClick={capture.pasteFromClipboard} disabled={busy} className="capture-paste">
+              <ClipboardPaste size={16} /> Paste
+            </button>
+          )}
+          <button type="button" onClick={() => fileRef.current?.click()} disabled={busy}>
+            <Paperclip size={16} /> Choose files
+          </button>
+          <PasteKeys>pastes a screenshot too</PasteKeys>
         </div>
-      )}
-
-      {(countWhenEmpty || totalCount > 0) && (
-        <p className="mt-3 font-mono text-[11px] tracking-[0.22em] uppercase" style={{ color: 'var(--cream-mute)' }}>
-          {totalCount} / {MAX_INPUTS} inputs
-        </p>
-      )}
-
-      {error && (
-        <p className="mt-3 font-mono text-xs" style={{ color: '#e05a5a' }}>
-          {error}
-        </p>
-      )}
-
+        {over && <div className="capture-drop">Let go to add it</div>}
+      </div>
+      {!full && <p className="capture-kinds">Screenshots, PDF, Word or Excel. Up to four things at a time.</p>}
+      <input ref={fileRef} type="file" multiple accept={ACCEPT} onChange={handleChosen} className="sr-only" tabIndex={-1} aria-hidden="true" />
     </>
   );
 }

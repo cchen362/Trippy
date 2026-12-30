@@ -23,6 +23,12 @@ export default function ExtractionReview({
         <p className="font-body text-lg mb-6" style={{ color: 'var(--cream-dim)' }}>
           {extraction.summary}
         </p>
+        {/* Q-47-16 (Plan 47) is open: until it is ruled, a plan's places reach an existing trip through the co-pilot. */}
+        {extraction.isTravelRelated && (
+          <p className="font-body text-lg mb-6" style={{ color: 'var(--cream-dim)' }}>
+            Import takes bookings only. If there are places in it for your days, paste them to the co-pilot.
+          </p>
+        )}
         <button type="button" onClick={onRetry} className="modal-action">
           Try Again
         </button>

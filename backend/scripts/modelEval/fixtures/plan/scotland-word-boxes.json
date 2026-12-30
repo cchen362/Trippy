@@ -1,0 +1,267 @@
+{
+  "id": "scotland-word-boxes",
+  "description": "Word document with a table, a text-box dinner reservation, two pictures and an undated list; Edinburgh 2 nights, Skye 2 nights",
+  "tags": [
+    "office",
+    "docx",
+    "table",
+    "textbox",
+    "flights",
+    "hotel-stay",
+    "undated"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "converted/scotland-word-boxes.docx.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-06-07",
+      "endDate": "2027-06-11",
+      "dayCount": 5,
+      "destinations": [
+        {
+          "city": [
+            "Edinburgh"
+          ],
+          "countryCode": "GB"
+        },
+        {
+          "city": [
+            "Portree",
+            "Isle of Skye",
+            "Skye"
+          ],
+          "countryCode": "GB"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "flight",
+        "startDatetime": "2027-06-07T08:10",
+        "endDatetime": "2027-06-07T09:35",
+        "origin": [
+          "London Heathrow",
+          "Heathrow",
+          "LHR"
+        ],
+        "destination": [
+          "Edinburgh",
+          "EDI"
+        ],
+        "number": "BA1442",
+        "confirmationRef": "DEMO01"
+      },
+      {
+        "type": "flight",
+        "startDatetime": "2027-06-11T16:40",
+        "endDatetime": "2027-06-11T18:05",
+        "origin": [
+          "Inverness",
+          "INV"
+        ],
+        "destination": [
+          "London Heathrow",
+          "Heathrow",
+          "LHR"
+        ],
+        "number": "BA1451",
+        "confirmationRef": "DEMO01"
+      },
+      {
+        "type": "hotel",
+        "name": [
+          "The Glasshouse",
+          "Glasshouse Hotel"
+        ],
+        "startDate": "2027-06-07",
+        "endDate": "2027-06-09",
+        "startDay": 1,
+        "endDay": 3,
+        "confirmationRef": "DEMO02",
+        "assumed": false,
+        "stayCase": true
+      },
+      {
+        "type": "hotel",
+        "name": [
+          "Rosedale Hotel",
+          "Rosedale"
+        ],
+        "startDate": "2027-06-09",
+        "endDate": "2027-06-11",
+        "startDay": 3,
+        "endDay": 5,
+        "confirmationRef": "DEMO03",
+        "assumed": false,
+        "stayCase": true
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-06-07",
+        "places": [
+          {
+            "name": [
+              "Edinburgh Castle",
+              "Castle"
+            ],
+            "time": "",
+            "city": "Edinburgh"
+          },
+          {
+            "name": [
+              "Royal Mile"
+            ],
+            "time": "",
+            "city": "Edinburgh"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-06-08",
+        "places": [
+          {
+            "name": [
+              "Arthur's Seat",
+              "Arthurs Seat"
+            ],
+            "time": "",
+            "city": "Edinburgh"
+          },
+          {
+            "name": [
+              "National Museum of Scotland"
+            ],
+            "time": "",
+            "city": "Edinburgh"
+          },
+          {
+            "name": [
+              "Dean Village"
+            ],
+            "time": "",
+            "city": "Edinburgh"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-06-09",
+        "places": [
+          {
+            "name": [
+              "Glenfinnan Viaduct",
+              "Glenfinnan"
+            ],
+            "time": "",
+            "city": "Glenfinnan"
+          },
+          {
+            "name": [
+              "Portree harbour",
+              "Portree Harbour"
+            ],
+            "time": "",
+            "city": "Portree"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-06-10",
+        "places": [
+          {
+            "name": [
+              "Old Man of Storr",
+              "The Old Man of Storr"
+            ],
+            "time": "",
+            "city": "Skye"
+          },
+          {
+            "name": [
+              "Fairy Pools"
+            ],
+            "time": "",
+            "city": "Skye"
+          },
+          {
+            "name": [
+              "Rosedale Hotel restaurant",
+              "Rosedale restaurant",
+              "Rosedale Hotel dining room"
+            ],
+            "time": "19:15",
+            "city": "Portree"
+          }
+        ]
+      },
+      {
+        "day": 5,
+        "date": "2027-06-11",
+        "places": [
+          {
+            "name": [
+              "Quiraing"
+            ],
+            "time": "",
+            "city": "Skye"
+          }
+        ]
+      }
+    ],
+    "undated": [
+      {
+        "name": [
+          "Dunvegan Castle"
+        ],
+        "city": "Skye"
+      },
+      {
+        "name": [
+          "Neist Point",
+          "Neist Point lighthouse"
+        ],
+        "city": "Skye"
+      },
+      {
+        "name": [
+          "Talisker Distillery",
+          "Talisker"
+        ],
+        "city": "Skye"
+      }
+    ],
+    "allowed": [],
+    "mustNotBeStays": [],
+    "nights": [
+      [
+        "Edinburgh"
+      ],
+      [
+        "Edinburgh"
+      ],
+      [
+        "Portree",
+        "Isle of Skye",
+        "Skye"
+      ],
+      [
+        "Portree",
+        "Isle of Skye",
+        "Skye"
+      ],
+      [
+        ""
+      ]
+    ]
+  }
+}

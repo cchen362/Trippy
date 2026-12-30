@@ -1,0 +1,65 @@
+{
+  "id": "copenhagen-day-columns",
+  "kind": "xlsx",
+  "grid": {
+    "name": "Sheet1",
+    "rows": [
+      [
+        "",
+        "Fri 3 Sept 2027",
+        "Sat 4 Sept",
+        "Sun 5 Sept",
+        "Mon 6 Sept"
+      ],
+      [
+        "morning",
+        "Fly SK 4411 Heathrow to Copenhagen, dep 07:15, lands 09:40",
+        "Rosenborg Castle\nwalk the gardens after",
+        "Øresund train to Malmö, 10:15 from Copenhagen H",
+        "Check out 10:00"
+      ],
+      [
+        "lunch",
+        "",
+        "Torvehallerne",
+        "Lilla Torg\nsmørrebrød",
+        ""
+      ],
+      [
+        "afternoon",
+        "Nyhavn\nChristiansborg Palace",
+        "",
+        "Malmöhus Castle\nTurning Torso from outside",
+        "Designmuseum Danmark"
+      ],
+      [
+        "dinner",
+        "",
+        "7pm Kødbyens Fiskebar",
+        "",
+        "Dinner at Hotel d'Angleterre, the bar\nFly SK 4420 to Heathrow, dep 21:25"
+      ],
+      [
+        "sleep",
+        "Hotel Nimb",
+        "Hotel Nimb",
+        "Hotel Nimb",
+        ""
+      ],
+      [
+        "",
+        "",
+        "",
+        "",
+        ""
+      ],
+      [
+        "maybe:",
+        "Tivoli Gardens",
+        "Carlsberg Glyptotek",
+        "",
+        ""
+      ]
+    ]
+  }
+}

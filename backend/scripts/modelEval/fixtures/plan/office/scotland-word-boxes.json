@@ -1,0 +1,32 @@
+{
+  "id": "scotland-word-boxes",
+  "kind": "docx",
+  "blocks": [
+    { "type": "heading", "level": 1, "text": "Scotland, 7 to 11 June 2027" },
+    { "type": "paragraph", "text": "Five days. Two nights in Edinburgh, two on Skye, then the drive back to Inverness and fly home. Booking emails are in the folder, refs below." },
+    { "type": "picture", "label": "Route map" },
+    { "type": "heading", "level": 2, "text": "Flights and hotels" },
+    { "type": "list", "items": [
+      "Out: BA 1442, London Heathrow to Edinburgh, Mon 7 June, 08:10 to 09:35. Ref DEMO01",
+      "Home: BA 1451, Inverness to London Heathrow, Fri 11 June, 16:40 to 18:05. Ref DEMO01",
+      "Edinburgh: The Glasshouse, 2 nights (Mon 7 and Tue 8 June). Ref DEMO02",
+      "Skye: Rosedale Hotel, Portree, 2 nights (Wed 9 and Thu 10 June). Ref DEMO03"
+    ] },
+    { "type": "heading", "level": 2, "text": "Day by day" },
+    { "type": "table", "columns": ["Day", "Morning", "Afternoon", "Evening"], "rows": [
+      ["Mon 7 June", "", "Edinburgh Castle\nRoyal Mile", ""],
+      ["Tue 8 June", "Arthur's Seat", "National Museum of Scotland", "Dean Village"],
+      ["Wed 9 June", "Drive to Skye, leave 08:30", "Glenfinnan Viaduct", "Portree harbour walk"],
+      ["Thu 10 June", "Old Man of Storr", "Fairy Pools", ""],
+      ["Fri 11 June", "Quiraing", "Drive to Inverness, flight 16:40", ""]
+    ] },
+    { "type": "picture", "label": "Packing list" },
+    { "type": "textbox", "text": "Dinner booked: table for 2 at the Rosedale restaurant, Thu 10 June, 19:15. Ref DEMO04" },
+    { "type": "heading", "level": 2, "text": "If there is time" },
+    { "type": "list", "items": [
+      "Dunvegan Castle",
+      "Neist Point lighthouse",
+      "Talisker Distillery"
+    ] }
+  ]
+}

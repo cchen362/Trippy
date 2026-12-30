@@ -2190,6 +2190,51 @@ button.share-day-row:hover .share-day-chev { color: var(--cream); }
   .integration-client svg { transition: none; }
 }
 
+/* The box that takes everything (components/import, D-47-24, Plan 47): New Trip, Import, and a paste into a booking's documents. */
+.capture-intro { margin-bottom: 16px; font-size: 19px; line-height: 1.4; color: var(--cream-dim); }
+.capture-box { position: relative; border-radius: 14px; }
+.capture-box:focus-within { border-color: var(--gold-line); }
+.capture-box.is-over { border-color: var(--gold); }
+.capture-box textarea { display: block; width: 100%; min-height: 132px; padding: 15px 16px; border: 0; outline: 0; resize: none; background: none; color: var(--cream); font-family: 'DM Mono', monospace; font-size: 16px; line-height: 1.45; }
+.capture-box textarea::placeholder { color: var(--cream-mute); opacity: 1; }
+.capture-box.is-filled textarea { min-height: 0; height: 54px; }
+.capture-box.is-filled textarea:not(:placeholder-shown) { height: 100px; }
+.capture-items li { display: grid; grid-template-columns: 64px minmax(0, 1fr) 44px; gap: 12px; align-items: center; margin: 0 6px 0 12px; padding: 8px 0; border-top: 1px solid var(--ink-border); }
+.capture-thumb { display: grid; width: 64px; height: 46px; place-items: center; overflow: hidden; border: 1px solid var(--ink-border-strong); border-radius: 6px; color: var(--cream-dim); }
+.capture-thumb img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.capture-thumb.is-file { border-color: var(--ink-border); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.1em; }
+.capture-name { overflow: hidden; color: var(--cream); font-size: 18px; line-height: 1.25; white-space: nowrap; text-overflow: ellipsis; }
+.capture-note { color: var(--cream-dim); font-size: 16px; line-height: 1.25; }
+.capture-x { display: grid; width: 44px; height: 44px; place-items: center; color: var(--cream-mute); }
+.capture-x:hover { color: var(--cream); }
+.capture-bar { display: flex; min-height: 50px; padding: 0 16px; align-items: center; gap: 22px; border-top: 1px solid var(--obsidian-divider); }
+.capture-bar button { display: inline-flex; min-height: 48px; align-items: center; gap: 9px; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; }
+.capture-bar button:hover { color: var(--cream); }
+.capture-bar button:disabled, .capture-x:disabled { opacity: 0.45; }
+.capture-keys { display: none; color: var(--cream-dim); font-size: 16px; }
+.capture-keys kbd { padding: 1px 6px; border: 1px solid var(--ink-border-strong); border-radius: 5px; font-family: 'DM Mono', monospace; font-size: 11px; }
+.capture-kinds { margin-top: 10px; color: var(--cream-dim); font-size: 16px; }
+.capture-drop { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 13px; background: rgba(13,11,9,0.9); color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-size: 24px; pointer-events: none; }
+.capture-say { margin-bottom: 12px; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 12px; line-height: 1.55; overflow-wrap: anywhere; }
+.capture-say.is-bad { color: #e05a5a; }
+.capture-given { display: flex; margin-bottom: 14px; flex-wrap: wrap; gap: 10px; }
+.capture-given .capture-thumb { width: 74px; height: 56px; }
+.capture-ask { display: grid; margin-top: 14px; padding: 14px; grid-template-columns: 96px minmax(0, 1fr); gap: 14px; border: 1px solid var(--gold-line); border-radius: 14px; font-size: 19px; line-height: 1.35; overflow-wrap: anywhere; }
+.capture-ask .capture-thumb { width: 96px; height: 72px; }
+.capture-ask > div:last-child { display: flex; grid-column: 1 / -1; align-items: center; gap: 18px; }
+@media (min-width: 640px) {
+  .capture-box:not(.is-filled) textarea { min-height: 150px; }
+  .capture-items.is-pairs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .capture-items.is-pairs li:nth-child(even) { margin-left: 6px; }
+  /* A mouse most likely comes with a keyboard: it gets the paste keys, and anything else the Paste button (D-47-27). */
+  @media (hover: hover) and (pointer: fine) {
+    .capture-keys { display: block; margin-left: auto; }
+    .capture-bar .capture-paste { display: none; }
+    .booking-sheet-actions .capture-keys { margin: 0; align-self: center; }
+    .booking-sheet-actions { grid-template-columns: 1fr auto auto; }
+  }
+}
+
 /* The pasted-plan review (components/planReview, Plan 47). The sheet is obsidian, so nothing here is filled
    but the one gold action, the fields and the excerpt. */
 .plan-walk-btn { min-height: 44px; padding: 0 20px; border: 1px solid var(--ink-border); border-radius: 12px; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 12px; letter-spacing: 0.2em; text-transform: uppercase; }

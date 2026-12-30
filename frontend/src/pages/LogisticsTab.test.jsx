@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router-dom';
 import LogisticsTab from './LogisticsTab.jsx';
 import { factsApi } from '../services/factsApi.js';
 import { bookingsApi } from '../services/bookingsApi.js';
+import { browserPictures } from '../utils/pictureFile.js';
 
 const hotel = {
   id: 'b-hotel',
@@ -48,9 +49,6 @@ vi.mock('../hooks/useCollaboration.js', () => ({
 vi.mock('../services/factsApi.js', () => ({ factsApi: { list: vi.fn() } }));
 vi.mock('../services/bookingsApi.js', () => ({
   bookingsApi: { addAttachment: vi.fn(), removeAttachment: vi.fn() },
-}));
-vi.mock('../services/importApi.js', () => ({
-  fileToInput: vi.fn().mockResolvedValue({ mediaType: 'application/pdf', filename: 'x.pdf', content: 'AA' }),
 }));
 
 // The cards, modals and expense sheet have their own suites; here they are reduced to the
@@ -302,5 +300,61 @@ describe('LogisticsTab — a document waiting for AI (Plan 43)', () => {
     globalThis.__addBookingOpen = false;
     act(() => { globalThis.__captureProps.onEnterManually(); });
     expect(globalThis.__addBookingOpen).toBe(true);
+  });
+});
+
+describe('LogisticsTab — a document pasted into the booking sheet (D-47-22, Plan 47)', () => {
+  const png = [0x89, 0x50, 0x4e, 0x47, 0, 0, 0, 0, 0, 0, 0, 0];
+  const shot = (name = 'image.png') => new File([new Uint8Array(png)], name, { type: 'image/png' });
+  const paste = (files, words = '') => act(async () => {
+    document.body.dispatchEvent(Object.assign(new Event('paste', { bubbles: true, cancelable: true }), { clipboardData: { getData: () => words, files } }));
+    await new Promise((resolve) => { setTimeout(resolve, 20); });
+  });
+  const press = (name) => act(async () => { fireEvent.click(screen.getByRole('button', { name })); });
+
+  beforeEach(async () => {
+    vi.spyOn(browserPictures, 'open').mockResolvedValue({ image: {}, width: 100, height: 200, done: () => {} });
+    URL.createObjectURL = vi.fn(() => 'blob:picture');
+    URL.revokeObjectURL = vi.fn();
+    bookingsApi.addAttachment.mockResolvedValue({});
+    mockContext.refresh.mockResolvedValue(undefined);
+    renderTab();
+    await waitFor(() => expect(factsApi.list).toHaveBeenCalled());
+    fireEvent.click(screen.getByText('flight:SQ 12'));
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('asks first, then adds it', async () => {
+    await paste([shot()]);
+    expect(screen.getByText('Add this picture to SQ 12?')).toBeInTheDocument();
+    expect(bookingsApi.addAttachment).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Add it' })).toHaveFocus();
+    await press('Add it');
+    expect(bookingsApi.addAttachment).toHaveBeenCalledWith('b-flight', expect.objectContaining({ kind: 'image', mediaType: 'image/png', filename: 'Screenshot 1.png' }));
+    expect(screen.queryByText(/^Add this picture/)).toBeNull();
+  });
+
+  it('adds nothing on "Not this", and asks about the next one', async () => {
+    await paste([shot('one.png'), shot('two.png')]);
+    await press('Not this');
+    expect(screen.getByText('Add this picture to SQ 12?')).toBeInTheDocument();
+    await press('Not this');
+    expect(screen.queryByText('Add this picture to SQ 12?')).toBeNull();
+    expect(bookingsApi.addAttachment).not.toHaveBeenCalled();
+  });
+
+  it('keeps the question when it could not be added', async () => {
+    bookingsApi.addAttachment.mockRejectedValueOnce(new Error('No connection.'));
+    await paste([shot()]);
+    await press('Add it');
+    expect(screen.getByText('No connection.')).toBeInTheDocument();
+    expect(screen.getByText('Add this picture to SQ 12?')).toBeInTheDocument();
+  });
+
+  it('says what cannot be kept, and does nothing with words', async () => {
+    await paste([], 'Gate B12');
+    expect(screen.queryByText(/^Add /, { selector: 'p' })).toBeNull();
+    await paste([new File(['x'], 'plan.docx')]);
+    expect(screen.getByText('"plan.docx" cannot be kept with a booking. Use a picture or a PDF.')).toBeInTheDocument();
   });
 });

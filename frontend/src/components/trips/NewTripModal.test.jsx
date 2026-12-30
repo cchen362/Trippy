@@ -84,7 +84,7 @@ describe('reading', () => {
     extraction.summary = 'This does not look like a travel plan.';
     extraction.plan = { ...extraction.plan, kind: 'not_travel', trip: null };
     await read(extraction);
-    expect(screen.getByText('This does not look like a travel plan. Check what you pasted, or start from scratch.')).toBeInTheDocument();
+    expect(screen.getByText('This does not look like a travel plan. Check what you added, or start from scratch.')).toBeInTheDocument();
     expect(document.querySelector('textarea')).toHaveValue('a plan');
   });
 
@@ -92,7 +92,7 @@ describe('reading', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     planApi.read.mockRejectedValueOnce(Object.assign(new Error('boom'), { status: 502 }));
     await read();
-    expect(screen.getByText('Trippy could not read that plan. Your text is still here. Try again.')).toBeInTheDocument();
+    expect(screen.getByText('Trippy could not read that plan. What you added is still here. Try again.')).toBeInTheDocument();
     planApi.read.mockRejectedValueOnce(Object.assign(new Error('That PDF is locked.'), { status: 400 }));
     click('Read it');
     await settle();

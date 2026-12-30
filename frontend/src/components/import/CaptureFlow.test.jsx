@@ -10,7 +10,7 @@ const { mockAi } = vi.hoisted(() => ({ mockAi: { value: null } }));
 vi.mock('../../context/AiStatusContext.jsx', () => ({ useAiStatus: () => mockAi.value }));
 vi.mock('../../services/importApi.js', async (importOriginal) => ({
   ...(await importOriginal()),
-  importApi: { createArtifact: vi.fn(), reextract: vi.fn(), confirm: vi.fn() },
+  importApi: { createArtifact: vi.fn(), confirm: vi.fn() },
 }));
 
 const LOCKED = { state: 'locked', place: 'China', lockedUntilDate: '2026-06-18', upcoming: [] };
@@ -42,7 +42,7 @@ describe('CaptureFlow while AI is off (D-43-10, Plan 43)', () => {
     expect(screen.getByText('Imports are paused.')).toBeInTheDocument();
     expect(screen.getByText(sentence)).toBeInTheDocument();
     expect(pasteBox()).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Extract' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Read it' })).not.toBeInTheDocument();
     expect(Boolean(screen.queryByRole('button', { name: 'I’ve left' }))).toBe(hasResume);
     fireEvent.click(screen.getByRole('button', { name: 'Enter manually' }));
     expect(onEnterManually).toHaveBeenCalled();
@@ -55,9 +55,9 @@ describe('CaptureFlow while AI is off (D-43-10, Plan 43)', () => {
     mockAi.value = { ...aiValue(), reportRefusal };
     const { rerender } = render(flow());
     fireEvent.change(pasteBox(), { target: { value: 'EK007 confirmation' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Extract' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Read it' }));
     await waitFor(() => expect(reportRefusal).toHaveBeenCalledWith(refusal));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Extract' })).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Read it' })).toBeInTheDocument());
     expect(screen.queryByText('AI is paused')).not.toBeInTheDocument();
 
     mockAi.value = aiValue(PAUSED);
@@ -78,5 +78,38 @@ describe('NewTripModal while AI is off (D-43-10, Plan 43)', () => {
     expect(pasteBox()).toBeNull();
     expect(screen.queryByRole('button', { name: 'Read it' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /start from scratch/i })).toBeInTheDocument();
+  });
+});
+
+describe('what Import takes', () => {
+  const extraction = { isTravelRelated: true, summary: 'A plan for four days in Lisbon.', bookings: [] };
+
+  it('reads what was added, points a plan at the co-pilot, and still has it on Try Again', async () => {
+    importApi.createArtifact.mockResolvedValue({ artifact: { id: 'a1' }, extraction, warnings: [] });
+    render(flow());
+    expect(screen.getByRole('button', { name: 'Read it' })).toBeDisabled();
+    fireEvent.change(pasteBox(), { target: { value: 'Day 1: Belém' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Read it' }));
+    await screen.findByText(/paste them to the co-pilot/);
+    expect(importApi.createArtifact).toHaveBeenCalledWith({ tripId: 't1', inputs: [{ kind: 'text', mediaType: 'text/plain', content: 'Day 1: Belém' }] });
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    expect(pasteBox()).toHaveValue('Day 1: Belém');
+  });
+
+  it('does not send something that is no travel to the co-pilot', async () => {
+    importApi.createArtifact.mockResolvedValue({ artifact: { id: 'a1' }, extraction: { ...extraction, isTravelRelated: false }, warnings: [] });
+    render(flow());
+    fireEvent.change(pasteBox(), { target: { value: 'Minutes' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Read it' }));
+    await screen.findByText("This doesn't look like travel.");
+    expect(screen.queryByText(/co-pilot/)).toBeNull();
+  });
+
+  it('takes nothing while AI is off', () => {
+    mockAi.value = aiValue(LOCKED);
+    render(flow());
+    const paste = Object.assign(new Event('paste', { bubbles: true, cancelable: true }), { clipboardData: { getData: () => 'Day 1', files: [] } });
+    fireEvent(document.body, paste);
+    expect(paste.defaultPrevented).toBe(false);
   });
 });

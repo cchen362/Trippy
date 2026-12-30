@@ -1,0 +1,250 @@
+{
+  "id": "copenhagen-day-columns",
+  "description": "Excel grid, one column per day: all nights at one hotel, a Malmö day trip, a maybe row of undated places, a meal at a hotel that is not a stay",
+  "tags": [
+    "office",
+    "xlsx",
+    "grid",
+    "day-columns",
+    "flights",
+    "hotel-stay",
+    "undated",
+    "hotel-meal"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "converted/copenhagen-day-columns.xlsx.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-09-03",
+      "endDate": "2027-09-06",
+      "dayCount": 4,
+      "destinations": [
+        {
+          "city": [
+            "Copenhagen",
+            "København",
+            "Kobenhavn"
+          ],
+          "countryCode": "DK"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "flight",
+        "startDatetime": "2027-09-03T07:15",
+        "endDatetime": "2027-09-03T09:40",
+        "origin": [
+          "London Heathrow",
+          "Heathrow",
+          "LHR"
+        ],
+        "destination": [
+          "Copenhagen",
+          "København",
+          "CPH"
+        ],
+        "number": "SK4411",
+        "confirmationRef": null
+      },
+      {
+        "type": "train",
+        "startDatetime": "2027-09-05T10:15",
+        "endDatetime": null,
+        "origin": [
+          "Copenhagen H",
+          "Copenhagen"
+        ],
+        "destination": [
+          "Malmö",
+          "Malmo"
+        ],
+        "number": null,
+        "confirmationRef": null
+      },
+      {
+        "type": "flight",
+        "startDatetime": "2027-09-06T21:25",
+        "endDatetime": null,
+        "origin": [
+          "Copenhagen",
+          "København",
+          "CPH"
+        ],
+        "destination": [
+          "London Heathrow",
+          "Heathrow",
+          "LHR"
+        ],
+        "number": "SK4420",
+        "confirmationRef": null
+      },
+      {
+        "type": "hotel",
+        "name": [
+          "Hotel Nimb",
+          "Nimb"
+        ],
+        "startDate": "2027-09-03",
+        "endDate": "2027-09-06",
+        "startDay": 1,
+        "endDay": 4,
+        "confirmationRef": null,
+        "assumed": false,
+        "stayCase": true
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-09-03",
+        "places": [
+          {
+            "name": [
+              "Nyhavn"
+            ],
+            "time": "",
+            "city": "Copenhagen"
+          },
+          {
+            "name": [
+              "Christiansborg Palace",
+              "Christiansborg Slot"
+            ],
+            "time": "",
+            "city": "Copenhagen"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-09-04",
+        "places": [
+          {
+            "name": [
+              "Rosenborg Castle",
+              "Rosenborg Slot"
+            ],
+            "time": "",
+            "city": "Copenhagen"
+          },
+          {
+            "name": [
+              "Torvehallerne",
+              "Torvehallerne food hall"
+            ],
+            "time": "",
+            "city": "Copenhagen"
+          },
+          {
+            "name": [
+              "Kødbyens Fiskebar",
+              "Kodbyens Fiskebar",
+              "Fiskebar"
+            ],
+            "time": "19:00",
+            "city": "Copenhagen"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-09-05",
+        "places": [
+          {
+            "name": [
+              "Lilla Torg"
+            ],
+            "time": "",
+            "city": "Malmö"
+          },
+          {
+            "name": [
+              "Malmöhus Castle",
+              "Malmöhus",
+              "Malmohus Castle"
+            ],
+            "time": "",
+            "city": "Malmö"
+          },
+          {
+            "name": [
+              "Turning Torso"
+            ],
+            "time": "",
+            "city": "Malmö"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-09-06",
+        "places": [
+          {
+            "name": [
+              "Designmuseum Danmark",
+              "Design Museum Denmark"
+            ],
+            "time": "",
+            "city": "Copenhagen"
+          },
+          {
+            "name": [
+              "Hotel d'Angleterre",
+              "d'Angleterre bar",
+              "Hotel dAngleterre"
+            ],
+            "time": "",
+            "city": "Copenhagen"
+          }
+        ]
+      }
+    ],
+    "undated": [
+      {
+        "name": [
+          "Tivoli Gardens",
+          "Tivoli"
+        ],
+        "city": "Copenhagen"
+      },
+      {
+        "name": [
+          "Carlsberg Glyptotek",
+          "Glyptotek"
+        ],
+        "city": "Copenhagen"
+      }
+    ],
+    "allowed": [],
+    "mustNotBeStays": [
+      "Hotel d'Angleterre"
+    ],
+    "nights": [
+      [
+        "Copenhagen",
+        "København",
+        "Kobenhavn"
+      ],
+      [
+        "Copenhagen",
+        "København",
+        "Kobenhavn"
+      ],
+      [
+        "Copenhagen",
+        "København",
+        "Kobenhavn"
+      ],
+      [
+        ""
+      ]
+    ]
+  }
+}

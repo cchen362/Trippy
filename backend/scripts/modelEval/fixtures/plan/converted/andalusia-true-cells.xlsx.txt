@@ -1,0 +1,30 @@
+# Days
+Date | Time | What | Where | Notes
+Thu 15 April 2027 | 17:30 | Real Alcázar de Sevilla | Seville centre | gardens stay open late
+|  | Metropol Parasol | Plaza de la Encarnación | go up at sunset
+| 20:30 | Bar Eslava | Calle Eslava | tapas, loud
+|  | Plaza de España | Parque de María Luisa
+Fri 16 April 2027 | 09:00 | Catedral de Sevilla | Giralda | climb the Giralda first, queue is shorter early
+|  | Barrio Santa Cruz | old town | no list, just walk
+| 13:30 | Mercado de Triana | Triana | lunch, gets busy
+|  | Calle Betis | Triana riverside | sunset walk
+Sat 17 April 2027 | 10:00 | Museo de Bellas Artes de Sevilla | Plaza del Museo
+|  | Itálica | Santiponce, bus 170 from Prado | Roman ruins, allow 2 hrs
+| 20:00 | Casa de la Memoria flamenco show | Calle Ximénez de Enciso | book ahead
+Sun 18 April 2027 | 14:30 | Alhambra | Granada, Nasrid Palaces slot | timed ticket, do not be late
+|  | Generalife | Alhambra grounds
+|  | Plaza Nueva | Granada centre
+Mon 19 April 2027 | 08:30 | Albaicín | uphill from Plaza Nueva | steep, go early
+|  | Mirador de San Nicolás | Albaicín | view of the Alhambra
+| 11:00 | Capilla Real de Granada | Calle Oficios
+|  | Catedral de Granada | Gran Vía
+Tue 20 April 2027 | 08:30 | Hammam Al Ándalus | Calle Basilio Pavón | book the 08:30 slot
+| 12:30 | Los Diamantes | Calle Elvira | last lunch, then taxi to Málaga, allow 2 hrs
+
+# Booked
+What | From | To | Reference | Price
+Flight to Seville, FR1834 London Stansted to Seville | Thu 15 April 2027, 11:20 | Thu 15 April 2027, 14:05 | DEMO01 | 186.4
+Hotel Alfonso XIII, Seville (3 nights) | Thu 15 April 2027 | Sun 18 April 2027 | DEMO03 | 412.5
+Train Seville Santa Justa to Granada, Avant | Sun 18 April 2027, 10:05 | Sun 18 April 2027, 12:40 | DEMO04 | 58.2
+Hotel Carmen de los Mártires, Granada (2 nights) | Sun 18 April 2027 | Tue 20 April 2027 |  | 236
+Flight home, FR1841 Málaga to London Stansted | Tue 20 April 2027, 17:40 | Tue 20 April 2027, 19:40 | DEMO02 | 143.9

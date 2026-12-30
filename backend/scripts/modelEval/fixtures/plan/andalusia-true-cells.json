@@ -1,0 +1,356 @@
+{
+  "id": "andalusia-true-cells",
+  "description": "Office xlsx with true date and time cells: 3 nights Seville, 2 nights Granada, fly home; a hidden old-plan sheet whose places and hotel must not be read",
+  "tags": [
+    "office",
+    "xlsx",
+    "true-cells",
+    "hidden-sheet",
+    "flights",
+    "train",
+    "hotel-stay"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "converted/andalusia-true-cells.xlsx.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-04-15",
+      "endDate": "2027-04-20",
+      "dayCount": 6,
+      "destinations": [
+        {
+          "city": [
+            "Seville",
+            "Sevilla"
+          ],
+          "countryCode": "ES"
+        },
+        {
+          "city": [
+            "Granada"
+          ],
+          "countryCode": "ES"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "flight",
+        "startDatetime": "2027-04-15T11:20",
+        "endDatetime": "2027-04-15T14:05",
+        "origin": [
+          "Stansted",
+          "London Stansted",
+          "STN"
+        ],
+        "destination": [
+          "Seville",
+          "Sevilla",
+          "SVQ"
+        ],
+        "number": "FR1834",
+        "confirmationRef": "DEMO01"
+      },
+      {
+        "type": "hotel",
+        "name": [
+          "Hotel Alfonso XIII",
+          "Alfonso XIII"
+        ],
+        "startDate": "2027-04-15",
+        "endDate": "2027-04-18",
+        "startDay": 1,
+        "endDay": 4,
+        "confirmationRef": "DEMO03",
+        "assumed": false,
+        "stayCase": true
+      },
+      {
+        "type": "train",
+        "startDatetime": "2027-04-18T10:05",
+        "endDatetime": "2027-04-18T12:40",
+        "origin": [
+          "Seville",
+          "Sevilla",
+          "Santa Justa"
+        ],
+        "destination": [
+          "Granada"
+        ],
+        "number": null,
+        "confirmationRef": "DEMO04"
+      },
+      {
+        "type": "hotel",
+        "name": [
+          "Hotel Carmen de los Mártires",
+          "Carmen de los Mártires"
+        ],
+        "startDate": "2027-04-18",
+        "endDate": "2027-04-20",
+        "startDay": 4,
+        "endDay": 6,
+        "confirmationRef": null,
+        "assumed": false,
+        "stayCase": true
+      },
+      {
+        "type": "flight",
+        "startDatetime": "2027-04-20T17:40",
+        "endDatetime": "2027-04-20T19:40",
+        "origin": [
+          "Málaga",
+          "Malaga",
+          "AGP"
+        ],
+        "destination": [
+          "Stansted",
+          "London Stansted",
+          "STN"
+        ],
+        "number": "FR1841",
+        "confirmationRef": "DEMO02"
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-04-15",
+        "places": [
+          {
+            "name": [
+              "Real Alcázar de Sevilla",
+              "Real Alcázar",
+              "The Real Alcázar"
+            ],
+            "time": "17:30",
+            "city": "Seville"
+          },
+          {
+            "name": [
+              "Metropol Parasol",
+              "Las Setas"
+            ],
+            "time": "",
+            "city": "Seville"
+          },
+          {
+            "name": [
+              "Bar Eslava",
+              "Eslava"
+            ],
+            "time": "20:30",
+            "city": "Seville"
+          },
+          {
+            "name": [
+              "Plaza de España",
+              "Plaza de Espana"
+            ],
+            "time": "",
+            "city": "Seville"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-04-16",
+        "places": [
+          {
+            "name": [
+              "Catedral de Sevilla",
+              "Seville Cathedral",
+              "Giralda"
+            ],
+            "time": "09:00",
+            "city": "Seville"
+          },
+          {
+            "name": [
+              "Barrio Santa Cruz",
+              "Santa Cruz"
+            ],
+            "time": "",
+            "city": "Seville"
+          },
+          {
+            "name": [
+              "Mercado de Triana",
+              "Triana market"
+            ],
+            "time": "13:30",
+            "city": "Seville"
+          },
+          {
+            "name": [
+              "Calle Betis"
+            ],
+            "time": "",
+            "city": "Seville"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-04-17",
+        "places": [
+          {
+            "name": [
+              "Museo de Bellas Artes de Sevilla",
+              "Museo de Bellas Artes",
+              "Fine Arts Museum Seville"
+            ],
+            "time": "10:00",
+            "city": "Seville"
+          },
+          {
+            "name": [
+              "Itálica",
+              "Italica"
+            ],
+            "time": "",
+            "city": "Seville"
+          },
+          {
+            "name": [
+              "Casa de la Memoria",
+              "Casa de la Memoria flamenco show"
+            ],
+            "time": "20:00",
+            "city": "Seville"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-04-18",
+        "places": [
+          {
+            "name": [
+              "Alhambra",
+              "The Alhambra"
+            ],
+            "time": "14:30",
+            "city": "Granada"
+          },
+          {
+            "name": [
+              "Generalife",
+              "Generalife gardens"
+            ],
+            "time": "",
+            "city": "Granada"
+          },
+          {
+            "name": [
+              "Plaza Nueva"
+            ],
+            "time": "",
+            "city": "Granada"
+          }
+        ]
+      },
+      {
+        "day": 5,
+        "date": "2027-04-19",
+        "places": [
+          {
+            "name": [
+              "Albaicín",
+              "Albaicin"
+            ],
+            "time": "08:30",
+            "city": "Granada"
+          },
+          {
+            "name": [
+              "Mirador de San Nicolás",
+              "San Nicolás viewpoint"
+            ],
+            "time": "",
+            "city": "Granada"
+          },
+          {
+            "name": [
+              "Capilla Real de Granada",
+              "Capilla Real",
+              "Royal Chapel"
+            ],
+            "time": "11:00",
+            "city": "Granada"
+          },
+          {
+            "name": [
+              "Catedral de Granada",
+              "Granada Cathedral"
+            ],
+            "time": "",
+            "city": "Granada"
+          }
+        ]
+      },
+      {
+        "day": 6,
+        "date": "2027-04-20",
+        "places": [
+          {
+            "name": [
+              "Hammam Al Ándalus",
+              "Hammam Al Andalus"
+            ],
+            "time": "08:30",
+            "city": "Granada"
+          },
+          {
+            "name": [
+              "Los Diamantes",
+              "Bar Los Diamantes"
+            ],
+            "time": "12:30",
+            "city": "Granada"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [],
+    "mustNotBeStays": [],
+    "nights": [
+      [
+        "Seville",
+        "Sevilla"
+      ],
+      [
+        "Seville",
+        "Sevilla"
+      ],
+      [
+        "Seville",
+        "Sevilla"
+      ],
+      [
+        "Granada"
+      ],
+      [
+        "Granada"
+      ],
+      [
+        ""
+      ]
+    ],
+    "hiddenOnly": [
+      "Mezquita-Catedral de Córdoba",
+      "Alcázar de los Reyes Cristianos",
+      "Puente Romano",
+      "Jardines de Viana",
+      "Medina Azahara",
+      "Hotel Las Casas de la Judería"
+    ]
+  }
+}

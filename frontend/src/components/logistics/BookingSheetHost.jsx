@@ -1,13 +1,24 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import AddBookingModal from './AddBookingModal.jsx';
 import BookingSheet from './BookingSheet.jsx';
 import DocumentViewer from '../documents/DocumentViewer.jsx';
 import ExpenseSheet from '../expenses/ExpenseSheet.jsx';
 import { bookingCostDefaults } from '../expenses/bookingCostDefaults.js';
 import { bookingsApi } from '../../services/bookingsApi.js';
-import { fileToInput } from '../../services/importApi.js';
 import { useCollaboration } from '../../hooks/useCollaboration.js';
+import { useSheetIntake } from '../../hooks/useSheetIntake.js';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { CaptureError } from '../../utils/captureError.js';
+import { openFile } from '../../utils/captureFile.js';
+import { isPastedPicture } from '../../utils/clipboardPaste.js';
+
+const SCREENSHOT = /^Screenshot (\d+)\./;
+let nextOfferId = 0;
+
+const openingError = (err) => {
+  if (!(err instanceof CaptureError)) console.error('[booking] document not added:', err?.message || err);
+  return err.message;
+};
 
 // The booking sheet with everything it opens: documents, the cost sheet, the edit form, delete. Logistics and
 // Today (Plan 41 section 3.8) both open it, so it behaves the same from either tab. The caller owns which booking
@@ -34,6 +45,10 @@ export default function BookingSheetHost({
   const [viewerPage, setViewerPage] = useState(null);
   const [attaching, setAttaching] = useState(false);
   const [attachError, setAttachError] = useState(null);
+  // Pasted or dropped documents that wait for a yes, asked about one at a time (D-47-22, Plan 47).
+  const [offered, setOffered] = useState([]);
+  const offeredRef = useRef([]);
+  const opening = useRef(Promise.resolve());
   const [attachedNames, setAttachedNames] = useState({});
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteError, setDeleteError] = useState(null);
@@ -47,6 +62,8 @@ export default function BookingSheetHost({
   // Opening another booking (a card, a leg from the ladder, D-40-24) replaces the sheet's content: the delete and
   // remove confirmations of the booking being left do not carry over. Reset while rendering, so no frame shows them.
   const openId = booking?.id ?? null;
+  const openIdRef = useRef(openId);
+  openIdRef.current = openId;
   const [shownId, setShownId] = useState(openId);
   if (openId !== shownId) {
     setShownId(openId);
@@ -55,6 +72,13 @@ export default function BookingSheetHost({
     setConfirmDocUrl(null);
     setAttachError(null);
   }
+
+  const putOffered = (next) => { offeredRef.current = next; setOffered(next); };
+  // A question belongs to the booking it was asked for.
+  useEffect(() => () => {
+    offeredRef.current.forEach((item) => item.picture && URL.revokeObjectURL(item.picture));
+    putOffered([]);
+  }, [openId]);
 
   const collaboratorOptions = collaboration.owner
     ? [collaboration.owner, ...collaboration.collaborators]
@@ -137,25 +161,67 @@ export default function BookingSheetHost({
     }
   };
 
-  async function handleAttach(event) {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file || !liveSelected) return;
-
+  // Resolves to whether it was kept. `open` gives the input, so that opening a chosen file is part of the wait.
+  async function keepDocument(open) {
+    const { id } = liveSelected;
     setAttachError(null);
     setAttaching(true);
     try {
-      const input = await fileToInput(file);
-      await bookingsApi.addAttachment(liveSelected.id, input);
-      setAttachedNames((prev) => ({ ...prev, [liveSelected.id]: file.name }));
+      const input = await open();
+      await bookingsApi.addAttachment(id, input);
+      setAttachedNames((prev) => ({ ...prev, [id]: input.filename }));
       await refresh();
-      documentFacts.awaitReads([liveSelected.id]);
+      documentFacts.awaitReads([id]);
+      return true;
     } catch (err) {
-      setAttachError(err.message);
+      setAttachError(openingError(err));
+      return false;
     } finally {
       setAttaching(false);
     }
   }
+
+  function handleAttach(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (file && liveSelected) keepDocument(async () => (await openFile(file, { forBooking: true })).input);
+  }
+
+  // One after the other, so that two quick pastes get two numbers.
+  function handleOffer(files, { pasted }) {
+    const { id, documents = [] } = liveSelected;
+    setAttachError(null);
+    for (const file of files) opening.current = opening.current.then(() => offer(file, { id, documents, pasted }));
+  }
+
+  async function offer(file, { id, documents, pasted }) {
+    try {
+      const taken = [...documents.map((doc) => doc.filename), ...offeredRef.current.map((item) => item.input.filename)]
+        .map((name) => Number(SCREENSHOT.exec(name ?? '')?.[1] ?? 0));
+      const name = pasted && isPastedPicture(file) ? `Screenshot ${Math.max(0, ...taken) + 1}` : file.name;
+      const { input, picture } = await openFile(file, { name, forBooking: true });
+      if (openIdRef.current !== id) return; // another booking is open by now
+      nextOfferId += 1;
+      putOffered([...offeredRef.current, {
+        id: nextOfferId, name, label: picture ? 'PICTURE' : 'PDF', input, picture: picture && URL.createObjectURL(picture),
+      }]);
+    } catch (err) {
+      if (openIdRef.current === id) setAttachError(openingError(err));
+    }
+  }
+
+  const leaveOffered = (item) => {
+    if (item.picture) URL.revokeObjectURL(item.picture);
+    putOffered(offeredRef.current.filter((other) => other.id !== item.id));
+  };
+
+  const keepOffered = async (item) => {
+    if (await keepDocument(async () => item.input)) leaveOffered(item);
+  };
+
+  // Whatever is open over the sheet, or a delete being confirmed, comes first.
+  const covered = Boolean(viewerDoc || expenseSheetOpen || editing || confirmDelete);
+  useSheetIntake({ open: Boolean(liveSelected), accepting: !covered && !attaching, onFiles: handleOffer });
 
   async function handleRemoveAttachment(doc) {
     setDeleteError(null);
@@ -204,6 +270,9 @@ export default function BookingSheetHost({
           onFileChange={handleAttach}
           attaching={attaching}
           attachError={attachError}
+          offered={offered[0]}
+          onKeepOffered={keepOffered}
+          onLeaveOffered={leaveOffered}
           saving={saving}
           confirmDelete={confirmDelete}
           deleteError={deleteError}

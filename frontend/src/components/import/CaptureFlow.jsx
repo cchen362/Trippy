@@ -2,10 +2,12 @@ import { useState, useEffect } from 'react';
 import ModalShell from '../shell/ModalShell.jsx';
 import AddBookingModal from '../logistics/AddBookingModal.jsx';
 import CaptureInput from './CaptureInput.jsx';
+import CaptureSays from './CaptureSays.jsx';
 import ExtractionReview from './ExtractionReview.jsx';
 import ImportPaused from './ImportPaused.jsx';
 import { useAiStatus } from '../../context/AiStatusContext.jsx';
-import { importApi, fileToInput, textToInput, MAX_INPUTS } from '../../services/importApi.js';
+import { useCaptureInputs } from '../../hooks/useCaptureInputs.js';
+import { importApi } from '../../services/importApi.js';
 import { tripsApi } from '../../services/tripsApi.js';
 import { toBookingConfirmPayload } from '../../services/bookingPayload.js';
 
@@ -32,9 +34,9 @@ export default function CaptureFlow({
 }) {
   const { off, reportRefusal } = useAiStatus();
   const [phase, setPhase] = useState('input'); // 'input' | 'extracting' | 'review'
-  const [inputs, setInputs] = useState([]);
-  const [pastedText, setPastedText] = useState('');
-  const [inputError, setInputError] = useState(null);
+  // D-43-10 (Plan 43): the paused state takes the input's place; the added files and text stay in state.
+  const paused = off && phase === 'input';
+  const capture = useCaptureInputs({ open, accepting: phase === 'input' && !paused });
   const [artifact, setArtifact] = useState(null);
   const [extraction, setExtraction] = useState(null);
   const [draftBookings, setDraftBookings] = useState([]);
@@ -50,9 +52,7 @@ export default function CaptureFlow({
   useEffect(() => {
     if (!open) return;
     setPhase('input');
-    setInputs([]);
-    setPastedText('');
-    setInputError(null);
+    capture.reset();
     setArtifact(null);
     setExtraction(null);
     setDraftBookings([]);
@@ -64,61 +64,20 @@ export default function CaptureFlow({
     setConfirmClose(false);
   }, [open]);
 
-  const totalInputCount = inputs.length + (pastedText.trim() ? 1 : 0);
-
-  const handleAddFiles = async (fileList) => {
-    setInputError(null);
-    const files = Array.from(fileList);
-    if (totalInputCount + files.length > MAX_INPUTS) {
-      setInputError(`Only ${MAX_INPUTS} inputs allowed — remove some first.`);
-      return;
-    }
-    for (const file of files) {
-      try {
-        const input = await fileToInput(file);
-        setInputs((current) => [...current, { ...input, localId: crypto.randomUUID() }]);
-      } catch (err) {
-        setInputError(err.message);
-      }
-    }
-  };
-
-  const handleRemoveInput = (localId) => {
-    setInputs((current) => current.filter((input) => input.localId !== localId));
-  };
-
-  const runExtract = async (force = false) => {
-    setInputError(null);
+  const runExtract = async () => {
+    capture.quiet();
+    const inputs = capture.inputs();
+    if (!inputs) return;
     setPhase('extracting');
     try {
-      let textInput = null;
-      try {
-        textInput = textToInput(pastedText);
-      } catch (err) {
-        setInputError(err.message);
-        setPhase('input');
-        return;
-      }
-      const allInputs = [
-        ...inputs.map(({ kind, mediaType, filename, content }) => ({ kind, mediaType, filename, content })),
-        ...(textInput ? [textInput] : []),
-      ];
-      if (allInputs.length === 0) {
-        setInputError('Add at least one screenshot, PDF, or pasted text.');
-        setPhase('input');
-        return;
-      }
-
-      const result = artifact && force
-        ? await importApi.reextract(artifact.id)
-        : await importApi.createArtifact({ tripId, inputs: allInputs, force });
+      const result = await importApi.createArtifact({ tripId, inputs });
 
       setArtifact(result.artifact);
       setExtraction(result.extraction);
       setDraftBookings(buildDraftBookings(result.extraction.bookings, result.warnings));
       setPhase('review');
     } catch (err) {
-      if (!reportRefusal(err)) setInputError(err.message);
+      if (!reportRefusal(err)) capture.say(err.message);
       setPhase('input');
     }
   };
@@ -193,36 +152,25 @@ export default function CaptureFlow({
   // The phase's one action sits in ModalShell's fixed footer, as in NewTripModal: the footer is part of the
   // sheet's material (D-40-29, Plan 40), so nothing has to paint a surface of its own under a sticky bar.
   const extracting = phase === 'extracting';
-  const canExtract = totalInputCount > 0 && !extracting;
   const includedCount = draftBookings.filter((d) => d.included).length;
   const reviewHasBookings = isReview && extraction && extraction.isTravelRelated && extraction.bookings.length > 0;
   const loadingDots = <span className="modal-loading-dots"><span /><span /><span /></span>;
-  // D-43-10 (Plan 43): the paused state takes the input's place; the added files and text stay in state.
-  const paused = off && phase === 'input';
   let footer = null;
-  if (paused) {
+  if (paused || phase === 'input' || extracting) {
     footer = (
-      <button
-        type="button"
-        onClick={onEnterManually}
-        className="w-full sm:w-auto px-5 py-4 rounded-xl font-mono text-xs tracking-[0.28em] uppercase inline-flex items-center justify-center gap-2 border"
-        style={{ background: 'transparent', borderColor: 'var(--ink-border-strong)', color: 'var(--cream)' }}
-      >
-        Enter manually
-      </button>
-    );
-  } else if (phase === 'input' || extracting) {
-    footer = (
-      <button
-        type="button"
-        onClick={() => runExtract(false)}
-        disabled={!canExtract}
-        className="w-full sm:w-auto px-5 py-4 rounded-xl font-mono text-xs tracking-[0.28em] uppercase inline-flex items-center justify-center gap-2"
-        style={{ background: 'var(--gold)', color: 'var(--ink-deep)', opacity: canExtract ? 1 : 0.5 }}
-      >
-        {extracting && loadingDots}
-        {extracting ? 'Reading...' : 'Extract'}
-      </button>
+      <>
+        {!paused && <CaptureSays says={capture.says} />}
+        <div className={`flex items-center gap-3 ${paused ? 'justify-end' : 'justify-between'}`}>
+          <button type="button" onClick={onEnterManually} disabled={extracting} className={paused ? 'plan-walk-btn' : 'plan-walk-btn is-bare'}>
+            Enter manually
+          </button>
+          {!paused && (
+            <button type="button" onClick={runExtract} disabled={!capture.ready || extracting} className="plan-walk-btn is-gold">
+              {extracting ? 'Reading…' : 'Read it'}
+            </button>
+          )}
+        </div>
+      </>
     );
   } else if (reviewHasBookings) {
     footer = (
@@ -281,14 +229,12 @@ export default function CaptureFlow({
           )}
 
           {paused && <ImportPaused />}
-          {!paused && (phase === 'input' || phase === 'extracting') && (
+          {!paused && (phase === 'input' || extracting) && (
             <CaptureInput
-              inputs={inputs}
-              pastedText={pastedText}
-              onPastedTextChange={setPastedText}
-              onAddFiles={handleAddFiles}
-              onRemoveInput={handleRemoveInput}
-              error={inputError}
+              capture={capture}
+              intro="Confirmations in any shape. Trippy finds the bookings in them and leaves everything else out."
+              placeholder="Paste a confirmation email here, or type."
+              busy={extracting}
             />
           )}
           {phase === 'review' && extraction && (
