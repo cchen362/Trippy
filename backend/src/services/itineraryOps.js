@@ -627,6 +627,24 @@ export function sanitizeAndStampOperations(operations, tripId, rules) {
   });
 }
 
+// D-29-3: an explicit null means "absent" for every optional input, but the operation rules test key
+// presence ('ref' in op), so the nulls are removed before anything is validated. Only the three levels
+// that carry optionals are touched; anything that is not an object passes through so validation still
+// reports it.
+export function stripNullOptionals(operations) {
+  if (!Array.isArray(operations)) return operations;
+  const withoutNulls = (value) => (isPlainObject(value)
+    ? Object.fromEntries(Object.entries(value).filter(([, v]) => v !== null))
+    : value);
+  return operations.map((op) => {
+    if (!isPlainObject(op)) return op;
+    const cleaned = withoutNulls(op);
+    if ('stop' in cleaned) cleaned.stop = withoutNulls(cleaned.stop);
+    if ('fields' in cleaned) cleaned.fields = withoutNulls(cleaned.fields);
+    return cleaned;
+  });
+}
+
 // The one pipeline every set of operations goes through before it is accepted: sanitize + stamp,
 // then validate. Returns the sanitized operations alongside the verdict so the caller stores
 // exactly what was judged.

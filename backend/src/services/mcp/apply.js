@@ -5,17 +5,25 @@
 // itself is DB-only so it can never observe a cancellation.
 import { getDb } from '../../db/database.js';
 import { resolveBookingStopData, writeBookingStop } from '../stops.js';
-import { writeBookingRow, deleteBooking } from '../bookings.js';
-import { buildTripScopes, createTrip, deriveDayGeo, eachDate } from '../trips.js';
+import { deleteBooking, formatBooking, writeBookingRow, writeBookingUpdate } from '../bookings.js';
+import { MCP_RULES, resolveOperations, writeOperations } from '../itineraryOps.js';
+import { buildTripScopes, createTrip, deriveDayGeo, eachDate, getTripDetail, updateTrip } from '../trips.js';
 import { countryCodeFromName } from '../../utils/countries.js';
 import { maxBytesForMediaType } from '../attachments.js';
 import { issueUploadTicket } from './uploads.js';
-import { validateBookingDraft } from './validate.js';
+import { storedBookingsAsInput, validateBookingDraft } from './validate.js';
+import { changedBookingRow, readTripBooking } from './bookingChange.js';
+import { daysAfter, readDayStops } from './tripChange.js';
 import { validateDelete, computeDeleteFingerprint, targetBookingIds } from './prepareDelete.js';
-import { getDraftForUser, markDraftStatus, computeBookingFingerprint } from './drafts.js';
+import { getDraftForUser, markDraftStatus, computeDraftFingerprint } from './drafts.js';
 import { applyItineraryDraft } from './itineraryDraft.js';
 
 const TERMINAL_STATUSES = ['expired', 'stale', 'invalid', 'rejected'];
+const STALE_REASON = 'The trip changed since this draft was prepared. Prepare the draft again.';
+
+function stale() {
+  return Object.assign(new Error(STALE_REASON), { code: 'stale', status: 409 });
+}
 
 // W3.4: issues an upload ticket for the draft's source document, if any, INSIDE the
 // same write transaction as the booking insert(s) — DB-only, so it is safe to nest
@@ -38,6 +46,9 @@ function issueSourceDocument({ userId, tokenId, source, bookingsResult }) {
   }
   if (!source.sha256) {
     return { status: 'unsupported', reason: 'sha256_required' };
+  }
+  if (bookingsResult.length === 0) {
+    return { status: 'unsupported', reason: 'no_booking' };
   }
 
   const targetIndex = source.sourceBookingIndex ?? 0;
@@ -92,6 +103,35 @@ function provisionalDays(newTrip, bookings) {
   return days;
 }
 
+// The trip's dates while its old and new ranges overlap: days are added before anything moves to them, and dropped
+// only once nothing is left on them.
+function widenedDates(tripRow, range) {
+  return {
+    startDate: range.startDate < tripRow.start_date ? range.startDate : tripRow.start_date,
+    endDate: range.endDate > tripRow.end_date ? range.endDate : tripRow.end_date,
+  };
+}
+
+// D-45-2 (Plan 45): the days a trip edit adds, as they will be once written, so a booking landing on one is searched in that
+// day's city. updateTrip itself makes them, inside a transaction that always rolls back.
+function addedDays({ userId, tripRow, range, pendingBookings }) {
+  const rollback = new Error('preview only');
+  const days = new Map();
+  try {
+    getDb().transaction(() => {
+      updateTrip(userId, tripRow.id, widenedDates(tripRow, range), { prewarmDiscovery: false });
+      for (const day of getTripDetail(tripRow.id, userId, { pendingBookings }).days) {
+        if (day.date >= tripRow.start_date && day.date <= tripRow.end_date) continue;
+        days.set(day.date, { id: null, trip_id: tripRow.id, date: day.date, city: day.resolvedCity, city_country: day.resolvedCountry });
+      }
+      throw rollback;
+    })();
+  } catch (error) {
+    if (error !== rollback) throw error;
+  }
+  return days;
+}
+
 export async function applyDraft({ userId, draftId, report = async () => {}, signal }) {
   const draft = getDraftForUser(userId, draftId);
   if (!draft) {
@@ -120,37 +160,34 @@ export async function applyDraft({ userId, draftId, report = async () => {}, sig
   }
 
   // Re-validate against the CURRENT trip state (a day range or a booking may have
-  // changed since prepare). draft.bookings are already normalized, so a blocker that
+  // changed since prepare). A stored new booking is already normalized, so a blocker that
   // lived only on the raw input (cost_not_accepted) cannot resurface from this pass —
   // the blockers stored at prepare time are carried forward and refused alongside
   // anything the live re-check finds.
-  const revalidation = await validateBookingDraft({ userId, target: draft.target, bookings: draft.bookings, source: draft.source });
-  const blockers = [
-    ...draft.issues.filter((issue) => issue.severity === 'blocker'),
-    ...revalidation.issues.filter((issue) => issue.severity === 'blocker'),
-  ];
+  const revalidation = await validateBookingDraft({
+    userId, target: draft.target, bookings: storedBookingsAsInput(draft.bookings), source: draft.source,
+  });
+  const tripId = draft.tripId;
+  const changes = draft.target?.changes ?? null;
+  // D-28-5/W3.1: a newTrip draft has no trip yet, so its stored bookingFingerprint is
+  // NULL by design — there is nothing for it to have gone stale against.
+  const isStale = () => !revalidation.newTrip
+    && computeDraftFingerprint({ tripId, bookings: draft.bookings, changes, issues: draft.issues }) !== draft.bookingFingerprint;
+
+  const storedBlockers = draft.issues.filter((issue) => issue.severity === 'blocker');
+  // D-45-8 (Plan 45): what changed since the preview is answered first, as stale. A stop added to a dropped day would otherwise
+  // read as a fault in the draft the user approved.
+  if (storedBlockers.length === 0 && isStale()) {
+    markDraftStatus(draftId, 'stale', STALE_REASON);
+    throw stale();
+  }
+  const blockers = [...storedBlockers, ...revalidation.issues.filter((issue) => issue.severity === 'blocker')];
   if (blockers.length > 0) {
     markDraftStatus(draftId, 'invalid', blockers[0].message);
     throw Object.assign(
       new Error('This draft has a blocking issue and cannot be applied.'),
       { code: 'apply_refused', status: 422, issues: blockers },
     );
-  }
-
-  const isNewTrip = Boolean(revalidation.newTrip);
-  const tripId = draft.tripId;
-
-  // D-28-5/W3.1: a newTrip draft has no trip yet, so its stored bookingFingerprint is
-  // NULL by design (services/mcp/tools.js only fingerprints an existing-trip draft) —
-  // there is nothing for it to have gone stale against. The staleness check still
-  // applies, unchanged, to every existing-trip ({ tripId }) draft.
-  if (!(isNewTrip && draft.bookingFingerprint === null)) {
-    const currentFingerprint = computeBookingFingerprint(tripId);
-    if (currentFingerprint !== draft.bookingFingerprint) {
-      const reason = 'The trip changed since this draft was prepared. Prepare the draft again.';
-      markDraftStatus(draftId, 'stale', reason);
-      throw Object.assign(new Error(reason), { code: 'stale', status: 409 });
-    }
   }
 
   const normalizedBookings = revalidation.bookings;
@@ -160,7 +197,11 @@ export async function applyDraft({ userId, draftId, report = async () => {}, sig
   // resolveBookingStopData) happens here, before any write. The very first
   // report() call below is what upgrades an SSE-capable transport before any
   // slow provider call, keeping Cloudflare's keep-alive flowing (F-28-14(b)).
-  await report({ progress: 0, total, message: `Resolving ${total} booking${total === 1 ? '' : 's'}…` });
+  await report({
+    progress: 0,
+    total,
+    message: total === 0 ? 'Applying the trip\'s changes…' : `Resolving ${total} booking${total === 1 ? '' : 's'}…`,
+  });
 
   // Test seam for the Plan 28 W2 Cloudflare timing gate (F-28-14(b)): holds the
   // resolve phase open so a ≥ 120 s apply can be driven through the public host
@@ -179,6 +220,23 @@ export async function applyDraft({ userId, draftId, report = async () => {}, sig
   const newTrip = revalidation.newTrip;
   const newTripDays = newTrip ? provisionalDays(newTrip, normalizedBookings) : null;
 
+  // D-45-1 (Plan 45): a changed booking is resolved from the row it will hold, under its own id, so its stop is found and kept.
+  const changedRows = normalizedBookings.map((entry) => (entry.bookingId
+    ? changedBookingRow(readTripBooking(tripId, entry.bookingId), entry.sent)
+    : null));
+  const pendingBookings = normalizedBookings.map((entry, index) => (changedRows[index] ? formatBooking(changedRows[index]) : entry));
+
+  const { tripRow } = revalidation;
+  const range = tripRow && changes
+    ? { startDate: changes.startDate ?? tripRow.start_date, endDate: changes.endDate ?? tripRow.end_date }
+    : null;
+  const tripDays = range ? daysAfter(tripRow, range) : null;
+  const newDays = tripDays?.added.length && total > 0 ? addedDays({ userId, tripRow, range, pendingBookings }) : new Map();
+  const droppedDates = new Set(tripDays?.dropped.map((day) => day.date) ?? []);
+  const resolvedOperations = changes?.stops?.length
+    ? await resolveOperations({ userId, tripId, operations: changes.stops, rules: MCP_RULES, signal })
+    : null;
+
   const resolvedStops = [];
   const claimedPhotoIds = []; // photos picked earlier in this batch; its stops are not written yet
   for (let i = 0; i < total; i += 1) {
@@ -189,7 +247,7 @@ export async function applyDraft({ userId, draftId, report = async () => {}, sig
     // A provisional, not-yet-inserted row: resolveBookingStopData only reads from
     // it, and its existing-stop lookup by booking_id = null finds nothing — correct
     // for a booking that does not exist yet.
-    const provisionalRow = {
+    const provisionalRow = changedRows[i] ?? {
       id: null,
       trip_id: tripId,
       type: normalized.type,
@@ -209,9 +267,11 @@ export async function applyDraft({ userId, draftId, report = async () => {}, sig
 
     // D-39-4: the MCP path never calls Anthropic (Plan 28 cost boundary), so a booking stop gets no photo descriptor.
     // owner decision 2026-12-22 (arrival pins): none of the draft is written yet, so each search sees all of it.
-    let resolveOptions = { actor: userId, photoDescriptor: false, claimedPhotoIds, pendingBookings: normalizedBookings };
+    let resolveOptions = { actor: userId, photoDescriptor: false, claimedPhotoIds, pendingBookings };
+    const startDate = normalized.startDatetime ? normalized.startDatetime.slice(0, 10) : null;
+    if (droppedDates.has(startDate)) resolveOptions.day = null;
+    else if (newDays.has(startDate)) resolveOptions.day = newDays.get(startDate);
     if (newTrip) {
-      const startDate = normalized.startDatetime ? normalized.startDatetime.slice(0, 10) : null;
       resolveOptions = {
         actor: userId,
         photoDescriptor: false,
@@ -226,7 +286,7 @@ export async function applyDraft({ userId, draftId, report = async () => {}, sig
 
   const appliedAt = new Date().toISOString();
 
-  // D-28-3: all-or-nothing — the new trip (if any), every booking insert, its stop
+  // D-28-3: all-or-nothing — the trip (new or edited), every booking insert or change, its stop
   // write, the source-document ticket, and the draft's applied flip commit in one
   // transaction. createTrip's own db.transaction() nests as a savepoint under this
   // one (F-28-12/D-28-3), so a failure anywhere — including a booking's resolved stop
@@ -235,6 +295,8 @@ export async function applyDraft({ userId, draftId, report = async () => {}, sig
   // DB-only and milliseconds long, so it never checks the abort signal (Plan 11 D4's
   // same reasoning for applyProposal's write phase).
   const applyTxn = getDb().transaction(() => {
+    // Checked again here, so an edit made in the app during the resolve phase is never overwritten.
+    if (isStale()) throw stale();
     let effectiveTripId = tripId;
     if (newTrip) {
       const created = createTrip(userId, {
@@ -246,10 +308,17 @@ export async function applyDraft({ userId, draftId, report = async () => {}, sig
       effectiveTripId = created.trip.id;
     }
 
+    // D-45-8 (Plan 45): dates that open come first, then the stops, then the bookings, and the dates that close come last, when
+    // updateTrip's own refusal to drop a day that holds a stop has nothing left to refuse.
+    if (tripDays?.added.length) updateTrip(userId, tripId, widenedDates(tripRow, range), { prewarmDiscovery: false });
+    const writtenStops = resolvedOperations ? writeOperations(getDb(), userId, resolvedOperations) : null;
+
     const bookingsResult = [];
     for (let i = 0; i < total; i += 1) {
       const normalized = normalizedBookings[i];
-      const row = writeBookingRow(effectiveTripId, normalized);
+      const row = normalized.bookingId
+        ? writeBookingUpdate(changedBookingRow(readTripBooking(tripId, normalized.bookingId), normalized.sent))
+        : writeBookingRow(effectiveTripId, normalized);
       const resolved = resolvedStops[i];
 
       let stopId = null;
@@ -273,7 +342,22 @@ export async function applyDraft({ userId, draftId, report = async () => {}, sig
         bookingId: row.id,
         stopId,
         ...(stopReason ? { stopReason } : {}),
+        ...(normalized.bookingId ? { changed: true } : {}),
       });
+    }
+
+    if (changes) {
+      // Sync handles the one stop it finds for a booking. An adopted stop it only unlinked, or a second stop of the
+      // same booking, was answered with that booking in the preview and goes with it (removeStopFromPlan's rule).
+      const answered = new Set(revalidation.plannedEffects.flatMap((effect) => effect.trip?.droppedDays ?? [])
+        .flatMap((day) => day.stops).filter((stop) => stop.bookingLinked).map((stop) => stop.stopId));
+      for (const day of tripDays.dropped) {
+        for (const stop of readDayStops(day.id)) {
+          if (answered.has(stop.id)) getDb().prepare('DELETE FROM stops WHERE id = ?').run(stop.id);
+        }
+      }
+      const { stops: _stops, ...fields } = changes;
+      updateTrip(userId, tripId, fields, { prewarmDiscovery: false });
     }
 
     const sourceDocument = issueSourceDocument({
@@ -286,12 +370,27 @@ export async function applyDraft({ userId, draftId, report = async () => {}, sig
       createdTrip: Boolean(newTrip),
       bookings: bookingsResult,
       sourceDocument,
+      ...(changes ? {
+        trip: {
+          changed: revalidation.plannedEffects.find((effect) => effect.trip)?.trip.changes ?? [],
+          addedDates: tripDays.added,
+          droppedDates: [...droppedDates],
+          movedStopIds: writtenStops?.movedStopIds ?? [],
+          removedStopIds: writtenStops?.removedStopIds ?? [],
+        },
+      } : {}),
     };
     markDraftStatus(draftId, 'applied', null, { resultJson: JSON.stringify(result), appliedAt });
     return result;
   });
 
-  return applyTxn();
+  try {
+    return applyTxn();
+  } catch (error) {
+    // Rolled back by now, so the status flip happens outside the transaction. Any other failure leaves it pending.
+    if (error.code === 'stale') markDraftStatus(draftId, 'stale', STALE_REASON);
+    throw error;
+  }
 }
 
 // W3.5 (D-28-8/I-28-2): re-preview + fingerprint check, then exactly

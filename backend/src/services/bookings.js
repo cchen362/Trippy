@@ -179,10 +179,11 @@ export async function createBooking(userId, tripId, input, { pendingBookings } =
   return formatBooking(row, expenseSummary);
 }
 
-export async function updateBooking(userId, bookingId, input) {
-  validateBookingPayload(input, { partial: true });
-  const existing = assertBookingAccess(userId, bookingId);
-  const db = getDb();
+// The row an update will store: the stored row with `input` laid over it. A field left out or null keeps its
+// stored value. Pure, so the MCP path can resolve a stop for the changed booking before anything is written.
+// D-45-1 (Plan 45): with clearEmpty, "" clears a text field to NULL. Only the MCP path asks for it; the REST route stores "" as sent.
+export function nextBookingRow(existing, input, { clearEmpty = false } = {}) {
+  const textField = (sent, stored) => (clearEmpty && sent === '' ? null : sent ?? stored);
 
   // The details the row will hold: the incoming ones, else the stored ones, with a flight's designator
   // taken from the title when no flight number is held. details_json is written only when the client
@@ -196,7 +197,28 @@ export async function updateBooking(userId, bookingId, input) {
     ? normalizeDetailsJson(nextDetails)
     : existing.details_json;
 
-  const row = db.prepare(`
+  return {
+    ...existing,
+    type: nextType,
+    title: nextTitle,
+    confirmation_ref: textField(input.confirmationRef, existing.confirmation_ref),
+    booking_source: textField(input.bookingSource, existing.booking_source),
+    start_datetime: textField(input.startDatetime, existing.start_datetime),
+    end_datetime: textField(input.endDatetime, existing.end_datetime),
+    origin: textField(input.origin, existing.origin),
+    destination: textField(input.destination, existing.destination),
+    terminal_or_station: textField(input.terminalOrStation, existing.terminal_or_station),
+    details_json: detailsJsonColumn,
+    show_in_itinerary: input.showInItinerary !== undefined ? (input.showInItinerary ? 1 : 0) : existing.show_in_itinerary,
+    origin_tz: input.originTz !== undefined ? (input.originTz || null) : existing.origin_tz,
+    destination_tz: input.destinationTz !== undefined ? (input.destinationTz || null) : existing.destination_tz,
+  };
+}
+
+// The one UPDATE of a booking's own columns, taking a row from nextBookingRow. Database only, so the MCP
+// apply can run it inside its transaction beside the stop write.
+export function writeBookingUpdate(row) {
+  return getDb().prepare(`
     UPDATE bookings
     SET
       type = ?,
@@ -215,21 +237,27 @@ export async function updateBooking(userId, bookingId, input) {
     WHERE id = ?
     RETURNING *
   `).get(
-    input.type ?? existing.type,
-    input.title?.trim() ?? existing.title,
-    input.confirmationRef ?? existing.confirmation_ref,
-    input.bookingSource ?? existing.booking_source,
-    input.startDatetime ?? existing.start_datetime,
-    input.endDatetime ?? existing.end_datetime,
-    input.origin ?? existing.origin,
-    input.destination ?? existing.destination,
-    input.terminalOrStation ?? existing.terminal_or_station,
-    detailsJsonColumn,
-    input.showInItinerary !== undefined ? (input.showInItinerary ? 1 : 0) : existing.show_in_itinerary,
-    input.originTz      !== undefined ? (input.originTz      || null) : existing.origin_tz,
-    input.destinationTz !== undefined ? (input.destinationTz || null) : existing.destination_tz,
-    bookingId,
+    row.type,
+    row.title,
+    row.confirmation_ref,
+    row.booking_source,
+    row.start_datetime,
+    row.end_datetime,
+    row.origin,
+    row.destination,
+    row.terminal_or_station,
+    row.details_json,
+    row.show_in_itinerary,
+    row.origin_tz,
+    row.destination_tz,
+    row.id,
   );
+}
+
+export async function updateBooking(userId, bookingId, input) {
+  validateBookingPayload(input, { partial: true });
+  const existing = assertBookingAccess(userId, bookingId);
+  const row = writeBookingUpdate(nextBookingRow(existing, input));
 
   await syncStopWithBooking(row, { actor: userId });
   // Editing a booking never changes its expense linkage — the caller already holds

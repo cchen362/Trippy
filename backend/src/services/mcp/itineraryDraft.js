@@ -14,6 +14,7 @@ import {
   judgeOperations,
   previewPins,
   resolveOperations,
+  stripNullOptionals,
   validateOperations,
   writeOperations,
 } from '../itineraryOps.js';
@@ -47,24 +48,6 @@ export function computeItineraryFingerprint(tripId, operations) {
     return `${row.id}|${row.title ?? ''}|${row.note ?? ''}|${row.time ?? ''}|${row.type ?? ''}|${row.duration ?? ''}`;
   });
   return createHash('sha256').update(`${computeTripFingerprint(tripId)}::${parts.join(';')}`).digest('hex');
-}
-
-// D-29-3: an explicit null means "absent" for every optional input, but the operation rules test key
-// presence ('ref' in op), so the nulls are removed before anything is validated. Only the three levels
-// that carry optionals are touched; anything that is not an object passes through so validation still
-// reports it.
-export function stripNullOptionals(operations) {
-  if (!Array.isArray(operations)) return operations;
-  const withoutNulls = (value) => (isPlainObject(value)
-    ? Object.fromEntries(Object.entries(value).filter(([, v]) => v !== null))
-    : value);
-  return operations.map((op) => {
-    if (!isPlainObject(op)) return op;
-    const cleaned = withoutNulls(op);
-    if ('stop' in cleaned) cleaned.stop = withoutNulls(cleaned.stop);
-    if ('fields' in cleaned) cleaned.fields = withoutNulls(cleaned.fields);
-    return cleaned;
-  });
 }
 
 // D-39-18: null means "absent" on the wire (D-29-3), so "no time" has its own word. This runs after

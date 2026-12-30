@@ -4,7 +4,8 @@
 import { fromJsonSchema } from '@modelcontextprotocol/server';
 import { AjvJsonSchemaValidator } from '@modelcontextprotocol/server/validators/ajv';
 import { assertTripAccess, getTripDetail, listTripsForUser } from '../trips.js';
-import { validateBookingDraft, summarizeDraft } from './validate.js';
+import { SOURCE_KINDS, validateBookingDraft, summarizeDraft, summarizeDroppedStops, describeChange } from './validate.js';
+import { DROPPED_STOP_ACTIONS } from './tripChange.js';
 import { BOOKING_TYPES } from '../importer.js';
 import { DISCOVERY_CATEGORIES } from '../claude.js';
 import { searchStoredPlaces } from '../copilotGrounding.js';
@@ -12,7 +13,7 @@ import { MEDIA_TYPE_WHITELIST } from '../attachments.js';
 import { resolveAirlineName } from '../airlines.js';
 import { countBookingDocuments } from '../documents.js';
 import { BOOKING_DETAILS, DETAIL_KEYS_BY_TYPE, namedDetailsOf } from '../bookingDetails.js';
-import { createDraft, getDraftForUser, findDraftByIdempotencyKey, computeBookingFingerprint } from './drafts.js';
+import { createDraft, getDraftForUser, findDraftByIdempotencyKey, computeDraftFingerprint } from './drafts.js';
 import { applyDraft } from './apply.js';
 import { prepareItineraryDraft } from './itineraryDraft.js';
 import { MCP_RULES } from '../itineraryOps.js';
@@ -34,6 +35,16 @@ const DETAILS_JSON_SCHEMA = {
   properties: Object.fromEntries(
     Object.entries(BOOKING_DETAILS).map(([key, { description }]) => [key, { type: 'string', description }]),
   ),
+};
+
+const DATE_SCHEMA = { type: 'string', description: 'YYYY-MM-DD.' };
+const DESTINATIONS_SCHEMA = {
+  type: 'array',
+  items: {
+    type: 'object',
+    properties: { city: { type: 'string' }, countryCode: { type: 'string', description: 'ISO 3166-1 alpha-2, e.g. PT.' } },
+    required: ['city'],
+  },
 };
 
 // D-29-1: the ONLY place `content` is built in this file. Every return site —
@@ -176,6 +187,17 @@ function errorResult(text, structuredContent) {
   return toolResult({ text, structuredContent, isError: true });
 }
 
+// limitDeferringValidator leaves the published maxLength to the handler, so every prepare tool reads its key here.
+const IDEMPOTENCY_KEY_MAX = 200;
+function idempotencyKeyError(idempotencyKey) {
+  if (typeof idempotencyKey !== 'string' || !idempotencyKey.trim()) {
+    return errorResult('idempotencyKey is required.', { error: 'missing_required_field', field: 'idempotencyKey' });
+  }
+  const length = [...idempotencyKey].length;
+  if (length <= IDEMPOTENCY_KEY_MAX) return null;
+  return errorResult(`idempotencyKey is ${length.toLocaleString('en-US')} characters; the limit is ${IDEMPOTENCY_KEY_MAX}.`, { error: 'invalid_argument', field: 'idempotencyKey' });
+}
+
 // Every thrown { code } from validate/drafts/apply becomes one of these shapes;
 // not_found always reads as "Draft not found" here — the only not_found this
 // maps is getDraftForUser's, never validateBookingDraft's (that one uses
@@ -211,6 +233,39 @@ function presentSourceDocument(stored, publicUrl) {
     status: 'pending_upload',
     ticket: { ...stored.ticket, uploadUrl: uploadUrlFor(publicUrl, stored.ticket.id) },
   };
+}
+
+// A booking draft's preview, built from what the draft row stores so that a repeated call reads exactly like the first.
+// `sent` is Trippy's own record of a change's input (validate.js, storedBookingsAsInput) and stays inside.
+function presentBookingDraft(draft, { tripRow, reused }) {
+  // An applied draft has already renamed the trip; its preview still reads as it did.
+  const titleChange = draft.plannedEffects.find((effect) => effect.trip)?.trip.changes.find((change) => change.field === 'title');
+  const summary = summarizeDraft({ ...draft, tripTitle: titleChange?.from ?? tripRow?.title });
+  return {
+    draftId: draft.id,
+    expiresAt: draft.expiresAt,
+    draftStatus: draft.status,
+    target: draft.target,
+    bookings: draft.bookings.map((booking) => {
+      if (!booking?.sent) return booking;
+      const { sent: _sent, ...shown } = booking;
+      return shown;
+    }),
+    issues: draft.issues,
+    plannedEffects: draft.plannedEffects,
+    applyAllowed: draft.issues.every((issue) => issue.severity !== 'blocker'),
+    summary,
+    ...(reused ? { reused: true } : {}),
+  };
+}
+
+function describeTripResult(trip) {
+  const parts = [`changed the trip (${trip.changed.map(describeChange).join(', ')})`];
+  if (trip.addedDates.length) parts.push(`added ${trip.addedDates.join(', ')}`);
+  if (trip.droppedDates.length) parts.push(`dropped ${trip.droppedDates.join(', ')}`);
+  if (trip.movedStopIds.length) parts.push(`moved ${trip.movedStopIds.length} stop${trip.movedStopIds.length === 1 ? '' : 's'}`);
+  if (trip.removedStopIds.length) parts.push(`removed ${trip.removedStopIds.length} stop${trip.removedStopIds.length === 1 ? '' : 's'}`);
+  return parts;
 }
 
 // D-39-15: the text names every new stop that was saved with no pin.
@@ -487,47 +542,83 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
   server.registerTool(
     'prepare_draft',
     {
-      title: 'Preview one or more bookings before they are saved',
+      title: 'Preview bookings, booking changes and trip changes before they are saved',
       description:
-        'prepare_draft holds bookings and reservations (flights, hotels, trains, tickets with a confirmation); ' +
-        'places to visit belong in prepare_itinerary_draft as itinerary stops. ' +
-        'Preview only — prepare_draft never writes anything. It validates the booking(s) ' +
-        'against the target trip and returns a draftId, a plain-language summary, and any ' +
-        'issues found. Call apply_draft with that draftId only after the user has reviewed ' +
-        'the preview and explicitly confirmed. Multiple bookings per draft are allowed (e.g. ' +
-        'a two-leg flight screenshot); bookings sharing type and confirmationRef are flagged ' +
-        'as a probable multi-leg itinerary. target is either { tripId } for an existing trip, ' +
-        'or { newTrip: { title, startDate, endDate, destinations: [{ city, countryCode? }] } } ' +
-        'to create a trip in the same apply — Trippy NEVER infers a new trip\'s dates from a ' +
-        'booking; the client must supply title/startDate/endDate/destinations explicitly, or ' +
-        'the draft is refused. A `cost` field is never accepted on a booking — costs are added ' +
-        'in the app. A missing origin/destination time zone is allowed and only produces an ' +
-        'informational note: pass the wall-clock time exactly as printed on the confirmation, ' +
-        'with no conversion. source describes where the booking came from; for a screenshot or ' +
-        'PDF, sha256/mediaType/sizeBytes let apply_draft issue an upload ticket afterward. ' +
-        'Required per type: flight/train/bus/ferry need origin and destination; hotel needs ' +
-        'endDatetime and destination; other needs only title and startDatetime. ' +
-        'detailsJson holds the named booking details (each is a string; leave a key out, or null, ' +
-        'when the document does not print it). A detailsJson key that is not named is stored and not ' +
-        'shown in the app; free text for the traveller goes in detailsJson.note.',
+        'prepare_draft holds bookings and reservations (flights, hotels, trains, tickets with a confirmation) and the ' +
+        'trip itself: its title, dates and destinations. Places to visit belong in prepare_itinerary_draft as itinerary stops. ' +
+        'Preview only — prepare_draft never writes anything to the trip. It validates the draft and returns a draftId, a ' +
+        'plain-language summary, and any issues found. Call apply_draft with that draftId only after the user has reviewed ' +
+        'the preview and explicitly confirmed. One draft can hold several bookings, booking changes and a trip change; ' +
+        'apply_draft writes all of it in one step, or none. ' +
+        'NEW BOOKING: an entry with no bookingId. type, title and startDatetime are required; flight/train/bus/ferry also need ' +
+        'origin and destination, and a hotel needs endDatetime and destination. New bookings sharing type and confirmationRef are ' +
+        'flagged as a probable multi-leg itinerary. ' +
+        'CHANGED BOOKING: an entry with the bookingId of a saved booking (get_trip lists them) and only the fields that change. ' +
+        'A field left out or null keeps its value, "" clears it, and a detailsJson key works the same way. The booking keeps its ' +
+        'documents, its linked costs and its place in the plan; its type cannot change. ' +
+        'NEW TRIP: target { newTrip }, with title, startDate, endDate and destinations all supplied by the client: Trippy never ' +
+        'infers them from a booking. bookings may be left out. ' +
+        'CHANGED TRIP: target { tripId, changes }, where changes holds any of title, startDate, endDate and destinations (the ' +
+        'whole new list). New dates that drop a day need an answer for every stop on it: a native stop through changes.stops ' +
+        '(move_stop to a day the trip keeps, or remove_stop), and a booking\'s own stop through that booking, as a changed booking ' +
+        'with a new startDatetime or showInItinerary false. With a stop unanswered no draft is made (draftId null) and the result ' +
+        'lists the dropped days with their stops and the days that stay. ' +
+        'A cost field is never accepted on a booking: costs are added in the app. Times are the wall-clock time exactly as ' +
+        'printed, with no conversion; a missing time zone only produces an informational note. source says where the ' +
+        'bookings came from; for a screenshot or PDF, sha256/mediaType/sizeBytes let apply_draft issue an upload ticket. ' +
+        'detailsJson holds the named booking details (each is a string; leave a key out when the document does not print it). ' +
+        'A detailsJson key that is not named is stored and not shown in the app; free text for the traveller goes in detailsJson.note.',
       inputSchema: fromJsonSchema(withNullableOptionals({
         type: 'object',
         properties: {
           idempotencyKey: {
-            type: 'string', minLength: 1, maxLength: 200,
+            type: 'string', minLength: 1, maxLength: IDEMPOTENCY_KEY_MAX,
             description: 'A client-generated key. Calling prepare_draft again with the same key returns the original draft rather than creating a second one.',
           },
           target: {
             type: 'object',
-            description: 'Either { tripId } for an existing trip, or { newTrip: { title, startDate, endDate, destinations: [{ city, countryCode? }] } } to create the trip on apply. Dates are never inferred — both are required for newTrip.',
+            description: '{ tripId } for an existing trip, { tripId, changes } to change that trip as well, or { newTrip } to create one on apply.',
+            properties: {
+              tripId: { type: 'string' },
+              newTrip: {
+                type: 'object',
+                description: 'All four fields are required and none is inferred.',
+                properties: { title: { type: 'string' }, startDate: DATE_SCHEMA, endDate: DATE_SCHEMA, destinations: DESTINATIONS_SCHEMA },
+              },
+              changes: {
+                type: 'object',
+                description: 'The fields of the trip that change; a field left out keeps its value.',
+                properties: {
+                  title: { type: 'string' },
+                  startDate: DATE_SCHEMA,
+                  endDate: DATE_SCHEMA,
+                  destinations: DESTINATIONS_SCHEMA,
+                  stops: {
+                    type: 'array',
+                    maxItems: MCP_RULES.limits.maxOperations,
+                    description: 'What becomes of each native stop on a day the new dates drop.',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        action: { type: 'string', enum: [...DROPPED_STOP_ACTIONS] },
+                        stopId: { type: 'string' },
+                        toDayId: { type: 'string', description: 'move_stop: a day the trip keeps.' },
+                        position: { type: 'integer', minimum: 0, description: 'move_stop: 0-based position in that day (default: the end).' },
+                      },
+                      required: ['action', 'stopId'],
+                    },
+                  },
+                },
+              },
+            },
           },
           bookings: {
             type: 'array',
-            minItems: 1,
-            description: 'One or more BookingInput objects. Bookings sharing type and confirmationRef are treated as one multi-leg itinerary.',
+            description: 'New bookings (no bookingId) and changed bookings (with one). It may be left out when target creates or changes a trip.',
             items: {
               type: 'object',
               properties: {
+                bookingId: { type: 'string', description: 'Set only to change a saved booking of this trip.' },
                 type: { type: 'string', enum: BOOKING_TYPES },
                 title: { type: 'string', description: 'Hotel name, flight number, train service, or a short label.' },
                 confirmationRef: { type: 'string' },
@@ -542,24 +633,47 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
                 detailsJson: DETAILS_JSON_SCHEMA,
                 showInItinerary: { type: 'boolean' },
               },
-              required: ['type', 'title', 'startDatetime'],
             },
           },
           source: {
             type: 'object',
-            description: '{ kind: "screenshot" | "pdf" | "email_text" | "manual", sha256?, mediaType?, sizeBytes?, sourceBookingIndex? }. sourceBookingIndex (default 0) names which booking in this draft the document belongs to.',
+            description: 'Where the bookings came from. Required with a new booking; left out otherwise, it reads as manual.',
+            properties: {
+              kind: { type: 'string', enum: SOURCE_KINDS },
+              sha256: { type: 'string', description: '64-character hex SHA-256 of the file.' },
+              mediaType: { type: 'string', enum: MEDIA_TYPE_WHITELIST },
+              sizeBytes: { type: 'integer', minimum: 1 },
+              sourceBookingIndex: { type: 'integer', minimum: 0, description: 'Which entry of bookings the document belongs to (default 0).' },
+            },
+            required: ['kind'],
           },
         },
-        required: ['idempotencyKey', 'target', 'bookings', 'source'],
-      })),
+        required: ['idempotencyKey', 'target'],
+      }), limitDeferringValidator),
     },
     async (args) => {
       const scopeError = requireScope(scopes, 'trips:write');
       if (scopeError) return scopeError;
 
       const idempotencyKey = args?.idempotencyKey;
-      if (typeof idempotencyKey !== 'string' || !idempotencyKey.trim()) {
-        return errorResult('idempotencyKey is required.', { error: 'missing_required_field', field: 'idempotencyKey' });
+      const keyError = idempotencyKeyError(idempotencyKey);
+      if (keyError) return keyError;
+
+      // The lookup comes first: a retried call sees the original preview, whatever the trip holds by now.
+      const existing = findDraftByIdempotencyKey(userId, idempotencyKey);
+      if (existing && existing.kind !== 'booking') {
+        return errorResult(`The idempotencyKey belongs to an existing ${existing.kind} draft, not a booking draft.`, { error: 'idempotency_key_in_use' });
+      }
+      if (existing) {
+        let tripRow = null;
+        try {
+          if (existing.tripId) tripRow = assertTripAccess(userId, existing.tripId);
+        } catch (error) {
+          if (error.status === 404) return notFoundResult();
+          throw error;
+        }
+        const preview = presentBookingDraft(existing, { tripRow, reused: true });
+        return toolResult({ text: preview.summary, structuredContent: preview });
       }
 
       let validation;
@@ -572,11 +686,26 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
         throw error;
       }
 
+      // D-45-8 (Plan 45): a stop left without an answer makes no draft, so the same key is free for the call that answers it.
+      if (validation.droppedStops) {
+        const { droppedDays, keptDays, addedDates } = validation.droppedStops;
+        const summary = summarizeDroppedStops({ ...validation, tripTitle: validation.tripRow.title });
+        return toolResult({
+          text: summary,
+          structuredContent: {
+            draftId: null, target: validation.target, droppedDays, keptDays, addedDates, issues: validation.issues, applyAllowed: false, summary,
+          },
+        });
+      }
+
       // Only a fully-valid draft against a real trip gets a fingerprint — a blocked
       // draft (e.g. cost_not_accepted, or the newTrip refusal) is never eligible to
       // apply anyway, and apply.js's own re-validation is what actually refuses it.
-      const fingerprint = validation.applyAllowed && validation.tripRow
-        ? computeBookingFingerprint(validation.tripRow.id)
+      const tripId = validation.tripRow?.id ?? null;
+      const fingerprint = validation.applyAllowed && tripId
+        ? computeDraftFingerprint({
+          tripId, bookings: validation.bookings, changes: validation.target.changes ?? null, issues: validation.issues,
+        })
         : null;
 
       const draft = createDraft({
@@ -588,26 +717,11 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
         issues: validation.issues,
         plannedEffects: validation.plannedEffects,
         source: validation.source,
-        tripId: validation.tripRow?.id ?? null,
+        tripId,
         fingerprint,
       });
-
-      const summary = summarizeDraft(validation);
-
-      return toolResult({
-        text: summary,
-        structuredContent: {
-          draftId: draft.id,
-          expiresAt: draft.expiresAt,
-          draftStatus: draft.status,
-          target: draft.target,
-          bookings: draft.bookings,
-          issues: draft.issues,
-          plannedEffects: draft.plannedEffects,
-          applyAllowed: validation.applyAllowed,
-          summary,
-        },
-      });
+      const preview = presentBookingDraft(draft, { tripRow: validation.tripRow, reused: draft.reused });
+      return toolResult({ text: preview.summary, structuredContent: preview });
     },
   );
 
@@ -649,7 +763,7 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
         type: 'object',
         properties: {
           idempotencyKey: {
-            type: 'string', minLength: 1, maxLength: 200,
+            type: 'string', minLength: 1, maxLength: IDEMPOTENCY_KEY_MAX,
             description: 'A client-generated key. Calling prepare_itinerary_draft again with the same key returns the original draft rather than creating a second one.',
           },
           tripId: { type: 'string', description: 'The trip id.' },
@@ -719,13 +833,8 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
       if (scopeError) return scopeError;
 
       const idempotencyKey = args?.idempotencyKey;
-      if (typeof idempotencyKey !== 'string' || !idempotencyKey.trim()) {
-        return errorResult('idempotencyKey is required.', { error: 'missing_required_field', field: 'idempotencyKey' });
-      }
-      const keyLength = [...idempotencyKey].length;
-      if (keyLength > 200) {
-        return errorResult(`idempotencyKey is ${keyLength.toLocaleString('en-US')} characters; the limit is 200.`, { error: 'invalid_argument', field: 'idempotencyKey' });
-      }
+      const keyError = idempotencyKeyError(idempotencyKey);
+      if (keyError) return keyError;
 
       let preview;
       try {
@@ -751,14 +860,14 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
   server.registerTool(
     'apply_draft',
     {
-      title: 'Apply a previously prepared booking draft',
+      title: 'Apply a previously prepared draft',
       description:
         'Applies a draft created by prepare_draft, prepare_delete or prepare_itinerary_draft. ' +
-        'A booking draft writes the booking (and its itinerary stop, when applicable); a delete draft ' +
+        'A booking draft writes its new and changed bookings (each with its itinerary stop, when applicable) and its new or changed trip; a delete draft ' +
         'deletes the booking; an itinerary draft applies its whole batch of stop changes in one ' +
         'all-or-nothing step. Only call this after the user has seen the preview and explicitly ' +
         'confirmed. Calling apply_draft again on an already-applied draft is safe and returns the ' +
-        'same result rather than writing twice. A draft is refused as stale when the trip changed ' +
+        'same result rather than writing twice. A draft is refused as stale when what it covers changed ' +
         'after it was prepared.',
       inputSchema: fromJsonSchema(withNullableOptionals({
         type: 'object',
@@ -819,14 +928,20 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
         const label = source?.title ? `"${source.title}"` : 'the booking';
         const date = source?.startDatetime?.slice(0, 10);
         const stopPart = booking.stopId
-          ? `stop created on ${date || 'the linked day'}`
-          : `no stop created${booking.stopReason ? ` (${booking.stopReason})` : ''}`;
-        return `${label} (${stopPart})`;
+          ? `stop ${booking.changed ? 'is' : 'created'} on ${date || 'the linked day'}`
+          : `no stop ${booking.changed ? 'in the plan' : 'created'}${booking.stopReason ? ` (${booking.stopReason})` : ''}`;
+        return `${booking.changed ? 'changed ' : ''}${label} (${stopPart})`;
       });
       const createdTripPart = result.createdTrip ? 'Created the trip. ' : '';
-      let text = result.status === 'already_applied'
-        ? `Already applied earlier — same booking id${bookings.length === 1 ? '' : 's'} ${bookings.map((b) => b.bookingId).join(', ')}.`
-        : `${createdTripPart}Applied: ${lines.join('; ')}.`;
+      let text;
+      if (result.status === 'already_applied') {
+        text = bookings.length === 0
+          ? `Already applied earlier — trip ${result.tripId}.`
+          : `Already applied earlier — same booking id${bookings.length === 1 ? '' : 's'} ${bookings.map((b) => b.bookingId).join(', ')}.`;
+      } else {
+        const parts = [...(result.trip?.changed.length ? describeTripResult(result.trip) : []), ...lines];
+        text = `${createdTripPart}${parts.length ? `Applied: ${parts.join('; ')}.` : ''}`.trim();
+      }
       if (sourceDocument?.status === 'pending_upload') {
         text += ` Document pending: upload with curl -T <file> -H "Content-Type: <type>" ${sourceDocument.ticket.uploadUrl} within 15 minutes.`;
       } else if (sourceDocument?.status === 'failed') {
@@ -881,7 +996,9 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
       // from a dropped apply response can act on either identically. A delete-kind
       // result has no `bookings` array to attach a logistics URL to — guard on its
       // presence rather than draft.kind, matching apply_draft's own branch.
-      const tripUrl = draft.tripId ? `${appUrl}/trips/${draft.tripId}` : undefined;
+      // A draft that created its trip knows the trip's id only from its result.
+      const tripId = draft.result?.tripId ?? draft.tripId;
+      const tripUrl = tripId ? `${appUrl}/trips/${tripId}` : undefined;
       let result = {};
       if (draft.result?.bookings) {
         const isBookingDraft = draft.kind === 'booking';
@@ -906,7 +1023,7 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
         structuredContent: {
           draftStatus: draft.status,
           draftId: draft.id,
-          tripId: draft.tripId,
+          tripId,
           ...(tripUrl ? { tripUrl } : {}),
           ...itineraryPart,
           ...result,
@@ -983,7 +1100,7 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
         type: 'object',
         properties: {
           idempotencyKey: {
-            type: 'string', minLength: 1, maxLength: 200,
+            type: 'string', minLength: 1, maxLength: IDEMPOTENCY_KEY_MAX,
             description: 'A client-generated key. Calling prepare_delete again with the same key returns the original draft rather than creating a second one.',
           },
           bookingId: { type: 'string', description: 'One booking to delete. Send this or bookingIds, not both.' },
@@ -1008,9 +1125,8 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
       if (scopeError) return scopeError;
 
       const idempotencyKey = args?.idempotencyKey;
-      if (typeof idempotencyKey !== 'string' || !idempotencyKey.trim()) {
-        return errorResult('idempotencyKey is required.', { error: 'missing_required_field', field: 'idempotencyKey' });
-      }
+      const keyError = idempotencyKeyError(idempotencyKey);
+      if (keyError) return keyError;
 
       let validation;
       try {

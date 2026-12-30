@@ -1,6 +1,6 @@
 # Implementation Plan 45 — MCP Connector Refinement
 
-**Status:** **WRITTEN 2026-12-29, APPROVED 2026-12-30. Nothing is built. The owner ruled D-45-1 to D-45-6 on 2026-12-29 and D-45-7 to D-45-9 on 2026-12-30 (§3). No owner question is open; W1 can start.**
+**Status:** **WRITTEN 2026-12-29, APPROVED 2026-12-30. W1 COMPLETE 2026-12-30, not deployed; W2 is next. The owner ruled D-45-1 to D-45-6 on 2026-12-29 and D-45-7 to D-45-9 on 2026-12-30 (§3). No owner question is open.**
 
 **Origin.** The connector review of 2026-12-29: six real conversations with the owner's assistant (Edward, GPT through his own MCP client) against production, every write card declined, and a scratch server on an invented trip for apply, upload and the failure cases. The owner's words on the result: the connector was built "quite basic in the beginning just to let it connect with Edward quickly, but it's time to refine and improve on this."
 
@@ -159,6 +159,14 @@ None open. Q-45-1 became D-45-7 (yes). Q-45-2 became D-45-8 (the owner asked for
 - Shortening (D-45-8): `target.changes.stops`, the unanswered-stops result, and one transaction for stop operations, booking changes and `updateTrip`. The stop operations go through `itineraryOps.js`, never a second copy of its rules.
 - Fingerprints as §2.
 - **Done when:** the F-45-2 scenario is one draft and one apply that keeps the arrival time, the document, the cost link and the stop id; the F-45-3 order can no longer lose a booking; a trip is created with no booking; a trip is shortened over a day with a native stop and a booking's own stop in one draft, and the same request without `stops` returns every dropped stop and writes nothing; a stop added to a dropped day after the preview makes the apply fail as stale with the trip unchanged; `mcpCostBoundary` drives the new inputs.
+
+**Status: COMPLETE 2026-12-30, not deployed.** Every "Done when" item is held by `tests/mcpBookingChange.test.js` and `tests/mcpTripChange.test.js` and was run over HTTP against a scratch server on an invented trip. A real assistant (Codex CLI) then did two of them from plain requests on that server: it retimed a flight and changed its seat, and ended a trip a day early over a native stop and a booking's own stop. Settled while building:
+
+- **Stale rule for the F-45-3 order.** New bookings keep the trip-wide fingerprint, less any booking the preview flags as their likely duplicate. What is left: a replacement that shares neither the reference nor the type, date and route of the old booking is not flagged, so deleting the old one first still makes it stale. Changing the booking in place avoids the case.
+- **`source` is optional unless the draft holds a new booking.** Both assistant turns left it out of a change, were blocked, and previewed twice. The retry after this fix is covered by a test, not by a second assistant turn.
+- **A repeated `prepare_draft` call returns the stored preview**, with `reused: true`, instead of judging its input again. A key that belongs to another kind of draft answers `idempotency_key_in_use`, as `prepare_itinerary_draft` does.
+- **`get_apply_status` returns the trip id and links of a draft that created its trip.** They were `null` and broken before.
+- **F-45-24, found in the app and not fixed here:** `updateTrip` leaves days behind when a trip moves to later dates that do not overlap its old ones (8–11 April to 20–22 April keeps every day from 12 April). The MCP path avoids it by adding days before it drops any. The app's trip editor still has it.
 
 ### W2 — Saved places, costs and conditions
 

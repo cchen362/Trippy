@@ -4,7 +4,7 @@ import { isKnownZone } from './factZone.js';
 import { createTrip, getTripDetail, updateTrip } from './trips.js';
 import { unsupportedAirportCountry } from '../utils/airports.js';
 import { countryCodeFromName, countryCodeFromZone, countryNameFromCode } from '../utils/countries.js';
-import { wallClockToUtcMinutes } from '../utils/wallClock.js';
+import { isRealDate, wallClockToUtcMinutes } from '../utils/wallClock.js';
 
 // D-43-7 (Plan 43): every place Anthropic's Supported Regions Policy leaves out, by ISO country code. A dated copy of
 // https://www.anthropic.com/supported-countries, effective 2026-11-12, re-checked by script on 2026-12-24 (185 listed;
@@ -335,12 +335,6 @@ const MAX_PREVIEW_DAYS = 730;
 
 const isObject = (value) => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 const badPreview = (message) => Object.assign(new Error(message), { status: 400 });
-
-function isRealDate(value) {
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const ms = Date.parse(`${value}T00:00:00Z`);
-  return !Number.isNaN(ms) && new Date(ms).toISOString().slice(0, 10) === value;
-}
 
 /**
  * D-43-15 (Plan 43): the windows a trip will lock once it is saved, for a new trip or for edits to a saved one

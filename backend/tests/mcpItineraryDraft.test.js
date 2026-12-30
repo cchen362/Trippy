@@ -45,9 +45,8 @@ import { createDraft, getDraftForUser } from '../src/services/mcp/drafts.js';
 import {
   prepareItineraryDraft,
   computeItineraryFingerprint,
-  stripNullOptionals,
 } from '../src/services/mcp/itineraryDraft.js';
-import { MCP_RULES } from '../src/services/itineraryOps.js';
+import { MCP_RULES, stripNullOptionals } from '../src/services/itineraryOps.js';
 
 const APP_URL = 'http://localhost:5174';
 const PUBLIC_URL = 'http://localhost:3002/mcp';

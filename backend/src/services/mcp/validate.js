@@ -18,71 +18,13 @@ import {
 } from '../importer.js';
 import { normalizeFlightDetails } from '../lookups.js';
 import { BOOKING_DETAILS, unlistedDetailKeys } from '../bookingDetails.js';
-import { resolvePlace } from '../placeResolver.js';
-import { cityFromIata, cityFromAirportString } from '../../utils/airports.js';
-import { find as tzFind } from 'geo-tz';
+import { isRealDate } from '../../utils/wallClock.js';
+import { TYPE_REQUIRED_FIELDS, sameFold, suggestTimezoneForField } from './bookingRules.js';
+import { validateBookingChange } from './bookingChange.js';
+import { daysAfter, normalizeDestinations, readTripChange, settleDroppedStops } from './tripChange.js';
 
-const IATA_RE = /^[A-Z]{3}$/;
-const SOURCE_KINDS = ['screenshot', 'pdf', 'email_text', 'manual'];
+export const SOURCE_KINDS = ['screenshot', 'pdf', 'email_text', 'manual'];
 const SHA256_HEX = /^[0-9a-f]{64}$/i;
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-const TYPE_REQUIRED_FIELDS = {
-  flight: ['title', 'startDatetime', 'origin', 'destination'],
-  train: ['title', 'startDatetime', 'origin', 'destination'],
-  bus: ['title', 'startDatetime', 'origin', 'destination'],
-  ferry: ['title', 'startDatetime', 'origin', 'destination'],
-  hotel: ['title', 'startDatetime', 'endDatetime', 'destination'],
-  other: ['title', 'startDatetime'],
-};
-
-function sameFold(a, b) {
-  const an = a ?? null;
-  const bn = b ?? null;
-  if (an === null && bn === null) return true;
-  if (an === null || bn === null) return false;
-  return String(an).toLowerCase() === String(bn).toLowerCase();
-}
-
-// Cache-only geocode lookup used solely to suggest an IANA time zone. allowNetwork:
-// false makes resolvePlace short-circuit to a cache hit or `unresolved()` — never a
-// fetch (confirmed at the cache short-circuit in placeResolver.js) — so this keeps
-// prepare_draft/apply_draft's validation pass free of network I/O.
-async function tzFromCacheOnlyPlace(queryText) {
-  if (!queryText) return null;
-  try {
-    const result = await resolvePlace({ queryText, allowNetwork: false });
-    if (result && Number.isFinite(result.lat) && Number.isFinite(result.lng)) {
-      return tzFind(result.lat, result.lng)[0] || null;
-    }
-  } catch {
-    return null;
-  }
-  return null;
-}
-
-// D-28-10: a missing origin/destination time zone is never a blocker — the booking's
-// wall-clock time is stored exactly as supplied (no conversion), the same way the
-// import/confirm UI already stores it. This only computes a *suggestion* to surface
-// to the model/user; it never changes what gets written.
-async function suggestTimezoneForField(detailsJson, locationValue) {
-  if (Number.isFinite(detailsJson?.lat) && Number.isFinite(detailsJson?.lng)) {
-    const zone = tzFind(detailsJson.lat, detailsJson.lng)[0];
-    if (zone) return zone;
-  }
-  if (!locationValue || typeof locationValue !== 'string') return null;
-
-  const direct = await tzFromCacheOnlyPlace(locationValue);
-  if (direct) return direct;
-
-  const trimmed = locationValue.trim();
-  const cityGuess = IATA_RE.test(trimmed) ? cityFromIata(trimmed) : cityFromAirportString(trimmed);
-  if (cityGuess) {
-    const fromCity = await tzFromCacheOnlyPlace(cityGuess);
-    if (fromCity) return fromCity;
-  }
-  return null;
-}
 
 // D-29-3: a null detail is "absent". D-40-5: a named detail that is empty or only whitespace is never
 // stored. Both are dropped before anything reads detailsJson; every other key is kept as sent (D-40-9).
@@ -154,7 +96,7 @@ function validateSourceShape(source, issues, bookingsLength) {
   };
 }
 
-async function validateOneBooking(booking, index, { tripRow, existingBookingRows, dayDates, targetResolved, hasDocument }) {
+async function validateOneBooking(booking, index, { tripRow, range, existingBookingRows, dayDates, targetResolved, hasDocument }) {
   const issues = [];
 
   if (!booking || typeof booking !== 'object') {
@@ -284,11 +226,12 @@ async function validateOneBooking(booking, index, { tripRow, existingBookingRows
 
   let existingDuplicate = null;
   if (tripRow) {
-    const position = bookingDatePosition(tripRow, { startDatetime });
+    // The dates the trip will have once this draft is applied; null while the draft's own dates are unusable.
+    const position = range ? bookingDatePosition({ start_date: range.startDate, end_date: range.endDate }, { startDatetime }) : null;
     if (position) {
       issues.push({
         severity: 'blocker', code: 'outside_trip_dates', bookingIndex: index,
-        message: `startDatetime falls ${position.side} the trip's dates (${tripRow.start_date} to ${tripRow.end_date}).`,
+        message: `startDatetime falls ${position.side} the trip's dates (${range.startDate} to ${range.endDate}).`,
       });
     }
 
@@ -387,13 +330,13 @@ function validateNewTrip(newTrip, issues) {
   }
 
   const startDate = newTrip.startDate;
-  const startValid = typeof startDate === 'string' && DATE_RE.test(startDate) && !Number.isNaN(Date.parse(`${startDate}T00:00:00Z`));
+  const startValid = isRealDate(startDate);
   if (!startValid) {
     issues.push({ severity: 'blocker', code: 'new_trip_invalid', field: 'newTrip.startDate', message: 'newTrip.startDate must be an ISO date (YYYY-MM-DD).' });
   }
 
   const endDate = newTrip.endDate;
-  const endValid = typeof endDate === 'string' && DATE_RE.test(endDate) && !Number.isNaN(Date.parse(`${endDate}T00:00:00Z`));
+  const endValid = isRealDate(endDate);
   if (!endValid) {
     issues.push({ severity: 'blocker', code: 'new_trip_invalid', field: 'newTrip.endDate', message: 'newTrip.endDate must be an ISO date (YYYY-MM-DD).' });
   }
@@ -402,8 +345,7 @@ function validateNewTrip(newTrip, issues) {
     issues.push({ severity: 'blocker', code: 'new_trip_invalid', field: 'newTrip.endDate', message: 'newTrip.endDate must be on or after newTrip.startDate.' });
   }
 
-  const rawDestinations = Array.isArray(newTrip.destinations) ? newTrip.destinations : [];
-  const validDestinations = rawDestinations.filter((d) => d && typeof d.city === 'string' && d.city.trim());
+  const validDestinations = normalizeDestinations(newTrip.destinations);
   if (validDestinations.length === 0) {
     issues.push({ severity: 'blocker', code: 'new_trip_invalid', field: 'newTrip.destinations', message: 'newTrip.destinations must include at least one entry with a city.' });
   }
@@ -412,26 +354,29 @@ function validateNewTrip(newTrip, issues) {
     return null;
   }
 
-  return {
-    title,
-    startDate,
-    endDate,
-    destinations: validDestinations.map((d) => ({
-      city: d.city.trim(),
-      countryCode: typeof d.countryCode === 'string' && d.countryCode.trim() ? d.countryCode.trim().toUpperCase() : null,
-    })),
-  };
+  return { title, startDate, endDate, destinations: validDestinations };
 }
 
-export async function validateBookingDraft({ userId, target, bookings, source }) {
+// D-45-1 (Plan 45): an entry with a bookingId changes that booking; any other entry is a new one.
+const isChange = (entry) => Boolean(entry) && typeof entry === 'object' && entry.bookingId !== undefined && entry.bookingId !== null;
+
+// D-45-2 (Plan 45): `bookings` may be empty when the target creates or changes a trip. Only a new booking has to say where it
+// came from: a trip edit, or a change the traveller just asked for, has no document behind it, and a source left out is
+// then read as "manual".
+export async function validateBookingDraft({ userId, target, bookings: rawBookings, source }) {
   const issues = [];
+  const bookings = Array.isArray(rawBookings) ? rawBookings : [];
   let tripRow = null;
   let normalizedNewTrip = null;
+  let tripChange = null;
 
   if (!target || typeof target !== 'object') {
     issues.push({ severity: 'blocker', code: 'missing_required_field', field: 'target', message: 'target is required.' });
   } else if (target.newTrip) {
     normalizedNewTrip = validateNewTrip(target.newTrip, issues);
+    if (target.changes) {
+      issues.push({ severity: 'blocker', code: 'trip_change_invalid', field: 'target.changes', message: 'target.changes edits an existing trip and cannot be combined with newTrip.' });
+    }
   } else if (target.tripId) {
     try {
       // D-28-7: the only membership check on this path — never a raw query.
@@ -442,12 +387,19 @@ export async function validateBookingDraft({ userId, target, bookings, source })
       }
       throw error;
     }
+    tripChange = readTripChange({ userId, tripRow, raw: target.changes, issues });
   } else {
     issues.push({ severity: 'blocker', code: 'missing_required_field', field: 'target', message: 'target must include tripId or newTrip.' });
   }
 
-  const bookingsLength = Array.isArray(bookings) ? bookings.length : undefined;
-  const normalizedSource = validateSourceShape(source, issues, bookingsLength);
+  const sourceOptional = bookings.every(isChange) && (source === undefined || source === null);
+  const normalizedSource = sourceOptional ? { kind: 'manual' } : validateSourceShape(source, issues, bookings.length || undefined);
+  if (bookings.length === 0 && normalizedSource?.sha256) {
+    issues.push({
+      severity: 'info', code: 'source_without_booking', field: 'source', inSummary: true,
+      message: 'A document is stored with a booking; this draft holds no booking, so the document is not stored.',
+    });
+  }
 
   let existingBookingRows = [];
   let dayDates = new Set();
@@ -457,7 +409,8 @@ export async function validateBookingDraft({ userId, target, bookings, source })
       SELECT id, type, confirmation_ref, start_datetime, origin, destination
       FROM bookings WHERE trip_id = ?
     `).all(tripRow.id);
-    dayDates = new Set(db.prepare('SELECT date FROM days WHERE trip_id = ?').all(tripRow.id).map((r) => r.date));
+    const days = daysAfter(tripRow, tripChange.range ?? { startDate: tripRow.start_date, endDate: tripRow.end_date });
+    dayDates = new Set([...days.kept.map((day) => day.date), ...days.added]);
 
     // source_already_attached: only meaningful once a real trip and its attachments
     // exist — a newTrip target has no bookings/attachments to collide with yet.
@@ -481,8 +434,12 @@ export async function validateBookingDraft({ userId, target, bookings, source })
     dayDates = new Set(eachDate(normalizedNewTrip.startDate, normalizedNewTrip.endDate));
   }
 
-  if (!Array.isArray(bookings) || bookings.length === 0) {
-    issues.push({ severity: 'blocker', code: 'missing_required_field', field: 'bookings', message: 'At least one booking is required.' });
+  const changesTrip = Boolean(tripChange) && Object.keys(tripChange.changes).length > 0;
+  const sendsTripChange = Boolean(tripRow) && target.changes !== undefined && target.changes !== null;
+  if (bookings.length === 0 && !target?.newTrip && !changesTrip) {
+    issues.push(sendsTripChange
+      ? { severity: 'blocker', code: 'nothing_to_apply', field: 'target.changes', message: 'The draft holds no booking and changes nothing about the trip.' }
+      : { severity: 'blocker', code: 'missing_required_field', field: 'bookings', message: 'At least one booking is required.' });
   }
 
   const normalizedBookings = [];
@@ -492,7 +449,31 @@ export async function validateBookingDraft({ userId, target, bookings, source })
   // "will a stop be created" preview an existing-trip draft gets.
   const targetResolved = Boolean(tripRow || normalizedNewTrip);
 
-  if (Array.isArray(bookings) && bookings.length > 0) {
+  // Changes are judged first, so a new booking in the same draft is compared with the trip's bookings as the draft
+  // leaves them.
+  const hasDocument = (index) => Boolean(normalizedSource?.sha256) && normalizedSource.sourceBookingIndex === index;
+  const changeResults = new Map();
+  const bookingEffects = new Map();
+  for (let i = 0; i < bookings.length; i += 1) {
+    if (!isChange(bookings[i])) continue;
+    const { bookingId } = bookings[i];
+    const result = await validateBookingChange(bookings[i], i, {
+      tripRow,
+      range: tripChange?.range ?? null,
+      heldDates: dayDates,
+      otherRows: existingBookingRows.filter((row) => row.id !== bookingId),
+      hasDocument: hasDocument(i),
+    });
+    if (bookingEffects.has(bookingId)) {
+      result.issues.push({ severity: 'blocker', code: 'duplicate_booking_change', bookingIndex: i, field: 'bookingId', message: 'Another entry of this draft already changes this booking.' });
+    } else if (result.next) {
+      bookingEffects.set(bookingId, result.plannedEffect.stop);
+      existingBookingRows = existingBookingRows.map((row) => (row.id === bookingId ? result.next : row));
+    }
+    changeResults.set(i, result);
+  }
+
+  if (bookings.length > 0) {
     // W3.2 retires the W2-only multi_booking_not_available blocker: the write path
     // now inserts every booking in one transaction, so N > 1 is allowed outright.
     // multi_leg_detected still fires as the informational signal when ≥ 2 bookings
@@ -501,7 +482,7 @@ export async function validateBookingDraft({ userId, target, bookings, source })
       for (let b = a + 1; b < bookings.length; b += 1) {
         const ba = bookings[a];
         const bb = bookings[b];
-        if (ba?.type && ba.type === bb?.type && ba?.confirmationRef && bb?.confirmationRef
+        if (!isChange(ba) && !isChange(bb) && ba?.type && ba.type === bb?.type && ba?.confirmationRef && bb?.confirmationRef
           && ba.confirmationRef.toLowerCase() === bb.confirmationRef.toLowerCase()) {
           issues.push({
             severity: 'info', code: 'multi_leg_detected',
@@ -513,16 +494,38 @@ export async function validateBookingDraft({ userId, target, bookings, source })
     }
 
     for (let i = 0; i < bookings.length; i += 1) {
-      const hasDocument = Boolean(normalizedSource?.sha256) && normalizedSource.sourceBookingIndex === i;
-      const result = await validateOneBooking(bookings[i], i, { tripRow, existingBookingRows, dayDates, targetResolved, hasDocument });
+      const result = changeResults.get(i) ?? await validateOneBooking(bookings[i], i, {
+        tripRow, range: tripChange?.range ?? null, existingBookingRows, dayDates, targetResolved, hasDocument: hasDocument(i),
+      });
       issues.push(...result.issues);
       normalizedBookings.push(result.normalized);
       if (result.plannedEffect) plannedEffects.push(result.plannedEffect);
     }
   }
 
+  // D-45-8 (Plan 45): every stop on a day the new dates drop is settled here, by an operation or by its booking's change.
+  let droppedStops = null;
+  if (tripRow && tripChange.range) {
+    const settled = settleDroppedStops({ tripRow, range: tripChange.range, stops: target.changes?.stops, bookingEffects, issues });
+    if (settled.operations.length > 0) tripChange.changes.stops = settled.operations;
+    if (changesTrip) {
+      plannedEffects.push({
+        trip: {
+          changes: tripChange.effects,
+          addedDates: settled.addedDates,
+          droppedDays: settled.droppedDays,
+        },
+      });
+    }
+    if (settled.unanswered) {
+      droppedStops = { startDate: tripChange.range.startDate, endDate: tripChange.range.endDate, droppedDays: settled.droppedDays, keptDays: settled.keptDays, addedDates: settled.addedDates };
+    }
+  }
+
   const applyAllowed = issues.every((issue) => issue.severity !== 'blocker');
-  const normalizedTarget = normalizedNewTrip ? { newTrip: normalizedNewTrip } : target;
+  let normalizedTarget = target;
+  if (normalizedNewTrip) normalizedTarget = { newTrip: normalizedNewTrip };
+  else if (tripRow) normalizedTarget = { tripId: tripRow.id, ...(sendsTripChange ? { changes: tripChange.changes } : {}) };
 
   return {
     target: normalizedTarget,
@@ -532,8 +535,15 @@ export async function validateBookingDraft({ userId, target, bookings, source })
     issues,
     plannedEffects,
     applyAllowed,
+    droppedStops,
     source: normalizedSource,
   };
+}
+
+// A stored change is judged again at apply from exactly what the client sent (`sent`); a stored new booking is its
+// own input.
+export function storedBookingsAsInput(bookings) {
+  return bookings.map((entry) => (entry?.bookingId ? { bookingId: entry.bookingId, ...entry.sent } : entry));
 }
 
 // D-29-2: a summary names every blocker and warning, not just a count — a text-only
@@ -590,24 +600,75 @@ export function summarizeIssues(issues) {
   return parts;
 }
 
-export function summarizeDraft({ bookings, issues, plannedEffects, tripRow }) {
-  const n = bookings.length;
-  const tripPart = tripRow ? ` for "${tripRow.title}"` : '';
-  const bookingParts = bookings.filter(Boolean).map((b) => {
-    const range = b.endDatetime ? `${b.startDatetime} → ${b.endDatetime}` : (b.startDatetime || 'no date');
-    return `${b.type || 'booking'} "${b.title || 'Untitled'}" ${range}`;
-  });
-  const stopParts = plannedEffects.map((effect) => (
-    effect.stop.willCreate
-      ? `a stop will be created on ${effect.stop.date}`
-      : `no stop will be created (${effect.stop.reason})`
-  ));
+const shown = (value) => {
+  if (value === null || value === undefined) return 'none';
+  return Array.isArray(value) ? value.join(', ') : String(value);
+};
+// D-45-1, D-45-2 (Plan 45): every change reads "field: new (was old)".
+export const describeChange = ({ field, from, to }) => `${field}: ${shown(to)} (was ${shown(from)})`;
 
-  const parts = [
-    `${n} booking${n === 1 ? '' : 's'}${tripPart}: ${bookingParts.join('; ')}`,
-    ...stopParts,
+function describeStopEffect(stop) {
+  if (stop.action === 'created') return `a stop will be created on ${stop.date}`;
+  if (stop.action === 'moved') return `its stop moves from ${stop.fromDate} to ${stop.date}`;
+  if (stop.action === 'removed') return `its stop on ${stop.fromDate} is taken off the plan (${stop.reason})`;
+  return null;
+}
+
+function describeTripEffect({ changes, addedDates, droppedDays }, title) {
+  const parts = [`changes the trip "${title}": ${changes.map(describeChange).join(', ')}`];
+  if (addedDates.length) parts.push(`adds ${addedDates.length === 1 ? addedDates[0] : `${addedDates.length} days (${addedDates[0]} to ${addedDates.at(-1)})`}`);
+  for (const day of droppedDays) {
+    const stops = day.stops.filter((stop) => stop.answer).map((stop) => (stop.answer.action === 'moved'
+      ? `"${stop.title}" moves to ${stop.answer.toDate}`
+      : `"${stop.title}" is ${stop.bookingLinked ? 'taken off the plan' : 'removed'}`));
+    parts.push(`drops ${day.date}${stops.length ? `: ${stops.join(', ')}` : ''}`);
+  }
+  return parts;
+}
+
+export function summarizeDraft({ target, bookings, issues, plannedEffects, tripTitle }) {
+  const tripPart = tripTitle ? ` for "${tripTitle}"` : '';
+  const adds = bookings.filter((entry) => !entry?.bookingId);
+  const changes = plannedEffects.filter((effect) => effect.changes);
+  const parts = [];
+
+  if (target?.newTrip?.title) {
+    const { title, startDate, endDate, destinations } = target.newTrip;
+    parts.push(`creates the trip "${title}", ${startDate} → ${endDate}, in ${(destinations ?? []).map((d) => d?.city).filter(Boolean).join(', ')}`);
+  }
+  const tripEffect = plannedEffects.find((effect) => effect.trip)?.trip;
+  if (tripEffect) parts.push(...describeTripEffect(tripEffect, tripTitle));
+
+  if (adds.length > 0) {
+    const bookingParts = adds.filter(Boolean).map((b) => {
+      const range = b.endDatetime ? `${b.startDatetime} → ${b.endDatetime}` : (b.startDatetime || 'no date');
+      return `${b.type || 'booking'} "${b.title || 'Untitled'}" ${range}`;
+    });
+    parts.push(`${adds.length} booking${adds.length === 1 ? '' : 's'}${tripPart}: ${bookingParts.join('; ')}`);
+  }
+  for (const effect of plannedEffects.filter((entry) => entry.stop && !entry.changes)) {
+    parts.push(effect.stop.willCreate ? `a stop will be created on ${effect.stop.date}` : `no stop will be created (${effect.stop.reason})`);
+  }
+  for (const effect of changes) {
+    const booking = bookings[effect.bookingIndex];
+    const details = [...effect.changes.map(describeChange), describeStopEffect(effect.stop)].filter(Boolean);
+    parts.push(`changes ${booking.type} "${booking.title}"${tripPart}${details.length ? `: ${details.join(', ')}` : ''}`);
+  }
+  if (parts.length === 0) parts.push(`nothing to apply${tripPart}`);
+  parts.push(...summarizeIssues(issues));
+
+  const text = finishSummary(parts);
+  return `${text[0].toUpperCase()}${text.slice(1)}`;
+}
+
+// D-45-8 (Plan 45): what a preview that leaves a stop unanswered says. No draft exists, and every stop is named by its issue.
+export function summarizeDroppedStops({ droppedStops, issues, tripTitle }) {
+  const { startDate, endDate, droppedDays, keptDays } = droppedStops;
+  const count = droppedDays.reduce((total, day) => total + day.stops.length, 0);
+  const dates = droppedDays.filter((day) => day.stops.length > 0).map((day) => day.date).join(', ');
+  return finishSummary([
+    `No draft was made. "${tripTitle}" would run ${startDate} → ${endDate}, and the days it drops hold ${count} stop${count === 1 ? '' : 's'} (${dates})`,
+    `days kept: ${keptDays.map((day) => day.date).join(', ') || 'none'}`,
     ...summarizeIssues(issues),
-  ];
-
-  return finishSummary(parts);
+  ]);
 }

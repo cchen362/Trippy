@@ -1284,9 +1284,15 @@ export function listDaysForTrip(tripId, userId, bookings = []) {
 // Stamped later than any stored row, and alike, as one transaction's inserts are; merged in listBookingsForTrip's order.
 const PENDING_CREATED_AT = '9999-12-31 23:59:59';
 
-function withPendingBookings(stored, pending) {
-  if (pending.length === 0) return stored;
-  const rows = pending.map((booking, index) => ({ ...booking, id: `pending:${index}`, createdAt: PENDING_CREATED_AT }));
+// D-45-1 (Plan 45): a pending booking carrying a stored booking's id is a change to it, so it stands in for that row.
+function withPendingBookings(saved, pending) {
+  if (pending.length === 0) return saved;
+  const savedById = new Map(saved.map((booking) => [booking.id, booking]));
+  const changedIds = new Set(pending.map((booking) => booking.id).filter((id) => savedById.has(id)));
+  const stored = saved.filter((booking) => !changedIds.has(booking.id));
+  const rows = pending.map((booking, index) => (changedIds.has(booking.id)
+    ? { ...booking, createdAt: savedById.get(booking.id).createdAt }
+    : { ...booking, id: `pending:${index}`, createdAt: PENDING_CREATED_AT }));
   const compare = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
   const when = (booking) => booking.startDatetime || booking.endDatetime || booking.createdAt;
   return [...stored, ...rows].sort((a, b) => compare(when(a), when(b)) || compare(a.createdAt, b.createdAt));

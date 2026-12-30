@@ -1056,8 +1056,14 @@ async function bookingPlaceLocation(booking) {
       if (!Number.isFinite(place.lat) || !Number.isFinite(place.lng)) return null;
       lat = place.lat;
       lng = place.lng;
-      getDb().prepare('UPDATE bookings SET details_json = ? WHERE id = ?')
-        .run(JSON.stringify({ ...details, lat, lng }), booking.id);
+      // D-45-1 (Plan 45): `booking` may be a previewed change that is not written yet, so only the coordinates are
+      // added to the stored details, and only while the stored booking still names this place.
+      const stored = getDb().prepare('SELECT details_json FROM bookings WHERE id = ?').get(booking.id);
+      const storedDetails = stored ? parseBookingDetails(stored) : {};
+      if (storedDetails.placeId === details.placeId) {
+        getDb().prepare('UPDATE bookings SET details_json = ? WHERE id = ?')
+          .run(JSON.stringify({ ...storedDetails, lat, lng }), booking.id);
+      }
     } catch (error) {
       console.error('[stops] placeId coordinate backfill failed for booking %s: %s', booking.id, error.message);
       return null;

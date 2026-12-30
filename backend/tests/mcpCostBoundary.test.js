@@ -145,6 +145,40 @@ describe('no MCP tool reaches Anthropic or starts a Discovery generation', () =>
       const itineraryApplied = await call('apply_draft', { draftId: itinerary.structuredContent.draftId });
       expect(itineraryApplied.structuredContent).toMatchObject({ status: 'applied', kind: 'itinerary' });
 
+      // Plan 45 W1: a changed booking, a changed and shortened trip, and a trip with no booking. The changed hotel gets a
+      // new address, so its stop is looked up again; the stop on the dropped day is moved.
+      const days = db.prepare('SELECT id, date FROM days WHERE trip_id = ? ORDER BY date').all(existing.id);
+      const lastStop = db.prepare("INSERT INTO stops (day_id, title, type, sort_order) VALUES (?, 'Cost Last', 'explore', 1) RETURNING id").get(days.at(-1).id).id;
+      const edited = await call('prepare_draft', {
+        idempotencyKey: 'cost-edit',
+        target: {
+          tripId: existing.id,
+          changes: {
+            title: 'Osaka and Nara', startDate: '2099-10-31', endDate: '2099-11-04',
+            destinations: [{ city: 'Osaka', countryCode: 'JP' }, { city: 'Nara', countryCode: 'JP' }],
+            stops: [{ action: 'move_stop', stopId: lastStop, toDayId: days[0].id }],
+          },
+        },
+        bookings: [
+          { bookingId: booking.id, destination: 'Umeda, Osaka', detailsJson: { roomType: 'Twin' } },
+          { type: 'other', title: 'Show C', startDatetime: '2099-10-31T19:00:00', destination: 'Osaka', showInItinerary: true },
+        ],
+        source: { kind: 'manual' },
+      });
+      expect(edited.structuredContent.applyAllowed).toBe(true);
+      expect((await call('apply_draft', { draftId: edited.structuredContent.draftId })).structuredContent.status).toBe('applied');
+
+      const unanswered = await call('prepare_draft', {
+        idempotencyKey: 'cost-shorten', target: { tripId: existing.id, changes: { startDate: '2099-11-03' } },
+      });
+      expect(unanswered.structuredContent.draftId).toBeNull();
+
+      const bare = await call('prepare_draft', {
+        idempotencyKey: 'cost-bare',
+        target: { newTrip: { title: 'Cost Bare', startDate: '2099-12-10', endDate: '2099-12-12', destinations: [{ city: 'Nara', countryCode: 'JP' }] } },
+      });
+      expect((await call('apply_draft', { draftId: bare.structuredContent.draftId })).structuredContent.createdTrip).toBe(true);
+
       await call('request_upload_ticket', { bookingId: booking.id, mediaType: 'image/png', sizeBytes: 1000, sha256: 'e'.repeat(64) });
 
       const del = await call('prepare_delete', { idempotencyKey: 'cost-del', bookingId: booking.id });

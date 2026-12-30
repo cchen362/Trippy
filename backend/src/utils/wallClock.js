@@ -46,3 +46,10 @@ export function wallClockToUtcMinutes(text, zone) {
     throw error;
   }
 }
+
+/** True for a "YYYY-MM-DD" that names a day that exists; "2027-02-30" does not, although Date.parse accepts it. */
+export function isRealDate(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const ms = Date.parse(`${value}T00:00:00Z`);
+  return !Number.isNaN(ms) && new Date(ms).toISOString().slice(0, 10) === value;
+}

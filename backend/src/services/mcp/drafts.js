@@ -5,6 +5,8 @@
 // retry against.
 import { createHash } from 'crypto';
 import { getDb } from '../../db/database.js';
+import { bookingChangeFingerprintPart } from './bookingChange.js';
+import { tripChangeFingerprintPart } from './tripChange.js';
 
 // D-28-4: a draft is a preview of external-client intent, not a saved document —
 // 30 minutes is long enough for a human to read a chat preview and say "apply it"
@@ -22,7 +24,8 @@ export function bookingFingerprintPart(b) {
   return `${b.id}|${b.type}|${b.confirmation_ref ?? ''}|${b.start_datetime ?? ''}|${b.end_datetime ?? ''}|${b.origin ?? ''}|${b.destination ?? ''}`;
 }
 
-export function computeBookingFingerprint(tripId) {
+// `except` leaves named bookings out: see computeDraftFingerprint.
+export function computeBookingFingerprint(tripId, { except = new Set() } = {}) {
   const db = getDb();
   const days = db.prepare('SELECT date FROM days WHERE trip_id = ? ORDER BY date ASC, id ASC').all(tripId);
   const dayPart = days.map((d) => d.date).join(',');
@@ -31,9 +34,34 @@ export function computeBookingFingerprint(tripId) {
     SELECT id, type, confirmation_ref, start_datetime, end_datetime, origin, destination
     FROM bookings WHERE trip_id = ? ORDER BY id ASC
   `).all(tripId);
-  const bookingPart = bookings.map(bookingFingerprintPart).join(';');
+  const bookingPart = bookings.filter((b) => !except.has(b.id)).map(bookingFingerprintPart).join(';');
 
   return createHash('sha256').update(`${dayPart}::${bookingPart}`).digest('hex');
+}
+
+const DUPLICATE_CODES = new Set(['duplicate_confirmation_ref', 'probable_duplicate']);
+
+// D-45-1, D-45-8 (Plan 45): a booking draft is stale only when something it touches changed. New bookings keep the trip-wide
+// fingerprint, because their duplicate and multi-leg checks read the whole trip; a change covers the bookings it
+// names; a trip edit covers the trip row, its days and every stop on a day it drops. A draft that does several is
+// stale when any part is.
+// One exception inside the trip-wide part: a booking the preview named as the likely duplicate of a new one is left
+// out, so deleting the old copy first cannot make its replacement unappliable (F-45-3). `issues` are the ones
+// stored at prepare time, at both ends.
+export function computeDraftFingerprint({ tripId, bookings, changes, issues }) {
+  const adds = bookings.some((entry) => entry && !entry.bookingId);
+  const changedIds = bookings.filter((entry) => entry?.bookingId).map((entry) => entry.bookingId);
+  const parts = [];
+  if (adds) {
+    const except = new Set(issues
+      .filter((issue) => DUPLICATE_CODES.has(issue.code) && bookings[issue.bookingIndex] && !bookings[issue.bookingIndex].bookingId)
+      .map((issue) => issue.existingBookingId));
+    parts.push(computeBookingFingerprint(tripId, { except }));
+  }
+  if (changedIds.length > 0) parts.push(bookingChangeFingerprintPart(changedIds));
+  if (changes) parts.push(tripChangeFingerprintPart(tripId, changes));
+  if (adds && parts.length === 1) return parts[0];
+  return createHash('sha256').update(parts.join('::')).digest('hex');
 }
 
 function sweepIfExpired(row) {
