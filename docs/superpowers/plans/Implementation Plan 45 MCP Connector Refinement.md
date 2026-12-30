@@ -201,6 +201,14 @@ None open. Q-45-1 became D-45-7 (yes). Q-45-2 became D-45-8 (the owner asked for
 - A test reads every tool's description, the instructions and every sentence builder and fails on a client's name (rule 5).
 - **Done when:** no preview sentence holds an ISO timestamp or a bare issue code; `tools/list` stays under 26,000 characters; Edward's card still lays out an add, a delete and an itinerary draft (his strict reader is run against the new results).
 
+**Read on 2026-12-30, before W3 starts**
+
+- **F-45-28.** The sentence is also a field, `summary`, inside the structured result of every prepare tool. An itinerary draft stores it (`planned_effects`); a booking draft builds it again on each read. "Structured results unchanged" therefore means every code, id, field name and ISO time; `summary` and the words in `issues[].message` do change.
+- **F-45-29.** Issues reach the sentence through one function, `describeIssue` (`validate.js`), shared by all three prepare tools. An `info` issue shows only its code, or its message when `inSummary` is set. Messages themselves hold ISO dates ("The trip has no day for 2027-04-08"), operation labels and input field names. Planned effects show reason codes too (`not_shown_in_itinerary`), as do the upload failures in `apply_draft`.
+- **F-45-30.** The owner's assistant reads the trip's name out of the sentence with `\d+ (bookings?|operations?) for "(title)"` at its start, when the result has no title of its own. A sentence that opens differently leaves his card with the title from his own calendar record, or none. His reader also shows `issues[].message` as it is. Neither is a reason to write a sentence for one client (rule 5): the opening is kept where it reads naturally, and what changes on his card is noted for W5.
+- **F-45-31.** `verifyToken` answers `null` for an unknown, a revoked and an expired token alike. It matches the full hash before it looks at either date, so saying which one it was tells only a caller who holds the exact token. A deleted token has no row and stays "missing or invalid". `metadataUrl` in `routes/mcp.js` already comes from `MCP_PUBLIC_URL`.
+- **F-45-32.** All nine tools already have a `title`; two of them are sentences ("Preview bookings, booking changes and trip changes before they are saved"). `annotations` count toward the `tools/list` limit, `instructions` does not. The backend has no formatter for a wall-clock date in words.
+
 ### W4 — Connecting from the token screen
 
 **Orchestrator:** Opus 5.6 at medium effort; the panel is one Sonnet 5.6 subagent's work, briefed with the obsidian and field-size rules, while the orchestrator writes the guide.
