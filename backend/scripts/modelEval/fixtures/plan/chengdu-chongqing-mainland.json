@@ -1,0 +1,259 @@
+{
+  "id": "chengdu-chongqing-mainland",
+  "description": "Mainland China, two hotels in two cities, a timed G-train, mixed Chinese and English names",
+  "tags": [
+    "mainland",
+    "train",
+    "hotel-stay",
+    "mixed-script"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/chengdu-chongqing-mainland.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-04-19",
+      "endDate": "2027-04-24",
+      "dayCount": 6,
+      "destinations": [
+        {
+          "city": [
+            "Chengdu",
+            "成都"
+          ],
+          "countryCode": "CN"
+        },
+        {
+          "city": [
+            "Chongqing",
+            "重庆"
+          ],
+          "countryCode": "CN"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "hotel",
+        "name": [
+          "The Temple House",
+          "成都博舍"
+        ],
+        "startDate": "2027-04-19",
+        "endDate": "2027-04-22",
+        "startDay": 1,
+        "endDay": 4,
+        "confirmationRef": "DEMO01",
+        "assumed": false,
+        "stayCase": true
+      },
+      {
+        "type": "train",
+        "startDatetime": "2027-04-22T10:05",
+        "endDatetime": "2027-04-22T11:37",
+        "origin": [
+          "成都东",
+          "Chengdu East",
+          "Chengdu"
+        ],
+        "destination": [
+          "重庆北",
+          "Chongqing North",
+          "Chongqing"
+        ],
+        "number": "G8507",
+        "confirmationRef": null
+      },
+      {
+        "type": "hotel",
+        "name": [
+          "Niccolo Chongqing",
+          "重庆尼依格罗酒店"
+        ],
+        "startDate": "2027-04-22",
+        "endDate": "2027-04-24",
+        "startDay": 4,
+        "endDay": 6,
+        "confirmationRef": "DEMO02",
+        "assumed": false,
+        "stayCase": true
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-04-19",
+        "places": [
+          {
+            "name": [
+              "太古里",
+              "Taikoo Li"
+            ],
+            "time": "",
+            "city": "Chengdu"
+          },
+          {
+            "name": [
+              "大慈寺",
+              "Daci Temple"
+            ],
+            "time": "",
+            "city": "Chengdu"
+          },
+          {
+            "name": [
+              "陈麻婆豆腐",
+              "Chen Mapo Tofu"
+            ],
+            "time": "19:00",
+            "city": "Chengdu"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-04-20",
+        "places": [
+          {
+            "name": [
+              "Chengdu Research Base of Giant Panda Breeding",
+              "成都大熊猫繁育研究基地"
+            ],
+            "time": "08:30",
+            "city": "Chengdu"
+          },
+          {
+            "name": [
+              "文殊院",
+              "Wenshu Monastery"
+            ],
+            "time": "",
+            "city": "Chengdu"
+          },
+          {
+            "name": [
+              "宽窄巷子",
+              "Kuanzhai Alley"
+            ],
+            "time": "",
+            "city": "Chengdu"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-04-21",
+        "places": [
+          {
+            "name": [
+              "都江堰",
+              "Dujiangyan"
+            ],
+            "time": "",
+            "city": "Chengdu"
+          },
+          {
+            "name": [
+              "青城山",
+              "Mount Qingcheng"
+            ],
+            "time": "",
+            "city": "Chengdu"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-04-22",
+        "places": [
+          {
+            "name": [
+              "解放碑",
+              "Jiefangbei"
+            ],
+            "time": "",
+            "city": "Chongqing"
+          },
+          {
+            "name": [
+              "洪崖洞",
+              "Hongya Cave"
+            ],
+            "time": "",
+            "city": "Chongqing"
+          }
+        ]
+      },
+      {
+        "day": 5,
+        "date": "2027-04-23",
+        "places": [
+          {
+            "name": [
+              "磁器口古镇",
+              "Ciqikou Ancient Town",
+              "Ciqikou"
+            ],
+            "time": "",
+            "city": "Chongqing"
+          },
+          {
+            "name": [
+              "李子坝轻轨站",
+              "Liziba Station",
+              "Liziba"
+            ],
+            "time": "",
+            "city": "Chongqing"
+          },
+          {
+            "name": [
+              "Eling Park",
+              "鹅岭公园"
+            ],
+            "time": "",
+            "city": "Chongqing"
+          },
+          {
+            "name": [
+              "南山一棵树观景台",
+              "Nanshan One Tree Viewing Platform"
+            ],
+            "time": "",
+            "city": "Chongqing"
+          }
+        ]
+      },
+      {
+        "day": 6,
+        "date": "2027-04-24",
+        "places": [
+          {
+            "name": [
+              "重庆中国三峡博物馆",
+              "Three Gorges Museum"
+            ],
+            "time": "",
+            "city": "Chongqing"
+          },
+          {
+            "name": [
+              "十八梯",
+              "Shibati"
+            ],
+            "time": "",
+            "city": "Chongqing"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [],
+    "mustNotBeStays": []
+  }
+}

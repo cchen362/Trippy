@@ -1,0 +1,17 @@
+Your flight is confirmed
+
+Booking reference: DEMO01
+KLM KL1699
+Amsterdam (AMS) to Madrid (MAD)
+Friday 3 December 2027
+Departs 07:15, arrives 09:45
+Cabin: Economy. 1 carry-on included.
+
+---
+
+Reservation confirmed: Hotel Urban Madrid
+Confirmation number: DEMO02
+Check-in: Friday 3 December 2027 from 15:00
+Check-out: Monday 6 December 2027 by 12:00
+3 nights, 1 double room, breakfast not included
+Free cancellation until 30 November.

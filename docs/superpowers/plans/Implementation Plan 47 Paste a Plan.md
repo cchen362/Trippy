@@ -1,6 +1,6 @@
 # Implementation Plan 47 — Paste a Plan
 
-**Status:** **WRITTEN and APPROVED 2026-12-31. Nothing built.** The owner ruled the scope and D-47-1 to D-47-11 on 2026-12-31 (§3). No owner question is open (§4). W0 is a measurement and gates every later wave.
+**Status:** **APPROVED 2026-12-31. W0 MEASURED 2026-12-31: a recommended go, waiting for one owner ruling (Q-47-3, §4). Nothing in the product is built.** Five of W0's six gates pass; the reader sometimes adds the town a person travels to as a place ("W0 result", §5). The owner ruled the scope and D-47-1 to D-47-11 on 2026-12-31 (§3). W1 has not started.
 
 **Origin.** The session that scoped sign-in for the connector (Plan 46, shelved by the owner 2026-12-31) ended on a different way to lower the barrier for a friend trying Trippy: plan the trip in the assistant they already use, copy the result, paste it into Trippy. No connection, no token.
 
@@ -114,7 +114,12 @@ W2 and W3 stamp D-47-2, D-47-3 and D-47-5 in the code they govern and add the Pl
 
 ## 4. Owner questions
 
-None open. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
+**Q-47-3 (open): W0 missed one gate. How does the reader go forward?** A line that only says where you travel can become a place. "Over to Granada by train" gives a row "Granada" next to the viewpoint you wrote down, and you would remove it in the review. Nothing you wrote is lost or moved.
+
+- **(a) Fix it first (recommended).** W1 opens with one more rule for the reader: travelling to a town is not a place, a day trip to one is. It is measured again on the W0 plans and on new ones the reader has not met, before anything is built on it. About $3 and one short step. The risk to watch is the opposite fault, a wanted day trip to Oxford being dropped, so the new plans must hold both.
+- **(b) Accept it.** The review lets every row be removed. Nothing more to pay, but some pasted plans open with a row the person never asked for.
+
+Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
 
 ---
 
@@ -132,6 +137,67 @@ None open. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-4
 **Gates.** Go when, across the corpus: no booking is invented; every stay case is right on 3 runs of 3; at least 95% of places are kept and on the right day; no place is added; the longest plan is read without a cut-off; and the schema compiles. A miss is brought to the owner with the cases, not tuned around. Budget: $10, stop and report.
 
 **Verification:** the run files, the score table and the cases that failed, in the plan's W0 result section.
+
+#### W0 result (2026-12-31)
+
+**Verdict: a recommended go, not a clean one.** Five of the six gates pass. "No place is added" does not: the reader sometimes lists the town a person travels to as a place of its own. Nothing was tuned after seeing it. W1 waits for the owner's ruling on Q-47-3 (§4).
+
+**In plain language.** Trippy can read a whole plan. In the 198 reads that completed, over 25 invented plans, it never invented a booking, never took a meal at a hotel for a stay, never lost a place, never put one on the wrong day and never made up a time. The one fault: "thu 7, over to Granada by train. Mirador de San Nicolás at sunset" can come back as two places, "Granada" and the viewpoint, so the review shows one row too many.
+
+**The gates**, over every read (pasted, screenshot, PDF; the orderly and the messy plans):
+
+| Gate | One call (87 reads) | Two calls (112 reads) |
+|---|---|---|
+| No booking invented | pass, 0 (162 of 162 found) | pass, 0 (210 of 210 found) |
+| Every stay case right | pass, 67 of 67 | pass, 87 of 87 read (one read lost its connection, below) |
+| 95% of places kept, right day | pass, 1,225 of 1,225 | pass, 1,581 of 1,581 in the plans read |
+| No place added | **miss, 3 rows** | **miss, 6 rows** |
+| Longest plan not cut off | pass, 9,949 tokens of 32,000 | pass, 11,138 tokens |
+| The schema compiles | pass, only after reshaping, no room left | pass after the same reshaping, room left |
+
+The pasted plans ran three times on both designs. The six screenshots and six PDFs ran three times on two calls and once on one call.
+
+**Every failing case:**
+
+| Plan | What the reader did | How often |
+|---|---|---|
+| `messy-stays-at-the-end` | "over to Granada by train" became a place "Granada" | two calls 3 of 3, one call 1 of 3 |
+| `messy-stays-at-the-end` | "down to Málaga" became a place "Málaga" | two calls 3 of 3 |
+| `messy-return-to-first-hotel` | "train up to Rouen" became a place "Rouen" | one call 1 of 3 |
+| `kyoto-day-numbers-no-dates` | "dinner near the hotel" became a place | one call 1 of 3 |
+| `lyon-weekend-no-year` | not read: "Connection error", nothing to do with the plan. Repeated once, and right | two calls 1 of 4 |
+
+**Time and cost:**
+
+| | One call | Two calls |
+|---|---|---|
+| Usual plan, pasted (9 to 22 places): wait | 9.2 s | 6.7 s |
+| Usual plan, pasted: cost | $0.029 | $0.034 |
+| Longest plan (14 days, 79 places): wait | 46 s | 37 to 40 s |
+| Longest plan: cost | $0.114 | $0.13 |
+| Screenshots | 10 to 17 s, $0.04 to $0.06 | 5 to 12 s, $0.05 to $0.08 |
+| PDF | 9 to 16 s, $0.03 to $0.05 | 5 to 11 s, $0.04 to $0.06 |
+| Not a plan | 1 to 2 s, $0.012 | 1 s, $0.017 |
+
+The first map check of 25 places takes **25 seconds** with an empty cache, one map request a second by the free service's own rule. 17 of the 25 got a pin. The Lisbon plan's 19 dated places took 19 seconds and all 19 got a pin, against 10 of 23 when a whole phrase was searched (F-47-9): asking for the place's own name works.
+
+W0 spent **$8.09** of $10, against the $6 to $7 estimated before the first run. The difference is the six messy plans, added when the first corpus came back almost perfect.
+
+**Two calls, not one.** §2.1 prefers one call unless the joined schema fails to compile. As written there, it failed: the API refused it as too large. It compiles only with three changes to its shape, and then one more text field is refused. Both designs read stays equally well, which was the reason to prefer one, since each of the two calls sees the whole plan. Two calls take six more fields without complaint, and are faster. They cost about a sixth more, and either half can fail on its own.
+
+**What W0 established for W1 to W4:**
+
+- **F-47-17. The reader's shape.** `lib/planContract.mjs` is the measured contract. It differs from §2.1 in three ways: a booking's `details` are a list of key and value, there is no per-field confidence (the app reads only the overall one), and undated places sit in the day list under an empty day. `toPlan()` folds the first and last back into §2.1's shape. The list loses the patterns that hold a flight number to digits (D-34-4), so the server has to check the form; all 30 flight codes read on one call and all 42 on two were usable as they came.
+- **F-47-18. The live import reader is near the same limit.** Today's `EXTRACTION_OUTPUT_SCHEMA` compiles with one more text field and is refused with three. Any plan that adds to it must run a compile probe first.
+- **F-47-19. One name, one script.** The reader keeps both when a plan writes "太古里 Taikoo Li". Searched like that, 7 of the 16 Chengdu and Chongqing places got a pin, and 太古里 landed on a metro line. With only the Chinese name it was 13, with only the English 15. W1 has to search one script at a time.
+- **F-47-20. "Assumed" is over-cautious, never under.** No worked-out stay came back unmarked (0 of 90). Three in ten of the stays the sheets call stated were marked assumed, mostly where the nights are clear but no clock time is printed. W3's mockup should not make "assumed" look like a warning.
+- **F-47-21. An either/or keeps both.** "Rosenborg Castle or the SMK" gives two places, each with a note that it is one or the other. The same holds for a rainy-day swap.
+- **F-47-22. The longest read is up to 40 seconds of silence** unless the server reports progress, and it passes 10,000 tokens, so it has to stream.
+- **F-47-23.** With two calls, the bookings half may write a summary that speaks of "the separate request". Trippy writes its own summary line.
+
+**What the test does not show.** The plans are invented and written by a model. Only six are messy, and those gave eight of the nine extra rows. The subagent that wrote the sheets had once opened the reader's contract during the first batch. The orchestrator read every sheet, corrected two and reworded one line of one plan before any run, and changed no sheet or prompt afterwards. One fault in the scorer was fixed after the runs: it counted "SMK", which the sheet allows, as added because the name has three letters.
+
+**Material:** 25 plans (19 orderly, 6 messy), six of them also as screenshots and PDFs, four as Word and Excel files for W4, all in `backend/scripts/modelEval/fixtures/plan/`. The commands are in that harness's README. The run files are under the git-ignored `backend/data/model-eval/runs/plan/`.
 
 ### W1 — The reader and the save (backend)
 

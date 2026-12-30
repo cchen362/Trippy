@@ -1,9 +1,10 @@
 // Plan 30 §5.3 — prints the metrics table for one workload, one column per profile.
 //
-//   node scripts/modelEval/score.mjs <workload> [--profile control,primary] [--run <file.jsonl>] [--detail]
+//   node scripts/modelEval/score.mjs <workload> [--profile control,primary] [--run <file.jsonl>[,<file.jsonl>]] [--detail]
 //
-// Without --run, each profile's most recent run file is scored. Workload-specific metrics come
-// from lib/score/<workload>.mjs, which exports score(records) -> { summary, perItem, notes }.
+// Without --run, each profile's most recent run file is scored. Several files after --run are pooled
+// into one column. Workload-specific metrics come from lib/score/<workload>.mjs, which exports
+// score(records) -> { summary, perItem, notes }.
 
 import { WORKLOADS } from './profiles.mjs';
 import { latestRunFile, readRunFile } from './lib/runner.mjs';
@@ -36,7 +37,7 @@ for (const name of runPath ? [null] : profileNames) {
     console.error(`no run file for ${workload}/${name}`);
     process.exit(1);
   }
-  const records = readRunFile(path);
+  const records = path.split(',').flatMap(readRunFile);
   const specific = score(records);
   columns.push({
     name: name ?? records[0]?.profile ?? 'run',

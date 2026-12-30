@@ -1,0 +1,96 @@
+{
+  "id": "taipei-bare-list",
+  "description": "A title and nine places, one per line, no days",
+  "tags": [
+    "bare-list",
+    "undated"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/taipei-bare-list.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "",
+      "endDate": "",
+      "dayCount": null,
+      "destinations": [
+        {
+          "city": [
+            "Taipei",
+            "台北"
+          ],
+          "countryCode": "TW"
+        }
+      ]
+    },
+    "bookings": [],
+    "days": [],
+    "undated": [
+      {
+        "name": [
+          "Taipei 101"
+        ],
+        "city": "Taipei"
+      },
+      {
+        "name": [
+          "National Palace Museum"
+        ],
+        "city": "Taipei"
+      },
+      {
+        "name": [
+          "Longshan Temple"
+        ],
+        "city": "Taipei"
+      },
+      {
+        "name": [
+          "Raohe Street Night Market",
+          "Raohe Night Market"
+        ],
+        "city": "Taipei"
+      },
+      {
+        "name": [
+          "Din Tai Fung Xinyi",
+          "Din Tai Fung"
+        ],
+        "city": "Taipei"
+      },
+      {
+        "name": [
+          "Elephant Mountain",
+          "Xiangshan"
+        ],
+        "city": "Taipei"
+      },
+      {
+        "name": [
+          "Dihua Street"
+        ],
+        "city": "Taipei"
+      },
+      {
+        "name": [
+          "Huashan 1914 Creative Park",
+          "Huashan 1914"
+        ],
+        "city": "Taipei"
+      },
+      {
+        "name": [
+          "Beitou Hot Spring Museum"
+        ],
+        "city": "Taipei"
+      }
+    ],
+    "allowed": [],
+    "mustNotBeStays": []
+  }
+}

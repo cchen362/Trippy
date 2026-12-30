@@ -257,6 +257,31 @@ query or chain), `key.json` and a `verdicts.json` template to `data/model-eval/r
 each verdict as `right`, `generic` or `wrong`, then `--score <dir>` prints per chain (pooled across runs, each use
 counted) the recovered, right, generic and wrong counts and the wrong-place rate, and writes `score.json`.
 
+## The whole-plan reader (Plan 47 W0)
+
+`plan.mjs` measures a prototype that no product code imports: `lib/planContract.mjs` holds its schema, prompt
+and answer check. Results and the go/no-go are in Plan 47, "W0 result".
+
+```bash
+NODE_ENV=test node scripts/modelEval/plan.mjs --compile                          # does each schema compile
+NODE_ENV=test node scripts/modelEval/plan.mjs --profile two-call --repeat 3 --concurrency 6
+NODE_ENV=test node scripts/modelEval/plan.mjs --profile two-call --rendered      # screenshots and PDFs
+node scripts/modelEval/score.mjs plan --run <file.jsonl>,<file.jsonl> --detail   # files are pooled
+NODE_ENV=test node scripts/modelEval/planMapTiming.mjs --run <file.jsonl> --plan vietnam-fourteen-days
+```
+
+- `one-call` asks for everything at once; `two-call` sends the same prompt twice side by side, once for the
+  trip and its bookings and once for the places. `--from <n>` numbers the first pass, to continue an earlier file.
+- The wave's $10 is counted over every record under `runs/plan/`. No read starts unless the worst case of
+  all reads in flight still fits, so a high `--concurrency` stops earlier than the money spent suggests.
+- `fixtures/plan/<id>.json` is the answer sheet and `texts/<id>.txt` the plan. `allowed` names places a
+  careful person might or might not list; `mustNotBeStays` names hotels only visited. `messy-*` are the six plans
+  written after the first nineteen scored almost perfectly.
+- `renderPlanFixtures.mjs` (screenshots, PDFs) and `renderPlanOffice.py` (Word, Excel, for Plan 47 W4; needs
+  `python-docx` and `openpyxl`) build the files from the texts and fail if a word is missing.
+- `planMapTiming.mjs` makes no model call. It works on a database copy, empties the Google key and refuses any
+  host but Nominatim, which allows one request a second.
+
 ## Document facts and the readiness prototype (Plan 37 W0)
 
 ```bash

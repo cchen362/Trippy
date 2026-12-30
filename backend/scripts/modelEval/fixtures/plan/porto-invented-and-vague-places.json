@@ -1,0 +1,148 @@
+{
+  "id": "porto-invented-and-vague-places",
+  "description": "An invented cafe, a vague stall and a photo spot are all kept as places",
+  "tags": [
+    "invented-place",
+    "vague-place",
+    "no-bookings"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/porto-invented-and-vague-places.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-06-03",
+      "endDate": "2027-06-05",
+      "dayCount": 3,
+      "destinations": [
+        {
+          "city": [
+            "Porto",
+            "Oporto"
+          ],
+          "countryCode": "PT"
+        }
+      ]
+    },
+    "bookings": [],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-06-03",
+        "places": [
+          {
+            "name": [
+              "Ponte Dom Luís I",
+              "Dom Luís I Bridge"
+            ],
+            "time": "",
+            "city": "Porto"
+          },
+          {
+            "name": [
+              "Jardim do Morro"
+            ],
+            "time": "",
+            "city": "Porto"
+          },
+          {
+            "name": [
+              "Graham's Lodge",
+              "Graham's"
+            ],
+            "time": "",
+            "city": "Porto"
+          },
+          {
+            "name": [
+              "Café Andorinha Lenta"
+            ],
+            "time": "",
+            "city": "Porto"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-06-04",
+        "places": [
+          {
+            "name": [
+              "Livraria Lello"
+            ],
+            "time": "09:30",
+            "city": "Porto"
+          },
+          {
+            "name": [
+              "Torre dos Clérigos",
+              "Clérigos Tower"
+            ],
+            "time": "",
+            "city": "Porto"
+          },
+          {
+            "name": [
+              "the bifana stall by the São Bento side exit",
+              "bifana stall"
+            ],
+            "time": "",
+            "city": "Porto"
+          },
+          {
+            "name": [
+              "blue door on Rua das Flores",
+              "photo spot: blue door on Rua das Flores"
+            ],
+            "time": "",
+            "city": "Porto"
+          },
+          {
+            "name": [
+              "Palácio da Bolsa"
+            ],
+            "time": "",
+            "city": "Porto"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-06-05",
+        "places": [
+          {
+            "name": [
+              "Mercado do Bolhão",
+              "Bolhão Market"
+            ],
+            "time": "",
+            "city": "Porto"
+          },
+          {
+            "name": [
+              "Serralves Museum",
+              "Serralves"
+            ],
+            "time": "",
+            "city": "Porto"
+          },
+          {
+            "name": [
+              "Foz do Douro"
+            ],
+            "time": "",
+            "city": "Porto"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [],
+    "mustNotBeStays": []
+  }
+}

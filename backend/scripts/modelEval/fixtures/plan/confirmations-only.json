@@ -1,0 +1,68 @@
+{
+  "id": "confirmations-only",
+  "description": "Two pasted confirmations, no places",
+  "tags": [
+    "confirmations",
+    "flights",
+    "hotel-stay"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/confirmations-only.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-12-03",
+      "endDate": "2027-12-06",
+      "dayCount": null,
+      "destinations": [
+        {
+          "city": [
+            "Madrid"
+          ],
+          "countryCode": "ES"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "flight",
+        "startDatetime": "2027-12-03T07:15",
+        "endDatetime": "2027-12-03T09:45",
+        "origin": [
+          "AMS",
+          "Amsterdam"
+        ],
+        "destination": [
+          "MAD",
+          "Madrid"
+        ],
+        "number": "KL1699",
+        "confirmationRef": "DEMO01"
+      },
+      {
+        "type": "hotel",
+        "name": [
+          "Hotel Urban Madrid",
+          "Hotel Urban",
+          "Urban Madrid"
+        ],
+        "startDate": "2027-12-03",
+        "endDate": "2027-12-06",
+        "startDay": 1,
+        "endDay": 4,
+        "confirmationRef": "DEMO02",
+        "assumed": false,
+        "stayCase": true
+      }
+    ],
+    "days": [],
+    "undated": [],
+    "allowed": [],
+    "mustNotBeStays": []
+  }
+}

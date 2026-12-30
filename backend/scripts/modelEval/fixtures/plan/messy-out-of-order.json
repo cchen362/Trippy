@@ -1,0 +1,181 @@
+{
+  "id": "messy-out-of-order",
+  "description": "Days written out of order, one day split over two parts, the train in at the bottom",
+  "tags": [
+    "messy",
+    "out-of-order",
+    "train",
+    "hotel-stay"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/messy-out-of-order.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-10-12",
+      "endDate": "2027-10-15",
+      "dayCount": 4,
+      "destinations": [
+        {
+          "city": [
+            "Edinburgh"
+          ],
+          "countryCode": "GB"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "hotel",
+        "name": [
+          "Fraser Suites Edinburgh",
+          "Fraser Suites"
+        ],
+        "startDate": "2027-10-12",
+        "endDate": "2027-10-15",
+        "startDay": 1,
+        "endDay": 4,
+        "confirmationRef": null,
+        "assumed": false,
+        "stayCase": true
+      },
+      {
+        "type": "train",
+        "startDatetime": "2027-10-12T10:00",
+        "endDatetime": "2027-10-12T14:20",
+        "origin": [
+          "London King's Cross",
+          "King's Cross",
+          "London"
+        ],
+        "destination": [
+          "Edinburgh Waverley",
+          "Edinburgh"
+        ],
+        "number": null,
+        "confirmationRef": null
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-10-12",
+        "places": [
+          {
+            "name": [
+              "Edinburgh Castle"
+            ],
+            "time": "",
+            "city": "Edinburgh"
+          },
+          {
+            "name": [
+              "Royal Mile"
+            ],
+            "time": "",
+            "city": "Edinburgh"
+          },
+          {
+            "name": [
+              "Panda & Sons"
+            ],
+            "time": "",
+            "city": "Edinburgh"
+          },
+          {
+            "name": [
+              "Victoria Street"
+            ],
+            "time": "",
+            "city": "Edinburgh"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-10-13",
+        "places": [
+          {
+            "name": [
+              "National Museum of Scotland"
+            ],
+            "time": "",
+            "city": "Edinburgh"
+          },
+          {
+            "name": [
+              "Greyfriars Kirkyard"
+            ],
+            "time": "",
+            "city": "Edinburgh"
+          },
+          {
+            "name": [
+              "Calton Hill"
+            ],
+            "time": "",
+            "city": "Edinburgh"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-10-14",
+        "places": [
+          {
+            "name": [
+              "Holyroodhouse",
+              "Palace of Holyroodhouse"
+            ],
+            "time": "",
+            "city": "Edinburgh"
+          },
+          {
+            "name": [
+              "Arthur's Seat"
+            ],
+            "time": "",
+            "city": "Edinburgh"
+          },
+          {
+            "name": [
+              "The Witchery",
+              "The Witchery by the Castle"
+            ],
+            "time": "",
+            "city": "Edinburgh"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-10-15",
+        "places": [
+          {
+            "name": [
+              "Dean Village"
+            ],
+            "time": "",
+            "city": "Edinburgh"
+          },
+          {
+            "name": [
+              "Scottish National Gallery of Modern Art",
+              "Modern Art Gallery"
+            ],
+            "time": "",
+            "city": "Edinburgh"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [],
+    "mustNotBeStays": []
+  }
+}

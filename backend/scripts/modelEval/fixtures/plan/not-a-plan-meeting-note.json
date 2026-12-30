@@ -1,0 +1,23 @@
+{
+  "id": "not-a-plan-meeting-note",
+  "description": "A neighbourhood meeting note with times and a few place names",
+  "tags": [
+    "not-plan"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/not-a-plan-meeting-note.txt"
+    }
+  ],
+  "expected": {
+    "kind": "not_plan",
+    "trip": null,
+    "bookings": [],
+    "days": [],
+    "undated": [],
+    "allowed": [],
+    "mustNotBeStays": []
+  }
+}

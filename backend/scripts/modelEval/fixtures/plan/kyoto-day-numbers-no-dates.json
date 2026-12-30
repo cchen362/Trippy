@@ -1,0 +1,190 @@
+{
+  "id": "kyoto-day-numbers-no-dates",
+  "description": "Day numbers only, no date anywhere; a check-in and one timed train",
+  "tags": [
+    "no-dates",
+    "hotel-stay",
+    "train",
+    "assumed-end"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/kyoto-day-numbers-no-dates.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "",
+      "endDate": "",
+      "dayCount": 4,
+      "destinations": [
+        {
+          "city": [
+            "Kyoto"
+          ],
+          "countryCode": "JP"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "hotel",
+        "name": [
+          "Hotel The Mitsui Kyoto",
+          "The Mitsui Kyoto"
+        ],
+        "startDate": "",
+        "endDate": "",
+        "startDay": 1,
+        "endDay": 4,
+        "confirmationRef": null,
+        "assumed": true,
+        "stayCase": true
+      },
+      {
+        "type": "train",
+        "startDatetime": null,
+        "endDatetime": null,
+        "origin": [
+          "Kyoto",
+          "Kyoto Station"
+        ],
+        "destination": [
+          "Nara",
+          "Nara Station"
+        ],
+        "number": null,
+        "confirmationRef": null,
+        "startDay": 3,
+        "startTime": "10:04"
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "",
+        "places": [
+          {
+            "name": [
+              "Nijo Castle"
+            ],
+            "time": "",
+            "city": "Kyoto"
+          },
+          {
+            "name": [
+              "Pontocho Alley",
+              "Pontocho"
+            ],
+            "time": "",
+            "city": "Kyoto"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "",
+        "places": [
+          {
+            "name": [
+              "Kiyomizu-dera"
+            ],
+            "time": "",
+            "city": "Kyoto"
+          },
+          {
+            "name": [
+              "Sannenzaka"
+            ],
+            "time": "",
+            "city": "Kyoto"
+          },
+          {
+            "name": [
+              "Kodai-ji"
+            ],
+            "time": "",
+            "city": "Kyoto"
+          },
+          {
+            "name": [
+              "Yasaka Shrine"
+            ],
+            "time": "",
+            "city": "Kyoto"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "",
+        "places": [
+          {
+            "name": [
+              "Nara Park"
+            ],
+            "time": "",
+            "city": "Nara"
+          },
+          {
+            "name": [
+              "Todai-ji"
+            ],
+            "time": "",
+            "city": "Nara"
+          },
+          {
+            "name": [
+              "Kasuga Taisha"
+            ],
+            "time": "",
+            "city": "Nara"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "",
+        "places": [
+          {
+            "name": [
+              "Ginkaku-ji"
+            ],
+            "time": "",
+            "city": "Kyoto"
+          },
+          {
+            "name": [
+              "Philosopher's Path"
+            ],
+            "time": "",
+            "city": "Kyoto"
+          },
+          {
+            "name": [
+              "Omen Ginkakuji",
+              "Omen"
+            ],
+            "time": "",
+            "city": "Kyoto"
+          },
+          {
+            "name": [
+              "Nanzen-ji"
+            ],
+            "time": "",
+            "city": "Kyoto"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [
+      "Nara"
+    ],
+    "mustNotBeStays": []
+  }
+}

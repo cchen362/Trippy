@@ -1,0 +1,229 @@
+{
+  "id": "img-rome-florence-markdown-table",
+  "description": "image render of rome-florence-markdown-table: Markdown table itinerary with two hotels in a Sleep column and one timed train",
+  "tags": [
+    "table",
+    "train",
+    "hotel-stay",
+    "image",
+    "rendered"
+  ],
+  "source": "rome-florence-markdown-table",
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "image",
+      "mediaType": "image/png",
+      "path": "files/img-rome-florence-markdown-table-1.png"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-09-06",
+      "endDate": "2027-09-10",
+      "dayCount": 5,
+      "destinations": [
+        {
+          "city": [
+            "Rome",
+            "Roma"
+          ],
+          "countryCode": "IT"
+        },
+        {
+          "city": [
+            "Florence",
+            "Firenze"
+          ],
+          "countryCode": "IT"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "hotel",
+        "name": [
+          "Hotel Artemide",
+          "Artemide"
+        ],
+        "startDate": "2027-09-06",
+        "endDate": "2027-09-08",
+        "startDay": 1,
+        "endDay": 3,
+        "confirmationRef": null,
+        "assumed": false,
+        "stayCase": true
+      },
+      {
+        "type": "train",
+        "startDatetime": "2027-09-08T09:50",
+        "endDatetime": "2027-09-08T11:21",
+        "origin": [
+          "Roma Termini",
+          "Rome",
+          "Roma"
+        ],
+        "destination": [
+          "Firenze SMN",
+          "Firenze Santa Maria Novella",
+          "Florence",
+          "Firenze"
+        ],
+        "number": "FR9518",
+        "confirmationRef": null
+      },
+      {
+        "type": "hotel",
+        "name": [
+          "Hotel Davanzati",
+          "Davanzati"
+        ],
+        "startDate": "2027-09-08",
+        "endDate": "2027-09-10",
+        "startDay": 3,
+        "endDay": 5,
+        "confirmationRef": null,
+        "assumed": false,
+        "stayCase": true
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-09-06",
+        "places": [
+          {
+            "name": [
+              "Colosseum",
+              "Colosseo"
+            ],
+            "time": "",
+            "city": "Rome"
+          },
+          {
+            "name": [
+              "Roman Forum"
+            ],
+            "time": "",
+            "city": "Rome"
+          },
+          {
+            "name": [
+              "Trastevere"
+            ],
+            "time": "",
+            "city": "Rome"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-09-07",
+        "places": [
+          {
+            "name": [
+              "Vatican Museums"
+            ],
+            "time": "",
+            "city": "Rome"
+          },
+          {
+            "name": [
+              "St. Peter's Basilica"
+            ],
+            "time": "",
+            "city": "Rome"
+          },
+          {
+            "name": [
+              "Piazza Navona"
+            ],
+            "time": "",
+            "city": "Rome"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-09-08",
+        "places": [
+          {
+            "name": [
+              "Duomo di Firenze",
+              "Florence Cathedral"
+            ],
+            "time": "",
+            "city": "Florence"
+          },
+          {
+            "name": [
+              "Piazzale Michelangelo"
+            ],
+            "time": "",
+            "city": "Florence"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-09-09",
+        "places": [
+          {
+            "name": [
+              "Uffizi Gallery",
+              "Uffizi"
+            ],
+            "time": "10:15",
+            "city": "Florence"
+          },
+          {
+            "name": [
+              "Ponte Vecchio"
+            ],
+            "time": "",
+            "city": "Florence"
+          },
+          {
+            "name": [
+              "Trattoria Mario"
+            ],
+            "time": "",
+            "city": "Florence"
+          }
+        ]
+      },
+      {
+        "day": 5,
+        "date": "2027-09-10",
+        "places": [
+          {
+            "name": [
+              "Galleria dell'Accademia",
+              "Accademia Gallery"
+            ],
+            "time": "",
+            "city": "Florence"
+          },
+          {
+            "name": [
+              "Boboli Gardens"
+            ],
+            "time": "",
+            "city": "Florence"
+          },
+          {
+            "name": [
+              "Mercato Centrale"
+            ],
+            "time": "",
+            "city": "Florence"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [],
+    "mustNotBeStays": []
+  }
+}

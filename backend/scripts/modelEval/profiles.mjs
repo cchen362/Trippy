@@ -136,6 +136,12 @@ export const PROFILES = {
     // effort high over a trip's facts can think long; 64,000 is a ceiling, not a target.
     'readiness-sonnet-55-high': { model: SONNET_55, maxTokens: 64000, effort: 'high' },
   },
+  // Plan 47 W0: the whole-plan reader, a prototype (lib/planContract.mjs) with no live workload and so no
+  // `control`. The import reader's model and effort. `parts` is harness-only: the requests one plan is read with.
+  plan: {
+    'one-call': { model: SONNET_55, maxTokens: 32000, effort: 'medium', parts: ['all'] },
+    'two-call': { model: SONNET_55, maxTokens: 32000, effort: 'medium', parts: ['bookings', 'places'] },
+  },
 };
 
 export const WORKLOADS = Object.keys(PROFILES);
@@ -148,9 +154,9 @@ export function getProfile(workload, name) {
   return profile;
 }
 
-// The object a service function receives: no harness-only keys (`subset`, `promptVariant`, `betas`).
+// The object a service function receives: no harness-only keys (`subset`, `promptVariant`, `betas`, `parts`).
 export function toServiceProfile(profile) {
-  const { subset, promptVariant, betas, ...serviceProfile } = profile;
+  const { subset, promptVariant, betas, parts, ...serviceProfile } = profile;
   return serviceProfile;
 }
 

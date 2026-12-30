@@ -1,0 +1,208 @@
+{
+  "id": "messy-partial-dates",
+  "description": "Weekday names and two dates, no year, a correction, a night train landing next day",
+  "tags": [
+    "messy",
+    "no-year",
+    "correction",
+    "train",
+    "hotel-stay"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/messy-partial-dates.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-03-16",
+      "endDate": "2027-03-20",
+      "dayCount": 5,
+      "destinations": [
+        {
+          "city": [
+            "Vienna",
+            "Wien"
+          ],
+          "countryCode": "AT"
+        },
+        {
+          "city": [
+            "Venice",
+            "Venezia"
+          ],
+          "countryCode": "IT"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "hotel",
+        "name": [
+          "Hotel Sacher",
+          "Sacher"
+        ],
+        "startDate": "2027-03-16",
+        "endDate": "2027-03-17",
+        "startDay": 1,
+        "endDay": 2,
+        "confirmationRef": null,
+        "assumed": false,
+        "stayCase": true
+      },
+      {
+        "type": "train",
+        "startDatetime": "2027-03-17T21:30",
+        "endDatetime": "2027-03-18T08:20",
+        "origin": [
+          "Wien Hauptbahnhof",
+          "Wien Hbf",
+          "Vienna",
+          "Wien"
+        ],
+        "destination": [
+          "Venezia Santa Lucia",
+          "Venice Santa Lucia",
+          "Venice",
+          "Venezia"
+        ],
+        "number": "NJ236",
+        "confirmationRef": null
+      },
+      {
+        "type": "hotel",
+        "name": [
+          "Hotel Danieli",
+          "Danieli"
+        ],
+        "startDate": "2027-03-18",
+        "endDate": "2027-03-20",
+        "startDay": 3,
+        "endDay": 5,
+        "confirmationRef": null,
+        "assumed": true,
+        "stayCase": true
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-03-16",
+        "places": [
+          {
+            "name": [
+              "Stephansdom",
+              "St. Stephen's Cathedral"
+            ],
+            "time": "",
+            "city": "Vienna"
+          },
+          {
+            "name": [
+              "Café Central"
+            ],
+            "time": "",
+            "city": "Vienna"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-03-17",
+        "places": [
+          {
+            "name": [
+              "Schönbrunn Palace",
+              "Schönbrunn"
+            ],
+            "time": "",
+            "city": "Vienna"
+          },
+          {
+            "name": [
+              "Naschmarkt"
+            ],
+            "time": "",
+            "city": "Vienna"
+          },
+          {
+            "name": [
+              "Albertina"
+            ],
+            "time": "",
+            "city": "Vienna"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-03-18",
+        "places": [
+          {
+            "name": [
+              "St Mark's Basilica",
+              "Basilica di San Marco"
+            ],
+            "time": "",
+            "city": "Venice"
+          },
+          {
+            "name": [
+              "Doge's Palace",
+              "Palazzo Ducale"
+            ],
+            "time": "",
+            "city": "Venice"
+          },
+          {
+            "name": [
+              "Antiche Carampane",
+              "Trattoria Antiche Carampane"
+            ],
+            "time": "",
+            "city": "Venice"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-03-19",
+        "places": [
+          {
+            "name": [
+              "Rialto Market"
+            ],
+            "time": "",
+            "city": "Venice"
+          },
+          {
+            "name": [
+              "Peggy Guggenheim Collection"
+            ],
+            "time": "",
+            "city": "Venice"
+          }
+        ]
+      },
+      {
+        "day": 5,
+        "date": "2027-03-20",
+        "places": [
+          {
+            "name": [
+              "Burano"
+            ],
+            "time": "",
+            "city": "Venice"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [],
+    "mustNotBeStays": []
+  }
+}

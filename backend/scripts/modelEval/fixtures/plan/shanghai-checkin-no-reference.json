@@ -1,0 +1,177 @@
+{
+  "id": "shanghai-checkin-no-reference",
+  "description": "A check-in line with no reference and no check-out is a stay; tea at a hotel is a place",
+  "tags": [
+    "hotel-stay",
+    "assumed-end",
+    "hotel-meal"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/shanghai-checkin-no-reference.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-03-03",
+      "endDate": "2027-03-06",
+      "dayCount": 4,
+      "destinations": [
+        {
+          "city": [
+            "Shanghai",
+            "上海"
+          ],
+          "countryCode": "CN"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "hotel",
+        "name": [
+          "W Shanghai",
+          "W Shanghai - The Bund"
+        ],
+        "startDate": "2027-03-03",
+        "endDate": "2027-03-06",
+        "startDay": 1,
+        "endDay": 4,
+        "confirmationRef": null,
+        "assumed": true,
+        "stayCase": true
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-03-03",
+        "places": [
+          {
+            "name": [
+              "the Bund",
+              "The Bund",
+              "Bund"
+            ],
+            "time": "",
+            "city": "Shanghai"
+          },
+          {
+            "name": [
+              "Jia Jia Tang Bao"
+            ],
+            "time": "",
+            "city": "Shanghai"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-03-04",
+        "places": [
+          {
+            "name": [
+              "Yu Garden",
+              "Yuyuan Garden"
+            ],
+            "time": "",
+            "city": "Shanghai"
+          },
+          {
+            "name": [
+              "City God Temple"
+            ],
+            "time": "",
+            "city": "Shanghai"
+          },
+          {
+            "name": [
+              "Tianzifang"
+            ],
+            "time": "",
+            "city": "Shanghai"
+          },
+          {
+            "name": [
+              "Speak Low"
+            ],
+            "time": "",
+            "city": "Shanghai"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-03-05",
+        "places": [
+          {
+            "name": [
+              "Shanghai Museum"
+            ],
+            "time": "",
+            "city": "Shanghai"
+          },
+          {
+            "name": [
+              "Wukang Road"
+            ],
+            "time": "",
+            "city": "Shanghai"
+          },
+          {
+            "name": [
+              "Banyan Tree Shanghai on the Bund",
+              "Banyan Tree Shanghai"
+            ],
+            "time": "",
+            "city": "Shanghai"
+          },
+          {
+            "name": [
+              "North Bund Green Space"
+            ],
+            "time": "",
+            "city": "Shanghai"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-03-06",
+        "places": [
+          {
+            "name": [
+              "Jing'an Temple"
+            ],
+            "time": "",
+            "city": "Shanghai"
+          },
+          {
+            "name": [
+              "M50 Creative Park",
+              "M50"
+            ],
+            "time": "",
+            "city": "Shanghai"
+          },
+          {
+            "name": [
+              "Yang's Fried Dumplings",
+              "Yang's Dumplings"
+            ],
+            "time": "",
+            "city": "Shanghai"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [],
+    "mustNotBeStays": [
+      "Banyan Tree Shanghai"
+    ]
+  }
+}

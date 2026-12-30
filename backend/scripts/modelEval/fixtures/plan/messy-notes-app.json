@@ -1,0 +1,177 @@
+{
+  "id": "messy-notes-app",
+  "description": "Terse lower-case notes with typos, three languages, several time styles, a breakfast-only hotel",
+  "tags": [
+    "messy",
+    "notes",
+    "mixed-script",
+    "hotel-meal",
+    "flight"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/messy-notes-app.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-05-14",
+      "endDate": "2027-05-16",
+      "dayCount": 3,
+      "destinations": [
+        {
+          "city": [
+            "Bangkok",
+            "กรุงเทพ"
+          ],
+          "countryCode": "TH"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "hotel",
+        "name": [
+          "ibis styles bangkok khaosan viengtai",
+          "ibis Styles Bangkok Khaosan",
+          "ibis Styles Khaosan Viengtai"
+        ],
+        "startDate": "2027-05-14",
+        "endDate": "2027-05-16",
+        "startDay": 1,
+        "endDay": 3,
+        "confirmationRef": null,
+        "assumed": false,
+        "stayCase": true
+      },
+      {
+        "type": "flight",
+        "startDatetime": "2027-05-16T19:00",
+        "endDatetime": null,
+        "origin": [
+          "BKK",
+          "Bangkok"
+        ],
+        "destination": [
+          "SIN",
+          "Singapore"
+        ],
+        "number": "TG409",
+        "confirmationRef": null
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-05-14",
+        "places": [
+          {
+            "name": [
+              "วัดโพธิ์",
+              "wat pho",
+              "Wat Pho"
+            ],
+            "time": "",
+            "city": "Bangkok"
+          },
+          {
+            "name": [
+              "wat arunn",
+              "Wat Arun"
+            ],
+            "time": "",
+            "city": "Bangkok"
+          },
+          {
+            "name": [
+              "jim thompson hse",
+              "Jim Thompson House"
+            ],
+            "time": "15:00",
+            "city": "Bangkok"
+          },
+          {
+            "name": [
+              "thip samai",
+              "Thip Samai",
+              "Thipsamai"
+            ],
+            "time": "19:30",
+            "city": "Bangkok"
+          },
+          {
+            "name": [
+              "khaosan rd",
+              "Khaosan Road"
+            ],
+            "time": "",
+            "city": "Bangkok"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-05-15",
+        "places": [
+          {
+            "name": [
+              "chatuchack mkt",
+              "Chatuchak Market",
+              "Chatuchak Weekend Market"
+            ],
+            "time": "",
+            "city": "Bangkok"
+          },
+          {
+            "name": [
+              "唐人街",
+              "yaowarat",
+              "Yaowarat",
+              "Chinatown"
+            ],
+            "time": "",
+            "city": "Bangkok"
+          },
+          {
+            "name": [
+              "vertigo",
+              "Vertigo"
+            ],
+            "time": "19:00",
+            "city": "Bangkok"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-05-16",
+        "places": [
+          {
+            "name": [
+              "mandarin oriental",
+              "Mandarin Oriental Bangkok"
+            ],
+            "time": "",
+            "city": "Bangkok"
+          },
+          {
+            "name": [
+              "iconsiam",
+              "ICONSIAM"
+            ],
+            "time": "",
+            "city": "Bangkok"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [],
+    "mustNotBeStays": [
+      "Mandarin Oriental"
+    ]
+  }
+}

@@ -1,0 +1,172 @@
+{
+  "id": "barcelona-chatty-assistant",
+  "description": "Long chatty assistant answer with reasons and tips, no bookings",
+  "tags": [
+    "chatty",
+    "no-bookings"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/barcelona-chatty-assistant.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-04-17",
+      "endDate": "2027-04-20",
+      "dayCount": 4,
+      "destinations": [
+        {
+          "city": [
+            "Barcelona"
+          ],
+          "countryCode": "ES"
+        }
+      ]
+    },
+    "bookings": [],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-04-17",
+        "places": [
+          {
+            "name": [
+              "Barcelona Cathedral"
+            ],
+            "time": "",
+            "city": "Barcelona"
+          },
+          {
+            "name": [
+              "Santa Maria del Mar"
+            ],
+            "time": "",
+            "city": "Barcelona"
+          },
+          {
+            "name": [
+              "Picasso Museum",
+              "Museu Picasso"
+            ],
+            "time": "",
+            "city": "Barcelona"
+          },
+          {
+            "name": [
+              "El Xampanyet"
+            ],
+            "time": "",
+            "city": "Barcelona"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-04-18",
+        "places": [
+          {
+            "name": [
+              "Sagrada Família",
+              "Sagrada Familia"
+            ],
+            "time": "10:00",
+            "city": "Barcelona"
+          },
+          {
+            "name": [
+              "Hospital de Sant Pau",
+              "Sant Pau Recinte Modernista"
+            ],
+            "time": "",
+            "city": "Barcelona"
+          },
+          {
+            "name": [
+              "Casa Batlló"
+            ],
+            "time": "",
+            "city": "Barcelona"
+          },
+          {
+            "name": [
+              "Cervecería Catalana"
+            ],
+            "time": "",
+            "city": "Barcelona"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-04-19",
+        "places": [
+          {
+            "name": [
+              "Fundació Joan Miró",
+              "Joan Miró Foundation"
+            ],
+            "time": "",
+            "city": "Barcelona"
+          },
+          {
+            "name": [
+              "Montjuïc Castle"
+            ],
+            "time": "",
+            "city": "Barcelona"
+          },
+          {
+            "name": [
+              "Barceloneta Beach",
+              "Barceloneta"
+            ],
+            "time": "",
+            "city": "Barcelona"
+          },
+          {
+            "name": [
+              "Can Solé"
+            ],
+            "time": "",
+            "city": "Barcelona"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-04-20",
+        "places": [
+          {
+            "name": [
+              "Mercat de la Boqueria",
+              "La Boqueria"
+            ],
+            "time": "",
+            "city": "Barcelona"
+          },
+          {
+            "name": [
+              "Park Güell"
+            ],
+            "time": "",
+            "city": "Barcelona"
+          },
+          {
+            "name": [
+              "Bunkers del Carmel"
+            ],
+            "time": "",
+            "city": "Barcelona"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [],
+    "mustNotBeStays": []
+  }
+}

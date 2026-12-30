@@ -1,0 +1,191 @@
+{
+  "id": "singapore-hotel-meals-with-stay",
+  "description": "One stay; meals, tea, a bar and a spa at other hotels are places",
+  "tags": [
+    "hotel-stay",
+    "hotel-meal"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/singapore-hotel-meals-with-stay.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-07-08",
+      "endDate": "2027-07-11",
+      "dayCount": 4,
+      "destinations": [
+        {
+          "city": [
+            "Singapore"
+          ],
+          "countryCode": "SG"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "hotel",
+        "name": [
+          "The Warehouse Hotel",
+          "Warehouse Hotel"
+        ],
+        "startDate": "2027-07-08",
+        "endDate": "2027-07-11",
+        "startDay": 1,
+        "endDay": 4,
+        "confirmationRef": null,
+        "assumed": false,
+        "stayCase": true
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-07-08",
+        "places": [
+          {
+            "name": [
+              "Fort Canning Park"
+            ],
+            "time": "",
+            "city": "Singapore"
+          },
+          {
+            "name": [
+              "Po",
+              "Po at The Warehouse Hotel"
+            ],
+            "time": "",
+            "city": "Singapore"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-07-09",
+        "places": [
+          {
+            "name": [
+              "Singapore Botanic Gardens",
+              "Botanic Gardens"
+            ],
+            "time": "",
+            "city": "Singapore"
+          },
+          {
+            "name": [
+              "National Orchid Garden"
+            ],
+            "time": "",
+            "city": "Singapore"
+          },
+          {
+            "name": [
+              "Cherry Garden",
+              "Cherry Garden at Mandarin Oriental",
+              "Mandarin Oriental Singapore"
+            ],
+            "time": "",
+            "city": "Singapore"
+          },
+          {
+            "name": [
+              "National Gallery Singapore",
+              "National Gallery"
+            ],
+            "time": "",
+            "city": "Singapore"
+          },
+          {
+            "name": [
+              "Manhattan bar",
+              "Manhattan",
+              "Conrad Singapore Orchard"
+            ],
+            "time": "",
+            "city": "Singapore"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-07-10",
+        "places": [
+          {
+            "name": [
+              "Tiong Bahru Market"
+            ],
+            "time": "",
+            "city": "Singapore"
+          },
+          {
+            "name": [
+              "The Landing Point",
+              "The Fullerton Bay Hotel"
+            ],
+            "time": "15:00",
+            "city": "Singapore"
+          },
+          {
+            "name": [
+              "Gardens by the Bay"
+            ],
+            "time": "",
+            "city": "Singapore"
+          },
+          {
+            "name": [
+              "Lau Pa Sat"
+            ],
+            "time": "",
+            "city": "Singapore"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-07-11",
+        "places": [
+          {
+            "name": [
+              "Willow Stream Spa",
+              "Willow Stream Spa at Fairmont Singapore"
+            ],
+            "time": "10:00",
+            "city": "Singapore"
+          },
+          {
+            "name": [
+              "Haji Lane"
+            ],
+            "time": "",
+            "city": "Singapore"
+          },
+          {
+            "name": [
+              "Sultan Mosque",
+              "Masjid Sultan"
+            ],
+            "time": "",
+            "city": "Singapore"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [
+      "Robertson Quay"
+    ],
+    "mustNotBeStays": [
+      "Mandarin Oriental",
+      "Conrad Singapore Orchard",
+      "The Fullerton Bay Hotel",
+      "Fairmont Singapore"
+    ]
+  }
+}

@@ -1,0 +1,288 @@
+{
+  "id": "img-lisbon-full",
+  "description": "image render of lisbon-full: Full plan: two flights, a referenced hotel with both dates, stated times, undated list",
+  "tags": [
+    "flights",
+    "hotel-stay",
+    "undated",
+    "image",
+    "rendered"
+  ],
+  "source": "lisbon-full",
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "image",
+      "mediaType": "image/png",
+      "path": "files/img-lisbon-full-1.png"
+    },
+    {
+      "kind": "image",
+      "mediaType": "image/png",
+      "path": "files/img-lisbon-full-2.png"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-05-12",
+      "endDate": "2027-05-16",
+      "dayCount": 5,
+      "destinations": [
+        {
+          "city": [
+            "Lisbon",
+            "Lisboa"
+          ],
+          "countryCode": "PT"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "flight",
+        "startDatetime": "2027-05-12T07:20",
+        "endDatetime": "2027-05-12T09:40",
+        "origin": [
+          "ZRH",
+          "Zurich"
+        ],
+        "destination": [
+          "LIS",
+          "Lisbon"
+        ],
+        "number": "TP1359",
+        "confirmationRef": "DEMO01"
+      },
+      {
+        "type": "flight",
+        "startDatetime": "2027-05-16T18:45",
+        "endDatetime": "2027-05-16T22:35",
+        "origin": [
+          "LIS",
+          "Lisbon"
+        ],
+        "destination": [
+          "ZRH",
+          "Zurich"
+        ],
+        "number": "TP1352",
+        "confirmationRef": "DEMO01"
+      },
+      {
+        "type": "hotel",
+        "name": [
+          "Hotel Avenida Palace",
+          "Avenida Palace"
+        ],
+        "startDate": "2027-05-12",
+        "endDate": "2027-05-16",
+        "startDay": 1,
+        "endDay": 5,
+        "confirmationRef": "DEMO02",
+        "assumed": false,
+        "stayCase": true
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-05-12",
+        "places": [
+          {
+            "name": [
+              "Praça do Comércio"
+            ],
+            "time": "",
+            "city": "Lisbon"
+          },
+          {
+            "name": [
+              "Miradouro de Santa Luzia"
+            ],
+            "time": "",
+            "city": "Lisbon"
+          },
+          {
+            "name": [
+              "Castelo de São Jorge",
+              "São Jorge Castle"
+            ],
+            "time": "",
+            "city": "Lisbon"
+          },
+          {
+            "name": [
+              "Cervejaria Ramiro",
+              "Ramiro"
+            ],
+            "time": "19:30",
+            "city": "Lisbon"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-05-13",
+        "places": [
+          {
+            "name": [
+              "Mosteiro dos Jerónimos",
+              "Jerónimos Monastery"
+            ],
+            "time": "09:30",
+            "city": "Lisbon"
+          },
+          {
+            "name": [
+              "Pastéis de Belém"
+            ],
+            "time": "",
+            "city": "Lisbon"
+          },
+          {
+            "name": [
+              "Torre de Belém",
+              "Belém Tower"
+            ],
+            "time": "",
+            "city": "Lisbon"
+          },
+          {
+            "name": [
+              "MAAT"
+            ],
+            "time": "",
+            "city": "Lisbon"
+          },
+          {
+            "name": [
+              "Time Out Market Lisboa",
+              "Time Out Market"
+            ],
+            "time": "",
+            "city": "Lisbon"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-05-14",
+        "places": [
+          {
+            "name": [
+              "Palácio da Pena",
+              "Pena Palace"
+            ],
+            "time": "",
+            "city": "Sintra"
+          },
+          {
+            "name": [
+              "Castelo dos Mouros",
+              "Moorish Castle"
+            ],
+            "time": "",
+            "city": "Sintra"
+          },
+          {
+            "name": [
+              "Quinta da Regaleira"
+            ],
+            "time": "",
+            "city": "Sintra"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-05-15",
+        "places": [
+          {
+            "name": [
+              "Feira da Ladra"
+            ],
+            "time": "",
+            "city": "Lisbon"
+          },
+          {
+            "name": [
+              "Panteão Nacional",
+              "National Pantheon"
+            ],
+            "time": "",
+            "city": "Lisbon"
+          },
+          {
+            "name": [
+              "Museu Nacional do Azulejo",
+              "National Tile Museum"
+            ],
+            "time": "",
+            "city": "Lisbon"
+          },
+          {
+            "name": [
+              "Miradouro da Senhora do Monte"
+            ],
+            "time": "17:00",
+            "city": "Lisbon"
+          },
+          {
+            "name": [
+              "Clube de Fado"
+            ],
+            "time": "",
+            "city": "Lisbon"
+          }
+        ]
+      },
+      {
+        "day": 5,
+        "date": "2027-05-16",
+        "places": [
+          {
+            "name": [
+              "Jardim da Estrela"
+            ],
+            "time": "",
+            "city": "Lisbon"
+          },
+          {
+            "name": [
+              "Basílica da Estrela"
+            ],
+            "time": "",
+            "city": "Lisbon"
+          }
+        ]
+      }
+    ],
+    "undated": [
+      {
+        "name": [
+          "LX Factory"
+        ],
+        "city": "Lisbon"
+      },
+      {
+        "name": [
+          "Fundação Calouste Gulbenkian",
+          "Gulbenkian Museum"
+        ],
+        "city": "Lisbon"
+      },
+      {
+        "name": [
+          "Oceanário de Lisboa",
+          "Lisbon Oceanarium"
+        ],
+        "city": "Lisbon"
+      }
+    ],
+    "allowed": [
+      "Sintra"
+    ],
+    "mustNotBeStays": []
+  }
+}

@@ -1,0 +1,241 @@
+{
+  "id": "messy-stays-at-the-end",
+  "description": "Lodging listed loosely at the end by nights, one stay not booked and unnamed",
+  "tags": [
+    "messy",
+    "hotel-stay",
+    "not-booked"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/messy-stays-at-the-end.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-10-04",
+      "endDate": "2027-10-11",
+      "dayCount": 8,
+      "destinations": [
+        {
+          "city": [
+            "Seville",
+            "Sevilla"
+          ],
+          "countryCode": "ES"
+        },
+        {
+          "city": [
+            "Granada"
+          ],
+          "countryCode": "ES"
+        },
+        {
+          "city": [
+            "Málaga",
+            "Malaga"
+          ],
+          "countryCode": "ES"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "hotel",
+        "name": [
+          "Hotel Alfonso XIII",
+          "Alfonso XIII"
+        ],
+        "startDate": "2027-10-04",
+        "endDate": "2027-10-07",
+        "startDay": 1,
+        "endDay": 4,
+        "confirmationRef": null,
+        "assumed": false,
+        "stayCase": true
+      },
+      {
+        "type": "hotel",
+        "name": [
+          "Parador de Granada"
+        ],
+        "startDate": "2027-10-07",
+        "endDate": "2027-10-09",
+        "startDay": 4,
+        "endDay": 6,
+        "confirmationRef": null,
+        "assumed": false,
+        "stayCase": true
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-10-04",
+        "places": [
+          {
+            "name": [
+              "Barrio Santa Cruz",
+              "Santa Cruz"
+            ],
+            "time": "",
+            "city": "Seville"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-10-05",
+        "places": [
+          {
+            "name": [
+              "Real Alcázar",
+              "Royal Alcázar"
+            ],
+            "time": "",
+            "city": "Seville"
+          },
+          {
+            "name": [
+              "Seville Cathedral"
+            ],
+            "time": "",
+            "city": "Seville"
+          },
+          {
+            "name": [
+              "La Giralda",
+              "Giralda"
+            ],
+            "time": "",
+            "city": "Seville"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-10-06",
+        "places": [
+          {
+            "name": [
+              "Plaza de España"
+            ],
+            "time": "",
+            "city": "Seville"
+          },
+          {
+            "name": [
+              "Parque de María Luisa",
+              "María Luisa Park"
+            ],
+            "time": "",
+            "city": "Seville"
+          },
+          {
+            "name": [
+              "Casa de la Memoria"
+            ],
+            "time": "",
+            "city": "Seville"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-10-07",
+        "places": [
+          {
+            "name": [
+              "Mirador de San Nicolás"
+            ],
+            "time": "",
+            "city": "Granada"
+          }
+        ]
+      },
+      {
+        "day": 5,
+        "date": "2027-10-08",
+        "places": [
+          {
+            "name": [
+              "Alhambra"
+            ],
+            "time": "09:00",
+            "city": "Granada"
+          },
+          {
+            "name": [
+              "Generalife"
+            ],
+            "time": "",
+            "city": "Granada"
+          }
+        ]
+      },
+      {
+        "day": 6,
+        "date": "2027-10-09",
+        "places": [
+          {
+            "name": [
+              "Alcazaba",
+              "Alcazaba de Málaga"
+            ],
+            "time": "",
+            "city": "Málaga"
+          },
+          {
+            "name": [
+              "Mercado de Atarazanas",
+              "Atarazanas Market"
+            ],
+            "time": "",
+            "city": "Málaga"
+          }
+        ]
+      },
+      {
+        "day": 7,
+        "date": "2027-10-10",
+        "places": [
+          {
+            "name": [
+              "Museo Picasso Málaga",
+              "Picasso Museum Málaga"
+            ],
+            "time": "",
+            "city": "Málaga"
+          },
+          {
+            "name": [
+              "La Malagueta beach",
+              "La Malagueta"
+            ],
+            "time": "",
+            "city": "Málaga"
+          }
+        ]
+      },
+      {
+        "day": 8,
+        "date": "2027-10-11",
+        "places": [
+          {
+            "name": [
+              "Casa Aranda"
+            ],
+            "time": "",
+            "city": "Málaga"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [],
+    "mustNotBeStays": []
+  }
+}

@@ -1,0 +1,171 @@
+{
+  "id": "lyon-weekend-no-year",
+  "description": "Weekday, day and month without a year; two nights; a train each way",
+  "tags": [
+    "no-year",
+    "train",
+    "hotel-stay"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/lyon-weekend-no-year.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-04-09",
+      "endDate": "2027-04-11",
+      "dayCount": 3,
+      "destinations": [
+        {
+          "city": [
+            "Lyon"
+          ],
+          "countryCode": "FR"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "train",
+        "startDatetime": "2027-04-09T07:59",
+        "endDatetime": "2027-04-09T09:56",
+        "origin": [
+          "Paris Gare de Lyon",
+          "Paris"
+        ],
+        "destination": [
+          "Lyon Part-Dieu",
+          "Lyon"
+        ],
+        "number": "TGV6609",
+        "confirmationRef": null
+      },
+      {
+        "type": "hotel",
+        "name": [
+          "Hôtel Le Royal Lyon",
+          "Le Royal Lyon"
+        ],
+        "startDate": "2027-04-09",
+        "endDate": "2027-04-11",
+        "startDay": 1,
+        "endDay": 3,
+        "confirmationRef": null,
+        "assumed": false,
+        "stayCase": true
+      },
+      {
+        "type": "train",
+        "startDatetime": "2027-04-11T18:04",
+        "endDatetime": "2027-04-11T20:00",
+        "origin": [
+          "Lyon Part-Dieu",
+          "Lyon"
+        ],
+        "destination": [
+          "Paris Gare de Lyon",
+          "Paris"
+        ],
+        "number": "TGV6626",
+        "confirmationRef": null
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-04-09",
+        "places": [
+          {
+            "name": [
+              "Vieux Lyon"
+            ],
+            "time": "",
+            "city": "Lyon"
+          },
+          {
+            "name": [
+              "Basilica of Notre-Dame de Fourvière",
+              "Notre-Dame de Fourvière",
+              "Fourvière Basilica"
+            ],
+            "time": "",
+            "city": "Lyon"
+          },
+          {
+            "name": [
+              "Daniel et Denise"
+            ],
+            "time": "20:00",
+            "city": "Lyon"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-04-10",
+        "places": [
+          {
+            "name": [
+              "Les Halles de Lyon Paul Bocuse",
+              "Les Halles de Lyon"
+            ],
+            "time": "",
+            "city": "Lyon"
+          },
+          {
+            "name": [
+              "Parc de la Tête d'Or"
+            ],
+            "time": "",
+            "city": "Lyon"
+          },
+          {
+            "name": [
+              "Musée des Confluences"
+            ],
+            "time": "",
+            "city": "Lyon"
+          },
+          {
+            "name": [
+              "Croix-Rousse slopes",
+              "Croix-Rousse"
+            ],
+            "time": "",
+            "city": "Lyon"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-04-11",
+        "places": [
+          {
+            "name": [
+              "Marché Saint-Antoine"
+            ],
+            "time": "",
+            "city": "Lyon"
+          },
+          {
+            "name": [
+              "Musée des Beaux-Arts",
+              "Musée des Beaux-Arts de Lyon"
+            ],
+            "time": "",
+            "city": "Lyon"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [
+      "traboules"
+    ],
+    "mustNotBeStays": []
+  }
+}

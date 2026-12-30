@@ -1,0 +1,832 @@
+{
+  "id": "vietnam-fourteen-days",
+  "description": "Fourteen days, four cities, four hotels, three flights, one night train, many places, undated ideas",
+  "tags": [
+    "long",
+    "flights",
+    "train",
+    "hotel-stay",
+    "undated"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/vietnam-fourteen-days.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-11-01",
+      "endDate": "2027-11-14",
+      "dayCount": 14,
+      "destinations": [
+        {
+          "city": [
+            "Ho Chi Minh City",
+            "Saigon"
+          ],
+          "countryCode": "VN"
+        },
+        {
+          "city": [
+            "Hoi An"
+          ],
+          "countryCode": "VN"
+        },
+        {
+          "city": [
+            "Hue"
+          ],
+          "countryCode": "VN"
+        },
+        {
+          "city": [
+            "Hanoi"
+          ],
+          "countryCode": "VN"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "flight",
+        "startDatetime": "2027-11-01T09:25",
+        "endDatetime": "2027-11-01T10:35",
+        "origin": [
+          "SIN",
+          "Singapore"
+        ],
+        "destination": [
+          "SGN",
+          "Ho Chi Minh City",
+          "Saigon"
+        ],
+        "number": "SQ182",
+        "confirmationRef": "DEMO01"
+      },
+      {
+        "type": "flight",
+        "startDatetime": "2027-11-05T08:15",
+        "endDatetime": "2027-11-05T09:40",
+        "origin": [
+          "SGN",
+          "Ho Chi Minh City",
+          "Saigon"
+        ],
+        "destination": [
+          "DAD",
+          "Da Nang"
+        ],
+        "number": "VN127",
+        "confirmationRef": null
+      },
+      {
+        "type": "train",
+        "startDatetime": "2027-11-10T19:40",
+        "endDatetime": "2027-11-11T08:55",
+        "origin": [
+          "Hue"
+        ],
+        "destination": [
+          "Hanoi"
+        ],
+        "number": "SE4",
+        "confirmationRef": null
+      },
+      {
+        "type": "flight",
+        "startDatetime": "2027-11-14T20:10",
+        "endDatetime": "2027-11-15T00:35",
+        "origin": [
+          "HAN",
+          "Hanoi"
+        ],
+        "destination": [
+          "SIN",
+          "Singapore"
+        ],
+        "number": "SQ193",
+        "confirmationRef": "DEMO01"
+      },
+      {
+        "type": "hotel",
+        "name": [
+          "Hotel Majestic Saigon",
+          "Majestic Saigon"
+        ],
+        "startDate": "2027-11-01",
+        "endDate": "2027-11-05",
+        "startDay": 1,
+        "endDay": 5,
+        "confirmationRef": "DEMO02",
+        "assumed": false,
+        "stayCase": true
+      },
+      {
+        "type": "hotel",
+        "name": [
+          "Anantara Hoi An Resort",
+          "Anantara Hoi An"
+        ],
+        "startDate": "2027-11-05",
+        "endDate": "2027-11-09",
+        "startDay": 5,
+        "endDay": 9,
+        "confirmationRef": "DEMO03",
+        "assumed": false,
+        "stayCase": true
+      },
+      {
+        "type": "hotel",
+        "name": [
+          "Azerai La Residence",
+          "Azerai La Residence, Hue"
+        ],
+        "startDate": "2027-11-09",
+        "endDate": "2027-11-10",
+        "startDay": 9,
+        "endDay": 10,
+        "confirmationRef": null,
+        "assumed": false,
+        "stayCase": true
+      },
+      {
+        "type": "hotel",
+        "name": [
+          "Sofitel Legend Metropole Hanoi",
+          "Metropole Hanoi"
+        ],
+        "startDate": "2027-11-11",
+        "endDate": "2027-11-14",
+        "startDay": 11,
+        "endDay": 14,
+        "confirmationRef": null,
+        "assumed": true,
+        "stayCase": true
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-11-01",
+        "places": [
+          {
+            "name": [
+              "War Remnants Museum"
+            ],
+            "time": "",
+            "city": "Ho Chi Minh City"
+          },
+          {
+            "name": [
+              "Independence Palace",
+              "Reunification Palace"
+            ],
+            "time": "",
+            "city": "Ho Chi Minh City"
+          },
+          {
+            "name": [
+              "Saigon Central Post Office"
+            ],
+            "time": "",
+            "city": "Ho Chi Minh City"
+          },
+          {
+            "name": [
+              "Notre-Dame Cathedral Basilica of Saigon",
+              "Notre-Dame Cathedral"
+            ],
+            "time": "",
+            "city": "Ho Chi Minh City"
+          },
+          {
+            "name": [
+              "Ben Thanh Market"
+            ],
+            "time": "",
+            "city": "Ho Chi Minh City"
+          },
+          {
+            "name": [
+              "Nguyen Hue Walking Street",
+              "Nguyen Hue"
+            ],
+            "time": "",
+            "city": "Ho Chi Minh City"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-11-02",
+        "places": [
+          {
+            "name": [
+              "Cu Chi Tunnels"
+            ],
+            "time": "",
+            "city": "Ho Chi Minh City"
+          },
+          {
+            "name": [
+              "Jade Emperor Pagoda"
+            ],
+            "time": "",
+            "city": "Ho Chi Minh City"
+          },
+          {
+            "name": [
+              "Cafe Apartment",
+              "Cafe Apartment, 42 Nguyen Hue"
+            ],
+            "time": "",
+            "city": "Ho Chi Minh City"
+          },
+          {
+            "name": [
+              "Pizza 4P's Ben Thanh",
+              "Pizza 4P's"
+            ],
+            "time": "",
+            "city": "Ho Chi Minh City"
+          },
+          {
+            "name": [
+              "Bitexco Financial Tower"
+            ],
+            "time": "",
+            "city": "Ho Chi Minh City"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-11-03",
+        "places": [
+          {
+            "name": [
+              "My Tho"
+            ],
+            "time": "",
+            "city": "My Tho"
+          },
+          {
+            "name": [
+              "Vinh Trang Pagoda"
+            ],
+            "time": "",
+            "city": "My Tho"
+          },
+          {
+            "name": [
+              "Ben Tre coconut workshops",
+              "Ben Tre"
+            ],
+            "time": "",
+            "city": "Ben Tre"
+          },
+          {
+            "name": [
+              "Secret Garden Restaurant",
+              "Secret Garden"
+            ],
+            "time": "",
+            "city": "Ho Chi Minh City"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-11-04",
+        "places": [
+          {
+            "name": [
+              "Binh Tay Market"
+            ],
+            "time": "",
+            "city": "Ho Chi Minh City"
+          },
+          {
+            "name": [
+              "Thien Hau Temple"
+            ],
+            "time": "",
+            "city": "Ho Chi Minh City"
+          },
+          {
+            "name": [
+              "Fine Arts Museum"
+            ],
+            "time": "",
+            "city": "Ho Chi Minh City"
+          },
+          {
+            "name": [
+              "Tan Dinh Church"
+            ],
+            "time": "",
+            "city": "Ho Chi Minh City"
+          },
+          {
+            "name": [
+              "A O Show",
+              "Saigon Opera House"
+            ],
+            "time": "20:00",
+            "city": "Ho Chi Minh City"
+          }
+        ]
+      },
+      {
+        "day": 5,
+        "date": "2027-11-05",
+        "places": [
+          {
+            "name": [
+              "Marble Mountains"
+            ],
+            "time": "",
+            "city": "Da Nang"
+          },
+          {
+            "name": [
+              "Japanese Covered Bridge"
+            ],
+            "time": "",
+            "city": "Hoi An"
+          },
+          {
+            "name": [
+              "Tan Ky Old House"
+            ],
+            "time": "",
+            "city": "Hoi An"
+          },
+          {
+            "name": [
+              "Hoi An Night Market"
+            ],
+            "time": "",
+            "city": "Hoi An"
+          }
+        ]
+      },
+      {
+        "day": 6,
+        "date": "2027-11-06",
+        "places": [
+          {
+            "name": [
+              "My Son Sanctuary"
+            ],
+            "time": "06:00",
+            "city": "Hoi An"
+          },
+          {
+            "name": [
+              "Banh Mi Phuong"
+            ],
+            "time": "",
+            "city": "Hoi An"
+          },
+          {
+            "name": [
+              "Phuc Kien Assembly Hall"
+            ],
+            "time": "",
+            "city": "Hoi An"
+          },
+          {
+            "name": [
+              "Reaching Out Tea House"
+            ],
+            "time": "",
+            "city": "Hoi An"
+          },
+          {
+            "name": [
+              "Morning Glory restaurant",
+              "Morning Glory"
+            ],
+            "time": "",
+            "city": "Hoi An"
+          }
+        ]
+      },
+      {
+        "day": 7,
+        "date": "2027-11-07",
+        "places": [
+          {
+            "name": [
+              "Tra Que Vegetable Village"
+            ],
+            "time": "",
+            "city": "Hoi An"
+          },
+          {
+            "name": [
+              "An Bang Beach"
+            ],
+            "time": "",
+            "city": "Hoi An"
+          },
+          {
+            "name": [
+              "Faifo Coffee",
+              "Faifo Coffee rooftop"
+            ],
+            "time": "",
+            "city": "Hoi An"
+          },
+          {
+            "name": [
+              "Hoi An Memories Show"
+            ],
+            "time": "",
+            "city": "Hoi An"
+          },
+          {
+            "name": [
+              "Hoi An Central Market"
+            ],
+            "time": "",
+            "city": "Hoi An"
+          }
+        ]
+      },
+      {
+        "day": 8,
+        "date": "2027-11-08",
+        "places": [
+          {
+            "name": [
+              "Cam Thanh coconut forest",
+              "Cam Thanh coconut forest basket boats"
+            ],
+            "time": "",
+            "city": "Hoi An"
+          },
+          {
+            "name": [
+              "Precious Heritage Museum"
+            ],
+            "time": "",
+            "city": "Hoi An"
+          },
+          {
+            "name": [
+              "Mango Mango"
+            ],
+            "time": "",
+            "city": "Hoi An"
+          },
+          {
+            "name": [
+              "Quan Cong Temple"
+            ],
+            "time": "",
+            "city": "Hoi An"
+          },
+          {
+            "name": [
+              "Cua Dai Beach"
+            ],
+            "time": "",
+            "city": "Hoi An"
+          }
+        ]
+      },
+      {
+        "day": 9,
+        "date": "2027-11-09",
+        "places": [
+          {
+            "name": [
+              "Hai Van Pass"
+            ],
+            "time": "",
+            "city": "Hue"
+          },
+          {
+            "name": [
+              "Lang Co Beach"
+            ],
+            "time": "",
+            "city": "Hue"
+          },
+          {
+            "name": [
+              "Lap An Lagoon"
+            ],
+            "time": "",
+            "city": "Hue"
+          },
+          {
+            "name": [
+              "Tomb of Khai Dinh"
+            ],
+            "time": "",
+            "city": "Hue"
+          },
+          {
+            "name": [
+              "Perfume River",
+              "Perfume River boat ride"
+            ],
+            "time": "",
+            "city": "Hue"
+          },
+          {
+            "name": [
+              "Dong Ba Market"
+            ],
+            "time": "",
+            "city": "Hue"
+          }
+        ]
+      },
+      {
+        "day": 10,
+        "date": "2027-11-10",
+        "places": [
+          {
+            "name": [
+              "Imperial City",
+              "Hue Imperial City"
+            ],
+            "time": "",
+            "city": "Hue"
+          },
+          {
+            "name": [
+              "Thien Mu Pagoda"
+            ],
+            "time": "",
+            "city": "Hue"
+          },
+          {
+            "name": [
+              "Tomb of Tu Duc"
+            ],
+            "time": "",
+            "city": "Hue"
+          },
+          {
+            "name": [
+              "Tomb of Minh Mang"
+            ],
+            "time": "",
+            "city": "Hue"
+          },
+          {
+            "name": [
+              "Thanh Toan Tile Bridge",
+              "Thanh Toan Bridge"
+            ],
+            "time": "",
+            "city": "Hue"
+          },
+          {
+            "name": [
+              "Les Jardins de La Carambole"
+            ],
+            "time": "",
+            "city": "Hue"
+          }
+        ]
+      },
+      {
+        "day": 11,
+        "date": "2027-11-11",
+        "places": [
+          {
+            "name": [
+              "Hoan Kiem Lake"
+            ],
+            "time": "",
+            "city": "Hanoi"
+          },
+          {
+            "name": [
+              "Ngoc Son Temple"
+            ],
+            "time": "",
+            "city": "Hanoi"
+          },
+          {
+            "name": [
+              "Giang Cafe"
+            ],
+            "time": "",
+            "city": "Hanoi"
+          },
+          {
+            "name": [
+              "St. Joseph's Cathedral"
+            ],
+            "time": "",
+            "city": "Hanoi"
+          },
+          {
+            "name": [
+              "Thang Long Water Puppet Theatre"
+            ],
+            "time": "",
+            "city": "Hanoi"
+          },
+          {
+            "name": [
+              "Bun Cha Huong Lien"
+            ],
+            "time": "",
+            "city": "Hanoi"
+          }
+        ]
+      },
+      {
+        "day": 12,
+        "date": "2027-11-12",
+        "places": [
+          {
+            "name": [
+              "Ho Chi Minh Mausoleum"
+            ],
+            "time": "",
+            "city": "Hanoi"
+          },
+          {
+            "name": [
+              "One Pillar Pagoda"
+            ],
+            "time": "",
+            "city": "Hanoi"
+          },
+          {
+            "name": [
+              "Temple of Literature"
+            ],
+            "time": "",
+            "city": "Hanoi"
+          },
+          {
+            "name": [
+              "Vietnam Museum of Ethnology"
+            ],
+            "time": "",
+            "city": "Hanoi"
+          },
+          {
+            "name": [
+              "Tran Quoc Pagoda"
+            ],
+            "time": "",
+            "city": "Hanoi"
+          },
+          {
+            "name": [
+              "Cha Ca Thang Long"
+            ],
+            "time": "",
+            "city": "Hanoi"
+          }
+        ]
+      },
+      {
+        "day": 13,
+        "date": "2027-11-13",
+        "places": [
+          {
+            "name": [
+              "Trang An boat tour",
+              "Trang An"
+            ],
+            "time": "",
+            "city": "Ninh Binh"
+          },
+          {
+            "name": [
+              "Bai Dinh Pagoda"
+            ],
+            "time": "",
+            "city": "Ninh Binh"
+          },
+          {
+            "name": [
+              "Mua Cave viewpoint",
+              "Mua Cave"
+            ],
+            "time": "",
+            "city": "Ninh Binh"
+          },
+          {
+            "name": [
+              "Hoa Lu Ancient Capital",
+              "Hoa Lu"
+            ],
+            "time": "",
+            "city": "Ninh Binh"
+          },
+          {
+            "name": [
+              "Bich Dong Pagoda"
+            ],
+            "time": "",
+            "city": "Ninh Binh"
+          }
+        ]
+      },
+      {
+        "day": 14,
+        "date": "2027-11-14",
+        "places": [
+          {
+            "name": [
+              "Long Bien Bridge"
+            ],
+            "time": "",
+            "city": "Hanoi"
+          },
+          {
+            "name": [
+              "Dong Xuan Market"
+            ],
+            "time": "",
+            "city": "Hanoi"
+          },
+          {
+            "name": [
+              "Hoa Lo Prison"
+            ],
+            "time": "",
+            "city": "Hanoi"
+          },
+          {
+            "name": [
+              "Vietnamese Women's Museum"
+            ],
+            "time": "",
+            "city": "Hanoi"
+          },
+          {
+            "name": [
+              "Train Street"
+            ],
+            "time": "",
+            "city": "Hanoi"
+          },
+          {
+            "name": [
+              "Hanoi Opera House"
+            ],
+            "time": "",
+            "city": "Hanoi"
+          },
+          {
+            "name": [
+              "Dinh Cafe"
+            ],
+            "time": "",
+            "city": "Hanoi"
+          }
+        ]
+      }
+    ],
+    "undated": [
+      {
+        "name": [
+          "Sapa terraces",
+          "Sapa"
+        ],
+        "city": "Sapa"
+      },
+      {
+        "name": [
+          "Phong Nha Cave"
+        ],
+        "city": "Phong Nha"
+      },
+      {
+        "name": [
+          "Cham Museum",
+          "Museum of Cham Sculpture"
+        ],
+        "city": "Da Nang"
+      },
+      {
+        "name": [
+          "Bat Trang pottery village",
+          "Bat Trang"
+        ],
+        "city": "Hanoi"
+      }
+    ],
+    "allowed": [
+      "Ninh Binh"
+    ],
+    "mustNotBeStays": []
+  }
+}

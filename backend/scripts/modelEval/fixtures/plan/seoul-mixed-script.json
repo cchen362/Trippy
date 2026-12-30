@@ -1,0 +1,179 @@
+{
+  "id": "seoul-mixed-script",
+  "description": "English with Korean names, a hotel with both dates, a few times",
+  "tags": [
+    "mixed-script",
+    "hotel-stay"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/seoul-mixed-script.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-06-08",
+      "endDate": "2027-06-11",
+      "dayCount": 4,
+      "destinations": [
+        {
+          "city": [
+            "Seoul",
+            "서울"
+          ],
+          "countryCode": "KR"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "hotel",
+        "name": [
+          "L'Escape Hotel",
+          "레스케이프 호텔"
+        ],
+        "startDate": "2027-06-08",
+        "endDate": "2027-06-11",
+        "startDay": 1,
+        "endDay": 4,
+        "confirmationRef": null,
+        "assumed": false,
+        "stayCase": true
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-06-08",
+        "places": [
+          {
+            "name": [
+              "Namdaemun Market",
+              "남대문시장"
+            ],
+            "time": "",
+            "city": "Seoul"
+          },
+          {
+            "name": [
+              "N Seoul Tower",
+              "N서울타워"
+            ],
+            "time": "18:00",
+            "city": "Seoul"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-06-09",
+        "places": [
+          {
+            "name": [
+              "Gyeongbokgung Palace",
+              "경복궁",
+              "Gyeongbokgung"
+            ],
+            "time": "09:00",
+            "city": "Seoul"
+          },
+          {
+            "name": [
+              "Bukchon Hanok Village",
+              "북촌한옥마을"
+            ],
+            "time": "",
+            "city": "Seoul"
+          },
+          {
+            "name": [
+              "Tosokchon Samgyetang",
+              "토속촌삼계탕"
+            ],
+            "time": "",
+            "city": "Seoul"
+          },
+          {
+            "name": [
+              "익선동 한옥거리",
+              "Ikseon-dong Hanok Street",
+              "Ikseon-dong"
+            ],
+            "time": "",
+            "city": "Seoul"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-06-10",
+        "places": [
+          {
+            "name": [
+              "Seoul Forest",
+              "서울숲"
+            ],
+            "time": "",
+            "city": "Seoul"
+          },
+          {
+            "name": [
+              "대림창고",
+              "Daelim Changgo"
+            ],
+            "time": "",
+            "city": "Seoul"
+          },
+          {
+            "name": [
+              "Leeum Museum of Art",
+              "리움미술관",
+              "Leeum"
+            ],
+            "time": "14:30",
+            "city": "Seoul"
+          },
+          {
+            "name": [
+              "광장시장",
+              "Gwangjang Market"
+            ],
+            "time": "",
+            "city": "Seoul"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-06-11",
+        "places": [
+          {
+            "name": [
+              "국립중앙박물관",
+              "National Museum of Korea"
+            ],
+            "time": "",
+            "city": "Seoul"
+          },
+          {
+            "name": [
+              "Myeongdong Kyoja",
+              "명동교자"
+            ],
+            "time": "",
+            "city": "Seoul"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [
+      "Seongsu-dong",
+      "성수동"
+    ],
+    "mustNotBeStays": []
+  }
+}

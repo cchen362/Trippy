@@ -1,0 +1,134 @@
+{
+  "id": "messy-options",
+  "description": "Assistant prose with either/or, a rain swap, skip-if-tired and background mentions",
+  "tags": [
+    "messy",
+    "chatty",
+    "options",
+    "no-bookings"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/messy-options.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-06-18",
+      "endDate": "2027-06-20",
+      "dayCount": 3,
+      "destinations": [
+        {
+          "city": [
+            "Copenhagen"
+          ],
+          "countryCode": "DK"
+        }
+      ]
+    },
+    "bookings": [],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-06-18",
+        "places": [
+          {
+            "name": [
+              "Nyhavn"
+            ],
+            "time": "",
+            "city": "Copenhagen"
+          },
+          {
+            "name": [
+              "Amalienborg Palace",
+              "Amalienborg"
+            ],
+            "time": "",
+            "city": "Copenhagen"
+          },
+          {
+            "name": [
+              "Tivoli Gardens",
+              "Tivoli"
+            ],
+            "time": "",
+            "city": "Copenhagen"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-06-19",
+        "places": [
+          {
+            "name": [
+              "Round Tower",
+              "Rundetårn"
+            ],
+            "time": "",
+            "city": "Copenhagen"
+          },
+          {
+            "name": [
+              "Torvehallerne"
+            ],
+            "time": "",
+            "city": "Copenhagen"
+          },
+          {
+            "name": [
+              "Restaurant Schønnemann",
+              "Schønnemann"
+            ],
+            "time": "",
+            "city": "Copenhagen"
+          },
+          {
+            "name": [
+              "King's Garden",
+              "Kongens Have"
+            ],
+            "time": "",
+            "city": "Copenhagen"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-06-20",
+        "places": [
+          {
+            "name": [
+              "Christiania",
+              "Freetown Christiania"
+            ],
+            "time": "",
+            "city": "Copenhagen"
+          },
+          {
+            "name": [
+              "Church of Our Saviour",
+              "Vor Frelsers Kirke"
+            ],
+            "time": "",
+            "city": "Copenhagen"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [
+      "Rosenborg Castle",
+      "SMK",
+      "Statens Museum for Kunst",
+      "Designmuseum Danmark",
+      "Reffen",
+      "La Banchina"
+    ],
+    "mustNotBeStays": []
+  }
+}

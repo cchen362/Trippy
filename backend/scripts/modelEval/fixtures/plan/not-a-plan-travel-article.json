@@ -1,0 +1,23 @@
+{
+  "id": "not-a-plan-travel-article",
+  "description": "An airline sale newsletter naming cities and dates",
+  "tags": [
+    "not-plan"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/not-a-plan-travel-article.txt"
+    }
+  ],
+  "expected": {
+    "kind": "not_plan",
+    "trip": null,
+    "bookings": [],
+    "days": [],
+    "undated": [],
+    "allowed": [],
+    "mustNotBeStays": []
+  }
+}

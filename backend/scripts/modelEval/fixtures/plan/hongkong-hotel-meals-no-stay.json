@@ -1,0 +1,170 @@
+{
+  "id": "hongkong-hotel-meals-no-stay",
+  "description": "Sleeping at a friend's flat: hotels visited for tea, dinner and a bar are not stays",
+  "tags": [
+    "hotel-meal",
+    "no-bookings"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/hongkong-hotel-meals-no-stay.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-11-19",
+      "endDate": "2027-11-21",
+      "dayCount": 3,
+      "destinations": [
+        {
+          "city": [
+            "Hong Kong",
+            "香港"
+          ],
+          "countryCode": "HK"
+        }
+      ]
+    },
+    "bookings": [],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-11-19",
+        "places": [
+          {
+            "name": [
+              "Victoria Peak",
+              "The Peak"
+            ],
+            "time": "",
+            "city": "Hong Kong"
+          },
+          {
+            "name": [
+              "Man Mo Temple"
+            ],
+            "time": "",
+            "city": "Hong Kong"
+          },
+          {
+            "name": [
+              "PMQ"
+            ],
+            "time": "",
+            "city": "Hong Kong"
+          },
+          {
+            "name": [
+              "Man Wah",
+              "Man Wah at Mandarin Oriental"
+            ],
+            "time": "",
+            "city": "Hong Kong"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-11-20",
+        "places": [
+          {
+            "name": [
+              "Tim Ho Wan"
+            ],
+            "time": "",
+            "city": "Hong Kong"
+          },
+          {
+            "name": [
+              "Chi Lin Nunnery"
+            ],
+            "time": "",
+            "city": "Hong Kong"
+          },
+          {
+            "name": [
+              "Nan Lian Garden"
+            ],
+            "time": "",
+            "city": "Hong Kong"
+          },
+          {
+            "name": [
+              "The Peninsula",
+              "The Peninsula Hong Kong"
+            ],
+            "time": "15:00",
+            "city": "Hong Kong"
+          },
+          {
+            "name": [
+              "Ozone",
+              "Ozone at The Ritz-Carlton"
+            ],
+            "time": "",
+            "city": "Hong Kong"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-11-21",
+        "places": [
+          {
+            "name": [
+              "Ngong Ping 360",
+              "Ngong Ping 360 cable car"
+            ],
+            "time": "",
+            "city": "Hong Kong"
+          },
+          {
+            "name": [
+              "Big Buddha",
+              "Tian Tan Buddha"
+            ],
+            "time": "",
+            "city": "Hong Kong"
+          },
+          {
+            "name": [
+              "Po Lin Monastery"
+            ],
+            "time": "",
+            "city": "Hong Kong"
+          },
+          {
+            "name": [
+              "Tai O fishing village",
+              "Tai O"
+            ],
+            "time": "",
+            "city": "Hong Kong"
+          },
+          {
+            "name": [
+              "Temple Street Night Market"
+            ],
+            "time": "",
+            "city": "Hong Kong"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [
+      "Peak Tram",
+      "Star Ferry",
+      "Sham Shui Po",
+      "Central"
+    ],
+    "mustNotBeStays": [
+      "The Peninsula",
+      "Mandarin Oriental",
+      "The Ritz-Carlton"
+    ]
+  }
+}
