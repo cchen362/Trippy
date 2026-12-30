@@ -139,7 +139,7 @@ The preview states each change as *field: new (was old)*. Apply calls `updateBoo
 None open. Q-45-1 became D-45-7 (yes). Q-45-2 became D-45-8 (the owner asked for more than the recommendation: not a refusal that names the days, but one draft that settles the stops). Q-45-3 became D-45-9.
 
 **Carried to Plan 46's spike, not decided here**
-- What each app requires to connect today, measured against the real apps. **Try the Claude app with a token first (F-45-35):** it may need no sign-in at all.
+- What each app requires to connect today, measured against the real apps. **The Claude app needs no sign-in (F-45-35, tried 2026-12-31):** it connects with a token. ChatGPT's apps are still to be measured.
 - How a signed-in caller owns a draft and an upload ticket (F-45-22).
 - How a chat app with no shell sends a document (F-45-23).
 - Whether a chat app reads the second text block or the structured result (D-29-1).
@@ -234,7 +234,7 @@ None open. Q-45-1 became D-45-7 (yes). Q-45-2 became D-45-8 (the owner asked for
 - **Codex keeps its own approval setting.** With it untouched, Codex reads trips without asking and holds every write for a yes, because of W3's `annotations`. Plan 28's Appendix B sets `approve`, which was for tests; the guide warns against it.
 - **F-45-34, fixed here.** `createdAt`, `lastUsedAt` and `revokedAt` were sent as UTC with no zone, so the panel read them as local time: a token used a minute ago said "8h ago" east of UTC. `toRecord` now sends them with `Z`.
 - **"Copied" is only said when something was copied.** Without clipboard access the old panel said it anyway, on the one screen where a token cannot be seen twice.
-- **F-45-35, for Plan 46.** Anthropic's documentation (read 2026-12-31) says a custom connector in the Claude app can send a fixed `authorization` header, on every plan. If that holds against Trippy, Claude needs a new entry on this screen and no sign-in. Not tried: it needs the public host and the owner's account. ChatGPT's own apps were not found to have an equivalent.
+- **F-45-35, for Plan 46.** Anthropic's documentation (read 2026-12-31) says a custom connector in the Claude app can send a fixed `authorization` header, on every plan. If that holds against Trippy, Claude needs a new entry on this screen and no sign-in. **Tried 2026-12-31 and it works:** the owner added Trippy as a custom connector with a read-only token, and the Claude app read the trips from production with it. The same connector then appeared in a running Claude Code desktop session and answered there. Not tried: a token that can change trips, and how the Claude app asks before a write. ChatGPT's own apps were not found to have an equivalent.
 
 ### W5 — Deploy and the owner's pass
 
