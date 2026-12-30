@@ -69,7 +69,8 @@ describe('034_mcp_drafts', () => {
     const db = getDb();
     const columns = db.prepare('PRAGMA table_info(mcp_drafts)').all().map((c) => c.name);
     expect(columns).toEqual([
-      'id', 'user_id', 'token_id', 'idempotency_key', 'kind', 'target_json',
+      // request_digest came with 045 (F-45-36), which rebuilt the table again.
+      'id', 'user_id', 'token_id', 'idempotency_key', 'request_digest', 'kind', 'target_json',
       'bookings_json', 'issues_json', 'planned_effects_json', 'source_json',
       'trip_id', 'booking_fingerprint', 'status', 'status_reason', 'result_json',
       'created_at', 'expires_at', 'applied_at',

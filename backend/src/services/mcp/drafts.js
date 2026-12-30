@@ -74,33 +74,52 @@ function sweepIfExpired(row) {
   return row;
 }
 
-export function createDraft({ userId, tokenId, idempotencyKey, kind = 'booking', target, bookings, issues, plannedEffects, source, tripId, fingerprint, operations = null }) {
+// A null or absent field says the same thing to every tool (D-29-3), and the order of an object's fields says nothing.
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value === null || typeof value !== 'object') return value;
+  return Object.fromEntries(Object.keys(value).sort().filter((key) => value[key] != null).map((key) => [key, canonical(value[key])]));
+}
+
+export function requestDigest(request) {
+  return createHash('sha256').update(JSON.stringify(canonical(request))).digest('hex');
+}
+
+// D-45-10 (F-45-36): an idempotencyKey names one request of one token. A client retrying a call whose answer was lost gets its
+// own draft back; the key used for anything else throws, because answering with the old draft would show one thing
+// and apply another. Every prepare tool asks this before it does any work.
+export function findRepeatedRequest({ tokenId, idempotencyKey, kind, digest }) {
+  const row = getDb().prepare('SELECT * FROM mcp_drafts WHERE token_id = ? AND idempotency_key = ?').get(tokenId, idempotencyKey);
+  if (!row) return null;
+  if (row.kind === kind && row.request_digest !== null && row.request_digest === digest) return draftToJson(sweepIfExpired(row));
+  const message = row.kind === kind
+    ? 'The idempotencyKey was already used for a different request, so nothing was prepared.'
+    : `The idempotencyKey was already used for ${row.kind === 'itinerary' ? 'an' : 'a'} ${row.kind} draft, so nothing was prepared.`;
+  throw Object.assign(new Error(message), { code: 'idempotency_key_in_use', status: 409 });
+}
+
+export function createDraft({ userId, tokenId, idempotencyKey, digest = null, kind = 'booking', target, bookings, issues, plannedEffects, source, tripId, fingerprint, operations = null }) {
   const db = getDb();
 
-  // UNIQUE(user_id, idempotency_key): an MCP client retrying the same prepare_draft
-  // call (e.g. after a dropped response) must see the original draft, never a
-  // second row — this lookup-before-insert is what makes prepare_draft idempotent.
-  const existing = sweepIfExpired(
-    db.prepare('SELECT * FROM mcp_drafts WHERE user_id = ? AND idempotency_key = ?').get(userId, idempotencyKey),
-  );
-  if (existing) {
-    return { ...draftToJson(existing), reused: true };
-  }
+  // Asked again here: the same call can arrive twice while the first is still being prepared.
+  const existing = findRepeatedRequest({ tokenId, idempotencyKey, kind, digest });
+  if (existing) return { ...existing, reused: true };
 
   const now = new Date();
   const expiresAt = new Date(now.getTime() + DRAFT_TTL_MS).toISOString();
 
   const row = db.prepare(`
     INSERT INTO mcp_drafts (
-      user_id, token_id, idempotency_key, kind, target_json, bookings_json, issues_json,
+      user_id, token_id, idempotency_key, request_digest, kind, target_json, bookings_json, issues_json,
       planned_effects_json, source_json, trip_id, booking_fingerprint, status, created_at, expires_at, operations_json
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?, ?)
     RETURNING *
   `).get(
     userId,
     tokenId,
     idempotencyKey,
+    digest,
     kind,
     JSON.stringify(target),
     JSON.stringify(bookings),
@@ -126,9 +145,8 @@ export function getDraftForUser(userId, draftId) {
   return draftToJson(sweepIfExpired(row));
 }
 
-export function findDraftByIdempotencyKey(userId, idempotencyKey) {
-  const db = getDb();
-  const row = db.prepare('SELECT * FROM mcp_drafts WHERE user_id = ? AND idempotency_key = ?').get(userId, idempotencyKey);
+export function findDraftByIdempotencyKey(tokenId, idempotencyKey) {
+  const row = getDb().prepare('SELECT * FROM mcp_drafts WHERE token_id = ? AND idempotency_key = ?').get(tokenId, idempotencyKey);
   if (!row) return null;
   return draftToJson(sweepIfExpired(row));
 }

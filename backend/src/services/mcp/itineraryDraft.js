@@ -19,10 +19,10 @@ import {
   validateOperations,
   writeOperations,
 } from '../itineraryOps.js';
-import { createDraft, findDraftByIdempotencyKey, markDraftStatus } from './drafts.js';
+import { createDraft, findRepeatedRequest, markDraftStatus, requestDigest } from './drafts.js';
 import { clockInWords, dayInWords, listInWords, sharedYear } from '../../utils/dateWords.js';
 import { summarizeIssues } from './validate.js';
-import { describeClosedDraft, plural, quote, sentences } from './words.js';
+import { describeClosedDraft, describeRepeat, plural, quote, sentences } from './words.js';
 
 function coded(message, code, status, extra = {}) {
   return Object.assign(new Error(message), { code, status, ...extra });
@@ -187,26 +187,12 @@ function previewFromDraft(draft, { reused }) {
     counts: effects.counts,
     issues: draft.issues,
     applyAllowed: effects.applyAllowed,
-    summary: effects.summary,
+    summary: reused ? describeRepeat(draft, effects.summary) : effects.summary,
     ...(reused ? { reused: true } : {}),
   };
 }
 
 export async function prepareItineraryDraft({ userId, tokenId, idempotencyKey, tripId, operations, signal, report = async () => {} }) {
-  // The idempotency lookup comes first: a retried call must see the original preview without any
-  // lookup running again (the pin check is the slow, provider-bound part).
-  const existing = findDraftByIdempotencyKey(userId, idempotencyKey);
-  if (existing) {
-    if (existing.kind !== 'itinerary') {
-      throw coded(
-        `The idempotencyKey belongs to an existing ${existing.kind} draft, not an itinerary draft.`,
-        'idempotency_key_in_use',
-        409,
-      );
-    }
-    return previewFromDraft(existing, { reused: true });
-  }
-
   let trip;
   try {
     trip = assertTripAccess(userId, tripId);
@@ -214,6 +200,12 @@ export async function prepareItineraryDraft({ userId, tokenId, idempotencyKey, t
     if (error.status === 404) throw coded('Trip not found.', 'not_found', 404);
     throw error;
   }
+
+  // Before any other work: a retried call must see the original preview without any lookup running
+  // again (the pin check is the slow, provider-bound part).
+  const digest = requestDigest({ tripId, operations });
+  const existing = findRepeatedRequest({ tokenId, idempotencyKey, kind: 'itinerary', digest });
+  if (existing) return previewFromDraft(existing, { reused: true });
 
   const { sanitizedOperations, validation } = judgeOperations(translateFlexibleTime(stripNullOptionals(operations)), tripId, MCP_RULES);
   const blockers = blockerIssues(validation);
@@ -288,6 +280,7 @@ export async function prepareItineraryDraft({ userId, tokenId, idempotencyKey, t
     userId,
     tokenId,
     idempotencyKey,
+    digest,
     kind: 'itinerary',
     target: { tripId },
     bookings: [],

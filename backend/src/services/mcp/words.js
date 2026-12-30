@@ -146,6 +146,13 @@ export function describeClosedDraft({ status, statusReason }) {
   return sentences([`This draft could not be applied${statusReason ? `: ${statusReason}` : ''}`]);
 }
 
+// Put in front of the preview a repeated prepare call gets back, when that draft is no longer waiting: the preview alone reads as if it were.
+export function describeRepeat(draft, summary) {
+  if (draft.status === 'pending') return summary;
+  const state = draft.status === 'applied' ? 'This draft was already applied, and nothing was written again.' : describeClosedDraft(draft);
+  return `${state} What it asked for: ${summary}`;
+}
+
 export function describeTimeLeft(expiresAt, now = Date.now()) {
   const minutes = Math.floor((Date.parse(expiresAt) - now) / 60_000);
   return minutes < 1 ? 'less than a minute' : plural(minutes, 'minute');

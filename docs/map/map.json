@@ -201,7 +201,7 @@
     "preview": { "name": "Preview", "zone": "app", "at": [800, 735], "label": "s",
       "blurb": "Checks what the assistant sent and says in plain words what would change: new and changed bookings, the trip's own dates and places, or a day's stops. It is kept for 30 minutes and changes nothing by itself.",
       "files": ["backend/src/services/mcp/drafts.js", "backend/src/services/mcp/itineraryDraft.js", "backend/src/services/mcp/prepareDelete.js", "backend/src/services/mcp/validate.js", "backend/src/services/mcp/bookingRules.js", "backend/src/services/mcp/bookingChange.js", "backend/src/services/mcp/tripChange.js", "backend/src/services/mcp/words.js", "backend/src/utils/dateWords.js"],
-      "checks": ["backend/tests/mcpDrafts.test.js", "backend/tests/mcpSentences.test.js", "backend/tests/dateWords.test.js", "backend/tests/mcpItineraryDraft.test.js", "backend/tests/mcpBookingDetails.test.js", "backend/tests/mcpBookingChange.test.js", "backend/tests/mcpTripChange.test.js", "backend/tests/helpers/mcpHarness.js"] },
+      "checks": ["backend/tests/mcpDrafts.test.js", "backend/tests/mcpSentences.test.js", "backend/tests/dateWords.test.js", "backend/tests/mcpItineraryDraft.test.js", "backend/tests/mcpBookingDetails.test.js", "backend/tests/mcpBookingChange.test.js", "backend/tests/mcpTripChange.test.js", "backend/tests/mcpReusedKey.test.js", "backend/tests/helpers/mcpHarness.js"] },
     "apply": { "name": "Apply", "zone": "app", "at": [960, 735], "label": "s",
       "blurb": "Carries out a confirmed preview, all of it or none of it. It refuses when the trip changed in between.",
       "files": ["backend/src/services/mcp/apply.js"] },

@@ -253,7 +253,8 @@ describe('a repeated prepare call', () => {
     const first = await h.prepare(args);
     await h.apply(first.draftId);
     const second = await h.prepare(args);
-    expect(second).toEqual({ ...first, draftStatus: 'applied', reused: true });
+    const summary = `This draft was already applied, and nothing was written again. What it asked for: ${first.summary}`;
+    expect(second).toEqual({ ...first, draftStatus: 'applied', reused: true, summary });
     expect(draftCount()).toBe(1);
 
     await h.call('prepare_delete', { idempotencyKey: 'delete-key', bookingId: booking.id });

@@ -5,7 +5,7 @@ import { fromJsonSchema } from '@modelcontextprotocol/server';
 import { AjvJsonSchemaValidator } from '@modelcontextprotocol/server/validators/ajv';
 import { assertTripAccess, getTripDetail, listTripsForUser } from '../trips.js';
 import { SOURCE_KINDS, validateBookingDraft, summarizeDraft, summarizeDroppedStops, summarizeIssues } from './validate.js';
-import { bookingName, describeChange, describeClosedDraft, describeTimeLeft, documentReason, plural, quote, sentences } from './words.js';
+import { bookingName, describeChange, describeClosedDraft, describeRepeat, describeTimeLeft, documentReason, plural, quote, sentences } from './words.js';
 import { dayInWords, dayRangeInWords, daysInWords, listInWords, sharedYear } from '../../utils/dateWords.js';
 import { DROPPED_STOP_ACTIONS } from './tripChange.js';
 import { BOOKING_TYPES } from '../importer.js';
@@ -15,7 +15,7 @@ import { MEDIA_TYPE_WHITELIST } from '../attachments.js';
 import { resolveAirlineName } from '../airlines.js';
 import { countBookingDocuments } from '../documents.js';
 import { BOOKING_DETAILS, DETAIL_KEYS_BY_TYPE, namedDetailsOf } from '../bookingDetails.js';
-import { createDraft, getDraftForUser, findDraftByIdempotencyKey, computeDraftFingerprint } from './drafts.js';
+import { createDraft, getDraftForUser, findDraftByIdempotencyKey, findRepeatedRequest, computeDraftFingerprint, requestDigest } from './drafts.js';
 import { applyDraft } from './apply.js';
 import { savedSection, describeSaved, costsSection, describeCosts, conditionsSection, describeConditions } from './tripSections.js';
 import { prepareItineraryDraft } from './itineraryDraft.js';
@@ -190,6 +190,16 @@ function errorResult(text, structuredContent) {
   return toolResult({ text, structuredContent, isError: true });
 }
 
+// F-45-36 (Plan 45): findRepeatedRequest throws for a key that already names another request.
+const refusingReusedKey = (handler) => async (args) => {
+  try {
+    return await handler(args);
+  } catch (error) {
+    if (error.code === 'idempotency_key_in_use') return errorResult(error.message, { error: error.code });
+    throw error;
+  }
+};
+
 // limitDeferringValidator leaves the published maxLength to the handler, so every prepare tool reads its key here.
 const IDEMPOTENCY_KEY_MAX = 200;
 function idempotencyKeyError(idempotencyKey) {
@@ -246,7 +256,8 @@ function presentSourceDocument(stored, publicUrl) {
 function presentBookingDraft(draft, { tripRow, reused }) {
   // An applied draft has already renamed the trip; its preview still reads as it did.
   const titleChange = draft.plannedEffects.find((effect) => effect.trip)?.trip.changes.find((change) => change.field === 'title');
-  const summary = summarizeDraft({ ...draft, tripTitle: titleChange?.from ?? tripRow?.title, tripRow });
+  const preview = summarizeDraft({ ...draft, tripTitle: titleChange?.from ?? tripRow?.title, tripRow });
+  const summary = reused ? describeRepeat(draft, preview) : preview;
   return {
     draftId: draft.id,
     expiresAt: draft.expiresAt,
@@ -262,6 +273,36 @@ function presentBookingDraft(draft, { tripRow, reused }) {
     applyAllowed: draft.issues.every((issue) => issue.severity !== 'blocker'),
     summary,
     ...(reused ? { reused: true } : {}),
+  };
+}
+
+// A delete draft's preview, read from the draft row alone, so what it names is what applying it deletes (F-45-36).
+function presentDeleteDraft(draft) {
+  const { bookings, openRepaymentsAggregate, summary: preview } = draft.plannedEffects;
+  // D-39-19: a one-booking draft keeps the single-booking fields (booking, linkedStop, linkedExpenses)
+  // that clients sent before the list existed; every draft carries `bookings`, one entry per booking.
+  const single = bookings.length === 1 ? bookings[0] : null;
+  return {
+    draftId: draft.id,
+    expiresAt: draft.expiresAt,
+    draftStatus: draft.status,
+    kind: 'delete',
+    tripId: draft.tripId,
+    bookings,
+    ...(single ? {
+      booking: {
+        id: single.id, type: single.type, title: single.title,
+        confirmationRef: single.confirmationRef, startDatetime: single.startDatetime, url: single.url,
+      },
+      linkedStop: single.linkedStops[0] ?? null,
+      linkedExpenses: single.linkedExpenses,
+      documents: single.documents,
+    } : {}),
+    openRepaymentsAggregate,
+    issues: draft.issues,
+    applyAllowed: draft.issues.length === 0,
+    summary: draft.reused ? describeRepeat(draft, preview) : preview,
+    ...(draft.reused ? { reused: true } : {}),
   };
 }
 
@@ -671,7 +712,7 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
         properties: {
           idempotencyKey: {
             type: 'string', minLength: 1, maxLength: IDEMPOTENCY_KEY_MAX,
-            description: 'A client-generated key. Calling prepare_draft again with the same key returns the original draft rather than creating a second one.',
+            description: 'A client-generated key for this one request. Calling prepare_draft again with the same key and the same input returns the original draft; the same key with other input is refused.',
           },
           target: {
             type: 'object',
@@ -749,7 +790,7 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
         required: ['idempotencyKey', 'target'],
       }), limitDeferringValidator),
     },
-    async (args) => {
+    refusingReusedKey(async (args) => {
       const scopeError = requireScope(scopes, 'trips:write');
       if (scopeError) return scopeError;
 
@@ -758,10 +799,8 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
       if (keyError) return keyError;
 
       // The lookup comes first: a retried call sees the original preview, whatever the trip holds by now.
-      const existing = findDraftByIdempotencyKey(userId, idempotencyKey);
-      if (existing && existing.kind !== 'booking') {
-        return errorResult(`The idempotencyKey belongs to an existing ${existing.kind} draft, not a booking draft.`, { error: 'idempotency_key_in_use' });
-      }
+      const digest = requestDigest({ target: args?.target, bookings: args?.bookings, source: args?.source });
+      const existing = findRepeatedRequest({ tokenId, idempotencyKey, kind: 'booking', digest });
       if (existing) {
         let tripRow = null;
         try {
@@ -810,6 +849,7 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
         userId,
         tokenId,
         idempotencyKey,
+        digest,
         target: validation.target,
         bookings: validation.bookings,
         issues: validation.issues,
@@ -820,7 +860,7 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
       });
       const preview = presentBookingDraft(draft, { tripRow: validation.tripRow, reused: draft.reused });
       return toolResult({ text: preview.summary, structuredContent: preview });
-    },
+    }),
   );
 
   // Plan 39 W2 (D-39-2): one previewed, all-or-nothing batch of stop changes. The limits in the schema
@@ -864,7 +904,7 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
         properties: {
           idempotencyKey: {
             type: 'string', minLength: 1, maxLength: IDEMPOTENCY_KEY_MAX,
-            description: 'A client-generated key. Calling prepare_itinerary_draft again with the same key returns the original draft rather than creating a second one.',
+            description: 'A client-generated key for this one request. Calling prepare_itinerary_draft again with the same key and the same input returns the original draft; the same key with other input is refused.',
           },
           tripId: { type: 'string', description: 'The trip id.' },
           operations: {
@@ -1053,7 +1093,7 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
 
       const draft = draftId
         ? getDraftForUser(userId, draftId)
-        : findDraftByIdempotencyKey(userId, idempotencyKey);
+        : findDraftByIdempotencyKey(tokenId, idempotencyKey);
       if (!draft) return draftNotFoundResult();
 
       if (draft.status === 'pending') {
@@ -1176,7 +1216,7 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
         properties: {
           idempotencyKey: {
             type: 'string', minLength: 1, maxLength: IDEMPOTENCY_KEY_MAX,
-            description: 'A client-generated key. Calling prepare_delete again with the same key returns the original draft rather than creating a second one.',
+            description: 'A client-generated key for this one request. Calling prepare_delete again with the same key and the same input returns the original draft; the same key with other input is refused.',
           },
           bookingId: { type: 'string', description: 'One booking to delete. Send this or bookingIds, not both.' },
           bookingIds: {
@@ -1195,13 +1235,26 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
         required: ['idempotencyKey'],
       }), limitDeferringValidator),
     },
-    async (args) => {
+    refusingReusedKey(async (args) => {
       const scopeError = requireScope(scopes, 'trips:write');
       if (scopeError) return scopeError;
 
       const idempotencyKey = args?.idempotencyKey;
       const keyError = idempotencyKeyError(idempotencyKey);
       if (keyError) return keyError;
+
+      const digest = requestDigest({ bookingId: args?.bookingId, bookingIds: args?.bookingIds, deleteExpenseIds: args?.deleteExpenseIds });
+      const existing = findRepeatedRequest({ tokenId, idempotencyKey, kind: 'delete', digest });
+      if (existing) {
+        try {
+          assertTripAccess(userId, existing.tripId);
+        } catch (error) {
+          if (error.status === 404) return bookingNotFoundResult();
+          throw error;
+        }
+        const preview = presentDeleteDraft({ ...existing, reused: true });
+        return toolResult({ text: preview.summary, structuredContent: preview });
+      }
 
       let validation;
       try {
@@ -1235,45 +1288,19 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
         userId,
         tokenId,
         idempotencyKey,
+        digest,
         kind: 'delete',
         target: { tripId, bookingIds: validation.bookings.map((entry) => entry.booking.id), deleteExpenseIds: validation.deleteExpenseIds },
         bookings: validation.bookings.map((entry) => entry.booking),
         issues: validation.issues,
-        plannedEffects: { bookings: previewBookings },
+        plannedEffects: { bookings: previewBookings, openRepaymentsAggregate: validation.openRepaymentsAggregate, summary: summarizeDelete(validation) },
         source: { kind: 'manual' },
         tripId,
         fingerprint,
       });
 
-      const summary = summarizeDelete(validation);
-      // D-39-19: a one-booking draft keeps the single-booking fields (booking, linkedStop, linkedExpenses)
-      // that clients sent before the list existed; every draft carries `bookings`, one entry per booking.
-      const single = previewBookings.length === 1 ? previewBookings[0] : null;
-
-      return toolResult({
-        text: summary,
-        structuredContent: {
-          draftId: draft.id,
-          expiresAt: draft.expiresAt,
-          draftStatus: draft.status,
-          kind: 'delete',
-          tripId,
-          bookings: previewBookings,
-          ...(single ? {
-            booking: {
-              id: single.id, type: single.type, title: single.title,
-              confirmationRef: single.confirmationRef, startDatetime: single.startDatetime, url: single.url,
-            },
-            linkedStop: single.linkedStops[0] ?? null,
-            linkedExpenses: single.linkedExpenses,
-            documents: single.documents,
-          } : {}),
-          openRepaymentsAggregate: validation.openRepaymentsAggregate,
-          issues: validation.issues,
-          applyAllowed: validation.applyAllowed,
-          summary,
-        },
-      });
-    },
+      const preview = presentDeleteDraft(draft);
+      return toolResult({ text: preview.summary, structuredContent: preview });
+    }),
   );
 }
