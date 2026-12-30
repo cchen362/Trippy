@@ -7,7 +7,7 @@
 **Scope in one sentence:** an assistant can change a booking and a trip instead of deleting and re-adding, can see what the traveller saved and spent, reads previews a person can read, and a new client can be connected from the token screen without opening a plan document.
 
 **Not in scope.**
-- Sign-in for Claude.ai, Claude Desktop and ChatGPT (OAuth). It is Plan 46 (D-45-9). This plan builds nothing of it and is held to the foundation rules in §2 so Plan 46 has nothing to redo.
+- Sign-in for Claude.ai, Claude Desktop and ChatGPT (OAuth). It was to be Plan 46 (D-45-9), **shelved by the owner 2026-12-31** (`docs/DECISIONS.md`, Plan 45 section). This plan builds nothing of it and is held to the foundation rules in §2 so Plan 46 has nothing to redo.
 - Changing how the app itself shortens a trip. The app still asks for a day's stops to be removed first; the MCP path gives the same rule a way to be satisfied in one step (D-45-8).
 - Writing costs over MCP (adding an expense, marking a repayment settled). Costs are read here and changed in the app.
 - Saving or un-saving a place over MCP. Saves are read here and made in the app.
@@ -138,7 +138,7 @@ The preview states each change as *field: new (was old)*. Apply calls `updateBoo
 
 None open. Q-45-1 became D-45-7 (yes). Q-45-2 became D-45-8 (the owner asked for more than the recommendation: not a refusal that names the days, but one draft that settles the stops). Q-45-3 became D-45-9.
 
-**Carried to Plan 46's spike, not decided here**
+**Carried to Plan 46's spike, not decided here.** Plan 46 was shelved 2026-12-31; what its scoping found on each point is in `docs/DECISIONS.md` (Plan 45 section).
 - What each app requires to connect today, measured against the real apps. **The Claude app needs no sign-in (F-45-35, tried 2026-12-31):** it connects with a token. ChatGPT's apps are still to be measured.
 - How a signed-in caller owns a draft and an upload ticket (F-45-22). Since D-45-10 `token_id` also decides whose `idempotencyKey` it is, so a signed-in caller needs an identity that stays the same when its access token is renewed.
 - How a chat app with no shell sends a document (F-45-23).
@@ -247,7 +247,7 @@ None open. Q-45-1 became D-45-7 (yes). Q-45-2 became D-45-8 (the owner asked for
   - **F-45-33 is fixed in `meet-edweird` at `fa6896d` (2026-12-31), live and seen on his card.** Any draft that changes a booking or the trip now shows Trippy's sentence, and a draft that mixes new and changed bookings does so whole. It goes live when Edward's backend is restarted. **Gate: W5 does not deploy until the owner has heard that restart has happened.**
   - His reader lays out an added booking only while its `plannedEffects` entry is exactly `{ bookingIndex, stop }`. A field added there turns every add card into the plain sentence: safe, but tell the owner first.
 - What W3 changes on his card: only the words of the warnings he already shows ("The arrival time was not given and stays 12:05 pm" for "endDatetime was not sent and stays 2027-04-08T12:05:00").
-- Plan 46 is written after the owner's pass, opening with its spike.
+- Plan 46 was scoped after the owner's pass and shelved 2026-12-31. No document was written.
 
 **Status: DEPLOYED 2026-12-31 at `946492e`; the production pass passed.** No migration. The rollback commit is `1cc9c7d`, and a verified backup was taken just before. Checked through the public address: health, the 401 and its address, the setup route refusing a signed-out caller, and the new panel in the served build. The owner confirmed that Edward had restarted with `fa6896d` before the deploy. He was restarted once more after it, because he reads the tool list once, when he connects (F-45-19).
 
