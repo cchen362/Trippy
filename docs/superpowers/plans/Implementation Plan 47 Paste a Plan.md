@@ -505,7 +505,12 @@ A save cut off between lookups left no trip, day, booking or stop behind, on all
 
 **Verified.** Frontend 1,299 tests, backend 2,124 (10 skipped), the build; the converters are two files of their own (16 KB and 99 KB compressed) and not in the precache. In a real browser at 375px with touch and at 1280px, against the scratch server: a picture pasted in New Trip, Import and a booking, "Add it" and "Not this"; text with a picture beside it, as Excel copies; a file with its name as text, as Explorer copies; a drop beside the box; a fifth thing; a HEIC and a `.doc`; one small and three 13 MB pictures (all opened in under a second, one request of 8.8 MB); an Excel and a Word file chosen; a paste and a drop while reading; a failed import; the reading screen; the paused state. The screens match the mockup.
 
-**Not verified.** The pastes were made-up clipboard events, so a real copy from Excel, Word, Explorer or the screenshot key was not tried: it replaces the owner's clipboard. Import's reading of such files, because the scratch server refuses that model call; its reader and its request are unchanged. A HEIC photo in Safari. **For the owner:** the Paste button on a real iPhone.
+**Real copies from Excel and Word (2026-12-31, with the owner's OK).** Copied in the installed programs and pasted with Ctrl+V on the scratch server, at desktop size. Excel put the cells' text and a picture of them on the clipboard, and the text was pasted, with every row and time; Word gave its text. Both landed the same in New Trip (in the field and outside it) and in Import, and did nothing in a booking.
+
+- **F-47-47. Cells copied from Excel carry the date as it is shown.** "Thu 15 Apr" came without its year, while the same file added as a file says "Thu 15 April 2027".
+- **F-47-48. Word leaves text boxes out of the plain text it copies,** without a word. The Scotland plan's dinner, which stands in one, was missing; added as a file, it is read. Accepted: it holds for every text field, and such boxes are rare in a plan.
+
+**Not verified.** The other pastes were made-up clipboard events: a file copied in Explorer and a picture from the screenshot key were not tried for real. Import's reading of such files, because the scratch server refuses that model call; its reader and its request are unchanged. A HEIC photo in Safari. **For the owner:** the Paste button on a real iPhone.
 
 ### W5 — Pasting inside a trip (the co-pilot)
 
