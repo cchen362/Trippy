@@ -1,6 +1,6 @@
 # Implementation Plan 47 — Paste a Plan
 
-**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 COMPLETE 2026-12-31, local, not deployed (§5, "W1 Part B result"); its live check on three plans passed. W2 COMPLETE 2026-12-31, local, not deployed (§5, "W2 result").** **W3 COMPLETE 2026-12-31, local, not deployed (§5, "W3 result"): New Trip reads a pasted plan, walks through it in four steps and saves it. Next: W4 (one box for everything, with Word and Excel), planned 2026-12-31 and waiting for the owner's approval of its mockup and of Q-47-12 to Q-47-15; or W6 (deploy).** A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-21 on 2026-12-31 (§3).
+**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 COMPLETE 2026-12-31, local, not deployed (§5, "W1 Part B result"); its live check on three plans passed. W2 COMPLETE 2026-12-31, local, not deployed (§5, "W2 result").** **W3 COMPLETE 2026-12-31, local, not deployed (§5, "W3 result"): New Trip reads a pasted plan, walks through it in four steps and saves it. Next: W4 (one box for everything, with Word and Excel), planned and approved with its mockup 2026-12-31, not started; or W6 (deploy).** A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-21 on 2026-12-31 (§3).
 
 **Origin.** The session that scoped sign-in for the connector (Plan 46, shelved by the owner 2026-12-31) ended on a different way to lower the barrier for a friend trying Trippy: plan the trip in the assistant they already use, copy the result, paste it into Trippy. No connection, no token.
 
@@ -123,20 +123,22 @@ The reader's API accepts neither Word nor Excel: its documentation says to conve
 - **D-47-22: a copied screenshot can be pasted straight in** (2026-12-31, the owner's own request), in New Trip, in Import and in a booking's documents. It is part of W4, and W4 may redesign the upload sheet.
 - **D-47-23: Haiku 5.5 writes the test files** a wave still needs, such as Word and Excel plans. This narrows D-47-7's "a cheaper model". Everything in them stays invented.
 
+- **D-47-24: the upload sheet is approved as drawn** in `plan47-w4-add-files.html` (was Q-47-12).
+- **D-47-25: four things at a time stays the limit** (was Q-47-13). Raising it means measuring both readers again.
+- **D-47-26: New Trip and Import handle an upload the same way** (was Q-47-14, from the owner's "both should do the same job"): one box, the same files, the same refusals. A Word or Excel file is not listed under the booking's Documents, because only its words are kept.
+- **D-47-27: a phone gets a Paste button, as long as it stays small** (was Q-47-15). It uses the same hook as every other way in. If it needs more than the button and one clipboard read, it is left out and the result says so.
+
 W1 stamps D-47-12, D-47-13 and D-47-14 (`planRules.js`) and D-47-5 (`planImport.js`), W2 stamped D-47-3 (`savedPlaces.js`, `planImport.js`) and added the Plan 44 amendment to `docs/DECISIONS.md`, and W3 stamped D-47-2, D-47-15 to D-47-21 (`utils/planReview.js`, `components/planReview/`, `planImport.js`).
 
 ---
 
 ## 4. Owner questions
 
-Open, for W4 (each with a recommendation; the mockup shows all four):
+Open, before W5 (it does not block W4):
 
-- **Q-47-12: is the upload sheet right as drawn?** Recommended: yes.
-- **Q-47-13: does the limit stay at four things at a time?** Pasting makes four easy to reach, and New Trip makes one trip from one upload, so a fifth screenshot cannot join it later. Recommended: keep four now. The limit is part of both readers' measured answer format (`EXTRACTION_FILE_NUMBERS`), so raising it means measuring both again. Raise it if real use hits it.
-- **Q-47-14: may Import take Word and Excel too, though the file is then not listed under the booking's Documents?** Only its words are kept, exactly as with pasted text; the booking's conditions are still read from them. Recommended: yes. A booking's own "Add document" stays with pictures and PDFs, because Trippy cannot show a Word file.
-- **Q-47-15: does a phone get a Paste button?** iPhones offer "Copy and Delete" on a screenshot, and there is no Ctrl+V. The phone shows its own small "Paste" confirmation first. Recommended: yes. Only the owner can check it on a real iPhone.
+- **Q-47-16: should Import, inside a trip, also read the places and the days of a plan?** Today only New Trip does. Import reads bookings alone, and drops a plan's places without a word (F-47-3). D-47-8 gives that job to the co-pilot, which takes pasted text but no files, so an Excel itinerary has no way into an existing trip except by copying its cells. The other way is to give Import New Trip's reader and a review that lays the plan onto the trip's own days. That is a wave of its own, larger than W5. Recommended: build W4 first and rule this before W5, because it could change or replace W5.
 
-Answered: Q-47-10 and Q-47-11 were answered on 2026-12-31 with the approval of the mockup and are D-47-20 and D-47-21. Q-47-7, Q-47-8 and Q-47-9 were answered on 2026-12-31 and are D-47-16, D-47-17 and D-47-18. Q-47-6 was answered on 2026-12-31 and is D-47-15. Q-47-5 was answered on 2026-12-31 and is D-47-14. Q-47-4 was answered on 2026-12-31 and is D-47-13. Q-47-3 was answered on 2026-12-31 and is D-47-12. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
+Answered: Q-47-12 to Q-47-15 were answered on 2026-12-31 and are D-47-24 to D-47-27. Q-47-10 and Q-47-11 were answered on 2026-12-31 with the approval of the mockup and are D-47-20 and D-47-21. Q-47-7, Q-47-8 and Q-47-9 were answered on 2026-12-31 and are D-47-16, D-47-17 and D-47-18. Q-47-6 was answered on 2026-12-31 and is D-47-15. Q-47-5 was answered on 2026-12-31 and is D-47-14. Q-47-4 was answered on 2026-12-31 and is D-47-13. Q-47-3 was answered on 2026-12-31 and is D-47-12. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
 
 ---
 
@@ -427,7 +429,7 @@ A save cut off between lookups left no trip, day, booking or stop behind, on all
 
 ### W4 — One box for everything, with Word and Excel
 
-**Status:** planned 2026-12-31. Not started: it waits for the owner's answers to Q-47-12 to Q-47-15.
+**Status:** approved 2026-12-31 (D-47-22 to D-47-27). Not started.
 
 **Orchestrator:** Opus 5.6 at high effort, coding it itself. The parts share the same few files, and clipboard and spreadsheet faults are silent: a wrong hour or a picture in place of text looks like a normal result. One Haiku 5.5 subagent writes the words of the new test files (D-47-23).
 
@@ -447,6 +449,7 @@ A save cut off between lookups left no trip, day, booking or stop behind, on all
 **What is built:**
 
 - **The box** (`CaptureInput.jsx`), as in the mockup: text, the added things with a thumbnail or file kind, then Choose files, all in one carved field. The whole sheet takes a drop and a paste. Refusals stand above the buttons in both sheets (F-47-34). Import's "Extract" becomes "Read it".
+- **Import says that it takes bookings only.** Its intro says so, and when it finds none in something about travel, it points to the co-pilot for places. With Excel accepted, a whole itinerary is far more likely to be dropped there, and its places must not vanish without a word (F-47-3). Neither line needs a change to the reader, whose schema is near its limit (F-47-18).
 - **One hook for both sheets** (`hooks/useCaptureInputs.js`), in place of the same code in `NewTripModal.jsx` and `CaptureFlow.jsx`. The limit is counted where the item is added, so two quick pastes cannot pass it.
 - **The paste rule:** if the clipboard holds words, the words are pasted; if it holds only a picture or files, they are attached. Excel puts both the cells and a picture of them on the clipboard, and the words are better and cheaper to read. The exception is a clipboard whose text is only the copied file's own name. Nothing is caught while a plan is being read, or in the review.
 - **Names:** a pasted picture is "Screenshot 1", "Screenshot 2"; a chosen file keeps its name.
@@ -457,7 +460,7 @@ A save cut off between lookups left no trip, day, booking or stop behind, on all
 - **A booking's documents** (`BookingSheet.jsx`, `BookingSheetHost.jsx`): Ctrl+V shows the picture and asks before adding it, because that sheet has no "Read it" to stop a stray paste.
 - **The reading screen** shows what was added in place of a list of file names.
 - The converters stay out of the service worker's precache.
-- Not included: a higher limit (Q-47-13), reading pictures inside a Word file, showing Word or Excel files as documents, and pictures in the co-pilot.
+- Not included: a higher limit (D-47-25), places from an import (Q-47-16), reading pictures inside a Word file, showing Word or Excel files as documents, and pictures in the co-pilot.
 
 **Order:** the hook, the box and the paste rule; then pictures; then Word and Excel; then the booking sheet; then the paid check.
 
