@@ -1,6 +1,6 @@
 # Implementation Plan 47 — Paste a Plan
 
-**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 COMPLETE 2026-12-31, local, not deployed (§5, "W1 Part B result"); its live check on three plans passed. W2 COMPLETE 2026-12-31, local, not deployed (§5, "W2 result"). W3: the mockup is drawn (`docs/superpowers/mockups/plan47-paste-a-plan.html`) and waits for the owner's approval; no screen code is written.** The backend reads, checks and saves a pasted plan, its places without a day included; no screen offers it. A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-15 on 2026-12-31 (§3).
+**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 COMPLETE 2026-12-31, local, not deployed (§5, "W1 Part B result"); its live check on three plans passed. W2 COMPLETE 2026-12-31, local, not deployed (§5, "W2 result"). W3: the first mockup, one long review, was turned down; the second, in four steps (D-47-19), is drawn (`docs/superpowers/mockups/plan47-paste-a-plan.html`) and waits for the owner's approval; no screen code is written.** The backend reads, checks and saves a pasted plan, its places without a day included; no screen offers it. A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-15 on 2026-12-31 (§3).
 
 **Origin.** The session that scoped sign-in for the connector (Plan 46, shelved by the owner 2026-12-31) ended on a different way to lower the barrier for a friend trying Trippy: plan the trip in the assistant they already use, copy the result, paste it into Trippy. No connection, no token.
 
@@ -78,7 +78,7 @@ One call is preferred over two, because telling a stay from a meal at a hotel ne
 
 **2.2 What counts as a booking (D-47-2).** A flight, train, bus or ferry the plan gives a time or number for. A hotel the plan names and has the traveller staying at ("check-in", "staying at", "hotel:"), whether or not a reference is printed, or lodging it shows as already reserved (D-47-13). A stay runs to the day the traveller next sleeps somewhere else, booked or not, or to the trip's end. A stay the reader worked out this way is marked assumed and says which line it came from. A meal, tea, bar or spa at a hotel is a place. A restaurant reservation is a place with a time.
 
-**2.3 Review.** The existing two steps of New Trip become: paste, then review. Review shows the trip form (as today), the bookings (today's cards), the plan day by day, and "Saved for later". Every item can be removed before saving; a booking can be edited as today. Each place shows whether Trippy found it on the map; that check fills in row by row after the screen opens, through `previewStopLocation`. A place with no pin is kept and says so (D-47-5). With no dates in the plan, the form's start date is empty and required, and the days are laid from it.
+**2.3 Review.** The existing two steps of New Trip become: paste, then review. Review is four short steps (D-47-19): the trip, what is booked, the days with "Saved for later" after them, and how you travel. Every item can be removed before saving; a booking can be edited as today. Each place shows whether Trippy found it on the map; that check fills in row by row after the screen opens, through `previewStopLocation`. A place with no pin is kept and says so (D-47-5). With no dates in the plan, the form's start date is empty and required, and the days are laid from it.
 
 The screen's layout is not designed here. W3 starts with a mockup the owner approves (D-47-10).
 
@@ -111,6 +111,10 @@ The screen's layout is not designed here. W3 starts with a mockup the owner appr
 - **D-47-13: a night with no named place to stay is not a booking** (was Q-47-4, ruled "no booking"). A stay is a booking when the plan names the lodging or shows it as already reserved ("our flat, booked, ref DEMO01"). A flight, train, bus or ferry needs a clock time or a service number. The night is used for the day's city instead.
 - **D-47-14: a day given to the town itself gets one row** (was Q-47-5, ruled "add the row"). When a day has no place but the plan says what to do in the town slept in ("A full day in Bruges, follow the canals wherever they lead"), code adds one row for that town with the plan's words.
 - **D-47-15: a place without a day in a town the trip does not hold stays saved under its own town, and the review says so** (was Q-47-6, found in W2). "Sapa terraces" on a trip that never sleeps in Sapa reads, for example, "Saved under Sapa, which is not in this trip yet". It is not on the trip's Saved tab and Plan does not offer it; it shows when Sapa is opened in Discovery, or once the trip holds Sapa (D-44-11). Giving such places a heading of their own in the Saved tab was considered and not chosen: it needs a link from a save to a trip, so a migration and a screen change. Three of the four undated places of the 14-day Vietnam plan are such places.
+- **D-47-16: each day in the review has a small map** (was Q-47-7). A wrong pin (F-47-27) shows only beside the day's other pins. `/:id/pins` answers only `pinned` or `no_pin` and a name today, so each pin also has to carry its display position and the answer its map tiles.
+- **D-47-17: interests, travellers and pace come last in the review** (was Q-47-8).
+- **D-47-18: "Saved for later" shows no pin state** (was Q-47-9), because a saved place gets its pin only when a day takes it. `/:id/pins` stays days-only.
+- **D-47-19: the review is split into steps, never one long scroll.** The first mockup put everything on one sheet and the owner turned it down: "basically a trip dump, in a nicer interface". The trip and its bookings come first, then the days with a day picker, so nobody has to scroll through a 7 to 10 day trip, and how you travel comes last.
 
 W1 stamps D-47-12, D-47-13 and D-47-14 (`planRules.js`) and D-47-5 (`planImport.js`), W2 stamped D-47-3 (`savedPlaces.js`, `planImport.js`) and added the Plan 44 amendment to `docs/DECISIONS.md`, and W3 stamps D-47-2 and D-47-15 on its review screen.
 
@@ -120,11 +124,10 @@ W1 stamps D-47-12, D-47-13 and D-47-14 (`planRules.js`) and D-47-5 (`planImport.
 
 **Open, asked with the W3 mockup (2026-12-31):**
 
-- **Q-47-7. A small map for each day in the review.** A wrong pin (F-47-27) shows only beside the day's other pins. It needs a small server change: `/:id/pins` answers only `pinned` or `no_pin` and a name, so each pin also has to carry its display position and the answer its map tiles. Recommended: yes.
-- **Q-47-8. Interests, travellers and pace move to the end of the review,** below the plan. Recommended: yes.
-- **Q-47-9. "Saved for later" shows no pin state,** because a saved place gets its pin only when a day takes it. `/:id/pins` then stays days-only. Recommended: yes.
+- **Q-47-10. How the days step moves.** A: one day at a time, its map open, with the day pills and a row that leads to the next day. B: all days in one scroll under a day picker that stays on screen, maps closed. Both are drawn. Recommended: A.
+- **Q-47-11. "Save it now" on the first step,** for someone who trusts the plan and does not want to walk through it. Recommended: yes.
 
-Q-47-6 was answered on 2026-12-31 and is D-47-15. Q-47-5 was answered on 2026-12-31 and is D-47-14. Q-47-4 was answered on 2026-12-31 and is D-47-13. Q-47-3 was answered on 2026-12-31 and is D-47-12. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
+Q-47-7, Q-47-8 and Q-47-9 were answered on 2026-12-31 and are D-47-16, D-47-17 and D-47-18. Q-47-6 was answered on 2026-12-31 and is D-47-15. Q-47-5 was answered on 2026-12-31 and is D-47-14. Q-47-4 was answered on 2026-12-31 and is D-47-13. Q-47-3 was answered on 2026-12-31 and is D-47-12. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
 
 ---
 
@@ -376,7 +379,7 @@ A save cut off between lookups left no trip, day, booking or stop behind, on all
 - **F-47-31. "Details" on a pasted place with no note opens to nothing but who saved it.** Harmless, and left alone.
 - **F-47-32. A trip-mate cannot save a pasted place too,** and the person who removes their own cannot put it back: the mark saves catalogue places only (Plan 44, settled by its W2 build).
 
-**For W3.** §2.3 says each place shows whether it is on the map. `/:id/pins` checks the days only. If the mockup shows this for places without a day as well, that route has to take `undated` too.
+**For W3.** §2.3 says each place shows whether it is on the map. `/:id/pins` checks the days only. It stays so (D-47-18).
 
 **Not verified.** The Vietnam plan through the browser; the MCP path against a running server; a photo on an added place, because the scratch server had no Unsplash key.
 
