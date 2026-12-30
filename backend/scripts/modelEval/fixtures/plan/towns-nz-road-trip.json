@@ -1,0 +1,206 @@
+{
+  "id": "towns-nz-road-trip",
+  "description": "Road trip: overnight moves against stops on the way and an afternoon out from the base",
+  "tags": [
+    "towns",
+    "road-trip"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/towns-nz-road-trip.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-02-08",
+      "endDate": "2027-02-13",
+      "dayCount": 6,
+      "destinations": [
+        {
+          "city": [
+            "Tekapo",
+            "Lake Tekapo"
+          ],
+          "countryCode": "NZ"
+        },
+        {
+          "city": [
+            "Queenstown"
+          ],
+          "countryCode": "NZ"
+        },
+        {
+          "city": [
+            "Te Anau"
+          ],
+          "countryCode": "NZ"
+        },
+        {
+          "city": [
+            "Dunedin"
+          ],
+          "countryCode": "NZ"
+        }
+      ]
+    },
+    "bookings": [],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-02-08",
+        "places": [
+          {
+            "name": [
+              "Geraldine"
+            ],
+            "time": "",
+            "city": "Geraldine"
+          },
+          {
+            "name": [
+              "Church of the Good Shepherd"
+            ],
+            "time": "",
+            "city": "Tekapo"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-02-09",
+        "places": [
+          {
+            "name": [
+              "Mount John Observatory"
+            ],
+            "time": "",
+            "city": "Tekapo"
+          },
+          {
+            "name": [
+              "Omarama"
+            ],
+            "time": "",
+            "city": "Omarama"
+          },
+          {
+            "name": [
+              "Cromwell"
+            ],
+            "time": "",
+            "city": "Cromwell"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-02-10",
+        "places": [
+          {
+            "name": [
+              "Skyline gondola"
+            ],
+            "time": "",
+            "city": "Queenstown"
+          },
+          {
+            "name": [
+              "Arrowtown"
+            ],
+            "time": "",
+            "city": "Arrowtown"
+          },
+          {
+            "name": [
+              "Fergburger"
+            ],
+            "time": "",
+            "city": "Queenstown"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-02-11",
+        "places": [
+          {
+            "name": [
+              "Kingston"
+            ],
+            "time": "",
+            "city": "Kingston"
+          },
+          {
+            "name": [
+              "Redcliff Cafe",
+              "Redcliff Café"
+            ],
+            "time": "",
+            "city": "Te Anau"
+          }
+        ]
+      },
+      {
+        "day": 5,
+        "date": "2027-02-12",
+        "places": [
+          {
+            "name": [
+              "Milford Sound"
+            ],
+            "time": "",
+            "city": "Milford Sound"
+          },
+          {
+            "name": [
+              "Mirror Lakes"
+            ],
+            "time": "",
+            "city": "Te Anau"
+          }
+        ]
+      },
+      {
+        "day": 6,
+        "date": "2027-02-13",
+        "places": [
+          {
+            "name": [
+              "Gore"
+            ],
+            "time": "",
+            "city": "Gore"
+          },
+          {
+            "name": [
+              "Larnach Castle"
+            ],
+            "time": "",
+            "city": "Dunedin"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [],
+    "mustNotBeStays": [],
+    "visitedTowns": [
+      "Geraldine",
+      "Omarama",
+      "Cromwell",
+      "Arrowtown",
+      "Kingston",
+      "Gore"
+    ],
+    "travelOnlyTowns": [
+      "Christchurch",
+      "Tekapo",
+      "Queenstown",
+      "Te Anau",
+      "Dunedin"
+    ]
+  }
+}

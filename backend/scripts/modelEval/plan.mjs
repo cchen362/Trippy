@@ -30,9 +30,10 @@ import { config } from '../../src/config.js';
 import { assertAiAllowed } from '../../src/services/aiAccess.js';
 
 const WORKLOAD = 'plan';
-const PLAN_BUDGET_USD = 10;
-// Above the dearest single plan expected (32,000 output tokens on Sonnet 5.5 would be $0.32).
-const ITEM_RESERVE_USD = 0.35;
+// W0's $10 was ruled with the plan; $8.09 of it was spent. The owner added about $3 for the second pass (Q-47-3).
+const PLAN_BUDGET_USD = 11;
+// Above the dearest single plan measured ($0.134, 14 days and 79 places).
+const ITEM_RESERVE_USD = 0.15;
 const DIR = join(FIXTURES_DIR, WORKLOAD);
 
 function loadFixtures() {

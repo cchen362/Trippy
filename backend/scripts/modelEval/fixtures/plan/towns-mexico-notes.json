@@ -1,0 +1,231 @@
+{
+  "id": "towns-mexico-notes",
+  "description": "Terse phone notes with days that hold only a move",
+  "tags": [
+    "towns",
+    "notes",
+    "bus"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/towns-mexico-notes.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-03-01",
+      "endDate": "2027-03-08",
+      "dayCount": 8,
+      "destinations": [
+        {
+          "city": [
+            "Mexico City",
+            "cdmx"
+          ],
+          "countryCode": "MX"
+        },
+        {
+          "city": [
+            "Oaxaca",
+            "oax"
+          ],
+          "countryCode": "MX"
+        },
+        {
+          "city": [
+            "Puerto Escondido"
+          ],
+          "countryCode": "MX"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "bus",
+        "startDatetime": "2027-03-04T09:00",
+        "endDatetime": null,
+        "origin": [
+          "cdmx",
+          "Mexico City"
+        ],
+        "destination": [
+          "Oaxaca",
+          "oax"
+        ],
+        "number": null,
+        "confirmationRef": null
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-03-01",
+        "places": [
+          {
+            "name": [
+              "el huequito",
+              "El Huequito"
+            ],
+            "time": "",
+            "city": "Mexico City"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-03-02",
+        "places": [
+          {
+            "name": [
+              "puebla",
+              "Puebla"
+            ],
+            "time": "",
+            "city": "Puebla"
+          },
+          {
+            "name": [
+              "great pyramid of cholula",
+              "Great Pyramid of Cholula"
+            ],
+            "time": "",
+            "city": "Cholula"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-03-03",
+        "places": [
+          {
+            "name": [
+              "taxco",
+              "Taxco"
+            ],
+            "time": "",
+            "city": "Taxco"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-03-04",
+        "places": []
+      },
+      {
+        "day": 5,
+        "date": "2027-03-05",
+        "places": [
+          {
+            "name": [
+              "monte alban",
+              "Monte Albán"
+            ],
+            "time": "",
+            "city": "Oaxaca"
+          },
+          {
+            "name": [
+              "santo domingo church",
+              "Templo de Santo Domingo"
+            ],
+            "time": "",
+            "city": "Oaxaca"
+          },
+          {
+            "name": [
+              "mercado 20 de noviembre",
+              "Mercado 20 de Noviembre"
+            ],
+            "time": "",
+            "city": "Oaxaca"
+          }
+        ]
+      },
+      {
+        "day": 6,
+        "date": "2027-03-06",
+        "places": [
+          {
+            "name": [
+              "mitla",
+              "Mitla"
+            ],
+            "time": "",
+            "city": "Mitla"
+          },
+          {
+            "name": [
+              "tlacolula",
+              "Tlacolula"
+            ],
+            "time": "",
+            "city": "Tlacolula"
+          },
+          {
+            "name": [
+              "hierve el agua",
+              "Hierve el Agua"
+            ],
+            "time": "",
+            "city": "Oaxaca"
+          }
+        ]
+      },
+      {
+        "day": 7,
+        "date": "2027-03-07",
+        "places": []
+      },
+      {
+        "day": 8,
+        "date": "2027-03-08",
+        "places": [
+          {
+            "name": [
+              "mazunte",
+              "Mazunte"
+            ],
+            "time": "",
+            "city": "Mazunte"
+          },
+          {
+            "name": [
+              "zipolite",
+              "Zipolite"
+            ],
+            "time": "",
+            "city": "Zipolite"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [
+      "cholula",
+      "Cholula",
+      "roma norte"
+    ],
+    "mustNotBeStays": [],
+    "visitedTowns": [
+      "puebla",
+      "taxco",
+      "mitla",
+      "tlacolula",
+      "mazunte",
+      "zipolite"
+    ],
+    "travelOnlyTowns": [
+      "cdmx",
+      "Mexico City",
+      "tehuacan",
+      "oaxaca",
+      "oax",
+      "puerto escondido",
+      "puerto"
+    ]
+  }
+}

@@ -272,11 +272,12 @@ NODE_ENV=test node scripts/modelEval/planMapTiming.mjs --run <file.jsonl> --plan
 
 - `one-call` asks for everything at once; `two-call` sends the same prompt twice side by side, once for the
   trip and its bookings and once for the places. `--from <n>` numbers the first pass, to continue an earlier file.
-- The wave's $10 is counted over every record under `runs/plan/`. No read starts unless the worst case of
+- The wave's budget (`PLAN_BUDGET_USD`) is counted over every record under `runs/plan/`. No read starts unless the worst case of
   all reads in flight still fits, so a high `--concurrency` stops earlier than the money spent suggests.
 - `fixtures/plan/<id>.json` is the answer sheet and `texts/<id>.txt` the plan. `allowed` names places a
   careful person might or might not list; `mustNotBeStays` names hotels only visited. `messy-*` are the six plans
-  written after the first nineteen scored almost perfectly.
+  written after the first nineteen scored almost perfectly; `towns-*` test a town visited against a town only travelled
+  to, and list both in `visitedTowns` and `travelOnlyTowns` (for the reader of the sheet, not scored).
 - `renderPlanFixtures.mjs` (screenshots, PDFs) and `renderPlanOffice.py` (Word, Excel, for Plan 47 W4; needs
   `python-docx` and `openpyxl`) build the files from the texts and fail if a word is missing.
 - `planMapTiming.mjs` makes no model call. It works on a database copy, empties the Google key and refuses any

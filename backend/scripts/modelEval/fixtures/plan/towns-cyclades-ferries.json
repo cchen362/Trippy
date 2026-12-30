@@ -1,0 +1,200 @@
+{
+  "id": "towns-cyclades-ferries",
+  "description": "Ferry route: islands slept on, islands and villages visited for the day, ports passed",
+  "tags": [
+    "towns",
+    "islands",
+    "ferry"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/towns-cyclades-ferries.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-06-07",
+      "endDate": "2027-06-12",
+      "dayCount": 6,
+      "destinations": [
+        {
+          "city": [
+            "Naxos"
+          ],
+          "countryCode": "GR"
+        },
+        {
+          "city": [
+            "Santorini",
+            "Fira"
+          ],
+          "countryCode": "GR"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "ferry",
+        "startDatetime": "2027-06-07T17:30",
+        "endDatetime": "2027-06-07T22:40",
+        "origin": [
+          "Piraeus",
+          "Athens"
+        ],
+        "destination": [
+          "Naxos"
+        ],
+        "number": null,
+        "confirmationRef": null
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-06-07",
+        "places": []
+      },
+      {
+        "day": 2,
+        "date": "2027-06-08",
+        "places": [
+          {
+            "name": [
+              "Halki",
+              "Chalkio"
+            ],
+            "time": "",
+            "city": "Halki"
+          },
+          {
+            "name": [
+              "Apiranthos"
+            ],
+            "time": "",
+            "city": "Apiranthos"
+          },
+          {
+            "name": [
+              "Temple of Demeter"
+            ],
+            "time": "",
+            "city": "Naxos"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-06-09",
+        "places": [
+          {
+            "name": [
+              "Koufonisi",
+              "Koufonisia"
+            ],
+            "time": "",
+            "city": "Koufonisi"
+          },
+          {
+            "name": [
+              "Portara"
+            ],
+            "time": "",
+            "city": "Naxos"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-06-10",
+        "places": [
+          {
+            "name": [
+              "Museum of Prehistoric Thera"
+            ],
+            "time": "",
+            "city": "Santorini"
+          }
+        ]
+      },
+      {
+        "day": 5,
+        "date": "2027-06-11",
+        "places": [
+          {
+            "name": [
+              "Skaros Rock"
+            ],
+            "time": "",
+            "city": "Santorini"
+          },
+          {
+            "name": [
+              "Thirasia",
+              "Therasia"
+            ],
+            "time": "",
+            "city": "Thirasia"
+          },
+          {
+            "name": [
+              "Oia"
+            ],
+            "time": "",
+            "city": "Oia"
+          }
+        ]
+      },
+      {
+        "day": 6,
+        "date": "2027-06-12",
+        "places": [
+          {
+            "name": [
+              "Akrotiri excavations",
+              "Akrotiri"
+            ],
+            "time": "",
+            "city": "Akrotiri"
+          },
+          {
+            "name": [
+              "Red Beach"
+            ],
+            "time": "",
+            "city": "Akrotiri"
+          },
+          {
+            "name": [
+              "Pyrgos"
+            ],
+            "time": "",
+            "city": "Pyrgos"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [],
+    "mustNotBeStays": [],
+    "visitedTowns": [
+      "Halki",
+      "Apiranthos",
+      "Koufonisi",
+      "Thirasia",
+      "Oia",
+      "Pyrgos"
+    ],
+    "travelOnlyTowns": [
+      "Athens",
+      "Piraeus",
+      "Paros",
+      "Naxos",
+      "Ios",
+      "Santorini",
+      "Fira"
+    ]
+  }
+}

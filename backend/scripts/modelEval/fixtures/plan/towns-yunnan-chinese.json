@@ -1,0 +1,198 @@
+{
+  "id": "towns-yunnan-chinese",
+  "description": "Chinese plan: train moves, day visits to old towns and stops on the way",
+  "tags": [
+    "towns",
+    "chinese",
+    "mainland"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/towns-yunnan-chinese.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-04-12",
+      "endDate": "2027-04-17",
+      "dayCount": 6,
+      "destinations": [
+        {
+          "city": [
+            "昆明",
+            "Kunming"
+          ],
+          "countryCode": "CN"
+        },
+        {
+          "city": [
+            "大理",
+            "Dali"
+          ],
+          "countryCode": "CN"
+        },
+        {
+          "city": [
+            "丽江",
+            "Lijiang"
+          ],
+          "countryCode": "CN"
+        }
+      ]
+    },
+    "bookings": [],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-04-12",
+        "places": [
+          {
+            "name": [
+              "翠湖公园",
+              "Green Lake Park"
+            ],
+            "time": "",
+            "city": "昆明"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-04-13",
+        "places": [
+          {
+            "name": [
+              "楚雄",
+              "Chuxiong"
+            ],
+            "time": "",
+            "city": "楚雄"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-04-14",
+        "places": [
+          {
+            "name": [
+              "喜洲",
+              "Xizhou"
+            ],
+            "time": "",
+            "city": "喜洲"
+          },
+          {
+            "name": [
+              "双廊",
+              "Shuanglang"
+            ],
+            "time": "",
+            "city": "双廊"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-04-15",
+        "places": [
+          {
+            "name": [
+              "崇圣寺三塔",
+              "Three Pagodas"
+            ],
+            "time": "",
+            "city": "大理"
+          },
+          {
+            "name": [
+              "沙溪",
+              "Shaxi"
+            ],
+            "time": "",
+            "city": "沙溪"
+          }
+        ]
+      },
+      {
+        "day": 5,
+        "date": "2027-04-16",
+        "places": [
+          {
+            "name": [
+              "白沙",
+              "Baisha"
+            ],
+            "time": "",
+            "city": "白沙"
+          },
+          {
+            "name": [
+              "束河",
+              "Shuhe"
+            ],
+            "time": "",
+            "city": "束河"
+          },
+          {
+            "name": [
+              "黑龙潭",
+              "Black Dragon Pool"
+            ],
+            "time": "",
+            "city": "丽江"
+          }
+        ]
+      },
+      {
+        "day": 6,
+        "date": "2027-04-17",
+        "places": [
+          {
+            "name": [
+              "玉龙雪山",
+              "Jade Dragon Snow Mountain"
+            ],
+            "time": "",
+            "city": "丽江"
+          },
+          {
+            "name": [
+              "蓝月谷",
+              "Blue Moon Valley"
+            ],
+            "time": "",
+            "city": "丽江"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [
+      "洱海",
+      "Erhai Lake"
+    ],
+    "mustNotBeStays": [],
+    "visitedTowns": [
+      "楚雄",
+      "喜洲",
+      "双廊",
+      "沙溪",
+      "白沙",
+      "束河"
+    ],
+    "travelOnlyTowns": [
+      "昆明",
+      "Kunming",
+      "大理",
+      "Dali",
+      "祥云",
+      "Xiangyun",
+      "丽江",
+      "Lijiang"
+    ]
+  }
+}

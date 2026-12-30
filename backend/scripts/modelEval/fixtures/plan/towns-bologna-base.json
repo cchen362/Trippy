@@ -1,0 +1,220 @@
+{
+  "id": "towns-bologna-base",
+  "description": "Base town with train outings back each evening, an arrival, a change of trains and a last move",
+  "tags": [
+    "towns",
+    "base-town",
+    "train",
+    "hotel-stay"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/towns-bologna-base.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-04-05",
+      "endDate": "2027-04-11",
+      "dayCount": 7,
+      "destinations": [
+        {
+          "city": [
+            "Bologna"
+          ],
+          "countryCode": "IT"
+        },
+        {
+          "city": [
+            "Milan",
+            "Milano"
+          ],
+          "countryCode": "IT"
+        }
+      ]
+    },
+    "bookings": [
+      {
+        "type": "hotel",
+        "name": [
+          "Hotel Corona d'Oro",
+          "Corona d'Oro"
+        ],
+        "startDate": "2027-04-05",
+        "endDate": "2027-04-10",
+        "startDay": 1,
+        "endDay": 6,
+        "confirmationRef": null,
+        "assumed": false,
+        "stayCase": true
+      },
+      {
+        "type": "train",
+        "startDatetime": "2027-04-10T10:05",
+        "endDatetime": null,
+        "origin": [
+          "Bologna Centrale",
+          "Bologna"
+        ],
+        "destination": [
+          "Milan",
+          "Milano"
+        ],
+        "number": null,
+        "confirmationRef": null
+      }
+    ],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-04-05",
+        "places": [
+          {
+            "name": [
+              "Two Towers",
+              "Due Torri"
+            ],
+            "time": "",
+            "city": "Bologna"
+          },
+          {
+            "name": [
+              "Piazza Maggiore"
+            ],
+            "time": "",
+            "city": "Bologna"
+          },
+          {
+            "name": [
+              "Trattoria Anna Maria"
+            ],
+            "time": "",
+            "city": "Bologna"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-04-06",
+        "places": [
+          {
+            "name": [
+              "Modena"
+            ],
+            "time": "",
+            "city": "Modena"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-04-07",
+        "places": [
+          {
+            "name": [
+              "Basilica di San Vitale",
+              "San Vitale"
+            ],
+            "time": "",
+            "city": "Ravenna"
+          },
+          {
+            "name": [
+              "Mausoleo di Galla Placidia",
+              "Mausoleum of Galla Placidia"
+            ],
+            "time": "",
+            "city": "Ravenna"
+          },
+          {
+            "name": [
+              "Faenza"
+            ],
+            "time": "",
+            "city": "Faenza"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-04-08",
+        "places": [
+          {
+            "name": [
+              "Ferrara"
+            ],
+            "time": "",
+            "city": "Ferrara"
+          }
+        ]
+      },
+      {
+        "day": 5,
+        "date": "2027-04-09",
+        "places": [
+          {
+            "name": [
+              "Parma"
+            ],
+            "time": "",
+            "city": "Parma"
+          },
+          {
+            "name": [
+              "Osteria dell'Orsa"
+            ],
+            "time": "",
+            "city": "Bologna"
+          }
+        ]
+      },
+      {
+        "day": 6,
+        "date": "2027-04-10",
+        "places": [
+          {
+            "name": [
+              "Pinacoteca di Brera"
+            ],
+            "time": "",
+            "city": "Milan"
+          }
+        ]
+      },
+      {
+        "day": 7,
+        "date": "2027-04-11",
+        "places": [
+          {
+            "name": [
+              "Santa Maria delle Grazie"
+            ],
+            "time": "",
+            "city": "Milan"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [
+      "Ravenna"
+    ],
+    "mustNotBeStays": [],
+    "visitedTowns": [
+      "Modena",
+      "Faenza",
+      "Ferrara",
+      "Parma"
+    ],
+    "travelOnlyTowns": [
+      "Pisa",
+      "Prato",
+      "Bologna",
+      "Milan",
+      "Milano"
+    ]
+  }
+}

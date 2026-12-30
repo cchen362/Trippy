@@ -1,0 +1,197 @@
+{
+  "id": "towns-slovenia-headings",
+  "description": "Assistant-style plan whose day headings name each move",
+  "tags": [
+    "towns",
+    "chatty",
+    "headings"
+  ],
+  "today": "2026-12-31",
+  "files": [
+    {
+      "kind": "text",
+      "path": "texts/towns-slovenia-headings.txt"
+    }
+  ],
+  "expected": {
+    "kind": "plan",
+    "trip": {
+      "startDate": "2027-05-03",
+      "endDate": "2027-05-08",
+      "dayCount": 6,
+      "destinations": [
+        {
+          "city": [
+            "Ljubljana"
+          ],
+          "countryCode": "SI"
+        },
+        {
+          "city": [
+            "Bled"
+          ],
+          "countryCode": "SI"
+        },
+        {
+          "city": [
+            "Piran"
+          ],
+          "countryCode": "SI"
+        },
+        {
+          "city": [
+            "Zagreb"
+          ],
+          "countryCode": "HR"
+        }
+      ]
+    },
+    "bookings": [],
+    "days": [
+      {
+        "day": 1,
+        "date": "2027-05-03",
+        "places": [
+          {
+            "name": [
+              "Triple Bridge"
+            ],
+            "time": "",
+            "city": "Ljubljana"
+          },
+          {
+            "name": [
+              "Central Market"
+            ],
+            "time": "",
+            "city": "Ljubljana"
+          }
+        ]
+      },
+      {
+        "day": 2,
+        "date": "2027-05-04",
+        "places": [
+          {
+            "name": [
+              "Tivoli Park"
+            ],
+            "time": "",
+            "city": "Ljubljana"
+          },
+          {
+            "name": [
+              "Kamnik"
+            ],
+            "time": "",
+            "city": "Kamnik"
+          }
+        ]
+      },
+      {
+        "day": 3,
+        "date": "2027-05-05",
+        "places": [
+          {
+            "name": [
+              "Radovljica"
+            ],
+            "time": "",
+            "city": "Radovljica"
+          },
+          {
+            "name": [
+              "Vintgar Gorge"
+            ],
+            "time": "",
+            "city": "Bled"
+          },
+          {
+            "name": [
+              "Church of the Assumption"
+            ],
+            "time": "",
+            "city": "Bled"
+          }
+        ]
+      },
+      {
+        "day": 4,
+        "date": "2027-05-06",
+        "places": [
+          {
+            "name": [
+              "Škocjan Caves"
+            ],
+            "time": "",
+            "city": "Divača"
+          },
+          {
+            "name": [
+              "Štanjel"
+            ],
+            "time": "",
+            "city": "Štanjel"
+          }
+        ]
+      },
+      {
+        "day": 5,
+        "date": "2027-05-07",
+        "places": [
+          {
+            "name": [
+              "Church of St. George"
+            ],
+            "time": "",
+            "city": "Piran"
+          },
+          {
+            "name": [
+              "Izola"
+            ],
+            "time": "",
+            "city": "Izola"
+          }
+        ]
+      },
+      {
+        "day": 6,
+        "date": "2027-05-08",
+        "places": [
+          {
+            "name": [
+              "Opatija"
+            ],
+            "time": "",
+            "city": "Opatija"
+          },
+          {
+            "name": [
+              "Dolac Market"
+            ],
+            "time": "",
+            "city": "Zagreb"
+          }
+        ]
+      }
+    ],
+    "undated": [],
+    "allowed": [],
+    "mustNotBeStays": [],
+    "visitedTowns": [
+      "Kamnik",
+      "Radovljica",
+      "Štanjel",
+      "Izola",
+      "Opatija"
+    ],
+    "travelOnlyTowns": [
+      "Ljubljana",
+      "Bled",
+      "Piran",
+      "Rijeka",
+      "Zagreb"
+    ]
+  }
+}
