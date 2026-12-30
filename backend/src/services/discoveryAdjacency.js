@@ -20,7 +20,7 @@
 // ("cemetery", "station") the other lacks. Note there is NO threshold here
 // and none should be added: containment is all-or-nothing, and how MUCH two
 // names share is deliberately never consulted.
-import { normalizeName } from './claude.js';
+import { normalizeName } from '../utils/placeNames.js';
 
 // Splits a normalized name into its token set. Rows whose set comes back
 // EMPTY are never grouped with anything else and are excluded from the

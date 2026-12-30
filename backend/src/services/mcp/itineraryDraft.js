@@ -12,6 +12,7 @@ import {
   computeTripFingerprint,
   isPlainObject,
   judgeOperations,
+  lookupNameOf,
   previewPins,
   resolveOperations,
   stripNullOptionals,
@@ -216,6 +217,8 @@ export async function prepareItineraryDraft({ userId, tokenId, idempotencyKey, t
   let lossWarnings = [];
 
   if (blockers.length === 0) {
+    // Read before the lookups, for the no_pin messages: a cited place is looked up by its own name, not the stop's title.
+    const lookupNames = sanitizedOperations.map((op) => (op.action === 'add_stop' ? lookupNameOf(op, tripId, MCP_RULES) : op.fields?.locationQuery));
     // The first notification goes out before the first provider request (F-28-14(b)); previewPins
     // sends it as its starting {done: 0} progress call.
     pins = await previewPins({
@@ -243,8 +246,7 @@ export async function prepareItineraryDraft({ userId, tokenId, idempotencyKey, t
       });
     }
     for (const pin of pins.filter((entry) => entry.pin === 'no_pin')) {
-      const op = sanitizedOperations[pin.operationIndex];
-      const looked = (op.action === 'add_stop' ? op.stop.locationQuery : op.fields.locationQuery) ?? pin.title;
+      const looked = lookupNames[pin.operationIndex] ?? pin.title;
       issues.push({
         severity: 'warning',
         code: 'no_pin',

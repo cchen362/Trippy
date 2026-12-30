@@ -1,6 +1,6 @@
 # Implementation Plan 45 — MCP Connector Refinement
 
-**Status:** **WRITTEN 2026-12-29, APPROVED 2026-12-30. W1 COMPLETE 2026-12-30, not deployed; W2 is next. The owner ruled D-45-1 to D-45-6 on 2026-12-29 and D-45-7 to D-45-9 on 2026-12-30 (§3). No owner question is open.**
+**Status:** **WRITTEN 2026-12-29, APPROVED 2026-12-30. W1 and W2 COMPLETE 2026-12-30, not deployed; W3 is next. The owner ruled D-45-1 to D-45-6 on 2026-12-29 and D-45-7 to D-45-9 on 2026-12-30 (§3). No owner question is open.**
 
 **Origin.** The connector review of 2026-12-29: six real conversations with the owner's assistant (Edward, GPT through his own MCP client) against production, every write card declined, and a scratch server on an invented trip for apply, upload and the failure cases. The owner's words on the result: the connector was built "quite basic in the beginning just to let it connect with Edward quickly, but it's time to refine and improve on this."
 
@@ -183,6 +183,14 @@ None open. Q-45-1 became D-45-7 (yes). Q-45-2 became D-45-8 (the owner asked for
 - **F-45-25.** `listSavedPlaces` returns one entry per place, not per save, and sends `savedId` only on the viewer's own saver (Plan 44's wire). A place saved only by a companion has no id to cite. For MCP each entry carries one `savedId`: the viewer's own save, else the first saver's. This gives nobody a way to remove another person's save: `removeSavedPlace` finds the viewer's own rows only, and MCP has no tool to un-save. The app's wire does not change.
 - **F-45-26.** Every amount in `expenses` is an integer in minor units (9000 is EUR 90.00; 9000 is JPY 9,000). An assistant given the bare number would misreport it. The `costs` section shows each amount through `formatMinor` (`utils/currency.js`), as `prepare_delete` does, and names a raw number `amountMinor` where it sends one.
 - **F-45-27.** `listTripFacts` lists only bookings whose document has been read, and returns `readsPending` and `readsHeld` beside them. `conditions` passes on both as counts, so "nothing found" cannot be mistaken for "not read yet".
+
+**Status: COMPLETE 2026-12-30, not deployed.** Held by `tests/mcpTripSections.test.js` and the changed exclusion tests, and run over HTTP on a scratch server with an invented trip and two people. There, 14 default and `days`/`bookings`/`stops` calls were byte-identical before and after, and each new section matched the app's own route for both people. A real assistant (Codex CLI) answered what was saved and not planned, what the trip cost and who owed what, and the hotel's cancellation deadline, and put a place only the companion had saved onto a day. Settled while building:
+
+- **A place's category is not a stop type.** The first assistant turn sent the category `culture` as the stop's `type`, was refused and retried. The tool now states the difference; two further turns got it right first time.
+- **`normalizeName` moved** out of `services/claude.js` to `utils/placeNames.js`, because `inPlan` needs it and the cost boundary test fails on any `claude.js` call from an MCP tool.
+- **A `no_pin` message names the place that was looked up,** for a `placeId` as well as a `savedId`. It named the stop's title before.
+- **`tools/list` is about 23,700 characters after W2**, which leaves W3 about 2,300 under its 26,000 limit for `annotations` and titles.
+- **Known gap, the same as in the app:** a document whose read failed is in neither `readsPending` nor `readsHeld`. It is read again when the server restarts.
 
 ### W3 — Words, instructions and annotations
 

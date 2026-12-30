@@ -1,4 +1,4 @@
-// Mirrors backend/src/services/claude.js's normalizeName — the two must be
+// Mirrors backend/src/utils/placeNames.js's normalizeName — the two must be
 // kept in lockstep. Strips punctuation and common English geographic
 // suffixes so name variants ("Dujiangyan & Scenic Area" / "Dujiangyan Scenic
 // Area") collapse to the same dedupe/match key.

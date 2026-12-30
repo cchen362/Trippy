@@ -7,6 +7,7 @@ import {
   COPIED_PLACE_COLUMNS,
   listTripSavesInCity,
   listTripSavesOfPlace,
+  findTripSave,
   findOwnSave,
   findCataloguePlaceById,
   findCataloguePlaceByIdentity,
@@ -36,6 +37,15 @@ function tripCities(tripId, viewerId) {
     .map((pair) => ({ cityKey: pair.canonicalKey, countryCode: pair.countryCode }));
 }
 
+const catalogueRowOf = (db, save) => findCataloguePlaceByIdentity(db, {
+  cityKey: save.city_key,
+  countryCode: save.country_code,
+  normalizedName: save.normalized_name,
+});
+
+// An archived or missing row says nothing about the place; the freshest copy stands for it.
+const freshestCopy = (saves) => saves.reduce((best, save) => (save.copied_at > best.copied_at ? save : best));
+
 const placeKey = (save) => `${save.city_key}|${save.country_code}|${save.normalized_name}`;
 
 /**
@@ -45,11 +55,7 @@ const placeKey = (save) => `${save.city_key}|${save.country_code}|${save.normali
  */
 function readEntry(db, saves, viewerId, now) {
   const [first] = saves;
-  const row = findCataloguePlaceByIdentity(db, {
-    cityKey: first.city_key,
-    countryCode: first.country_code,
-    normalizedName: first.normalized_name,
-  });
+  const row = catalogueRowOf(db, first);
   const active = row?.status === 'active';
 
   if (active) {
@@ -66,8 +72,7 @@ function readEntry(db, saves, viewerId, now) {
     }
   }
 
-  // An archived or missing row says nothing about the place; the freshest copy stands for it.
-  const freshest = saves.reduce((best, save) => (save.copied_at > best.copied_at ? save : best));
+  const freshest = freshestCopy(saves);
   const source = active ? row : freshest;
 
   return {
@@ -98,7 +103,8 @@ function compareEntries(a, b) {
     || a.key.localeCompare(b.key);
 }
 
-export function listSavedPlaces(tripId, viewerId, { city, countryCode } = {}) {
+// Every place the trip's people saved in the asked-for cities, as { entry, saves }, best first.
+function readTripSaves(tripId, viewerId, { city, countryCode } = {}) {
   assertTripAccess(viewerId, tripId);
   const db = getDb();
 
@@ -119,9 +125,53 @@ export function listSavedPlaces(tripId, viewerId, { city, countryCode } = {}) {
 
     const now = new Date().toISOString();
     return [...savesByPlace.values()]
-      .map((saves) => readEntry(db, saves, viewerId, now))
-      .sort(compareEntries);
+      .map((saves) => ({ entry: readEntry(db, saves, viewerId, now), saves }))
+      .sort((a, b) => compareEntries(a.entry, b.entry));
   })();
+}
+
+export function listSavedPlaces(tripId, viewerId, asked) {
+  return readTripSaves(tripId, viewerId, asked).map(({ entry }) => entry);
+}
+
+// The same list with one id per place that an MCP add_stop can cite: the viewer's own save, else the first
+// saver's. The app's wire keeps sending an id for the viewer's own save only (F-45-25, Plan 45).
+export function listCitableSavedPlaces(tripId, viewerId) {
+  return readTripSaves(tripId, viewerId).map(({ entry, saves }) => ({
+    ...entry,
+    savedId: (saves.find((save) => save.user_id === viewerId) ?? saves[0]).id,
+  }));
+}
+
+/**
+ * The place a savedId stands for on this trip, as the list shows it: the active catalogue row, else the
+ * freshest copy held by the trip's people. Reads only. A save by someone who is not on the trip is 'unknown',
+ * the same as an id that does not exist.
+ * @returns {{kind: 'unknown'} | {kind: 'out_of_scope', cityName: string}
+ *   | {kind: 'ok', place: object, cityName: string, countryCode: string}}
+ */
+export function findSavedPlaceForTrip(tripId, savedId) {
+  const db = getDb();
+  const cited = findTripSave(db, tripId, savedId);
+  if (!cited) return { kind: 'unknown' };
+
+  // The saver is on the trip, and a trip's cities are the same for everyone on it.
+  const inTrip = tripCities(tripId, cited.user_id).some((city) => city.cityKey === cited.city_key
+    && (city.countryCode === null || city.countryCode === cited.country_code));
+  if (!inTrip) return { kind: 'out_of_scope', cityName: cited.city_name };
+
+  const row = catalogueRowOf(db, cited);
+  const freshest = freshestCopy(listTripSavesOfPlace(db, tripId, {
+    cityKey: cited.city_key,
+    countryCode: cited.country_code,
+    normalizedName: cited.normalized_name,
+  }));
+  return {
+    kind: 'ok',
+    place: row?.status === 'active' ? row : freshest,
+    cityName: freshest.city_name,
+    countryCode: cited.country_code,
+  };
 }
 
 export function savePlace(tripId, viewerId, placeId) {

@@ -15,6 +15,7 @@ import { countBookingDocuments } from '../documents.js';
 import { BOOKING_DETAILS, DETAIL_KEYS_BY_TYPE, namedDetailsOf } from '../bookingDetails.js';
 import { createDraft, getDraftForUser, findDraftByIdempotencyKey, computeDraftFingerprint } from './drafts.js';
 import { applyDraft } from './apply.js';
+import { savedSection, describeSaved, costsSection, describeCosts, conditionsSection, describeConditions } from './tripSections.js';
 import { prepareItineraryDraft } from './itineraryDraft.js';
 import { MCP_RULES } from '../itineraryOps.js';
 import { issueUploadTicket, getUploadTicket, uploadUrlFor } from './uploads.js';
@@ -374,14 +375,20 @@ export function registerReadTools(server, { userId, scopes, appUrl }) {
         'lists every stop in display order with its id, 0-based position, time, title, type, note, ' +
         'duration, coordinates, coordinateSystem and locationStatus. A stop with bookingLinked true ' +
         'is the itinerary entry of a booking (bookingId names it): its title, time and note follow ' +
-        'that booking.',
+        'that booking. ' +
+        '"saved" lists the places anyone on the trip saved for its cities: who saved each, the dates whose stops carry its name (inPlan), ' +
+        'whether the catalogue still lists it, and a savedId that add_stop can cite. ' +
+        '"costs" lists every cost of the trip with who paid and who owes what (settled or not), in amounts as text; yourTotals covers only ' +
+        'what this user paid. Costs change in the app only. ' +
+        '"conditions" lists what the bookings\' documents state (deadlines, requirements, allowances), each with its quote; verified is true when the ' +
+        'quote was matched to the document\'s own text. readsPending and readsHeld count the documents not read yet.',
       inputSchema: fromJsonSchema(withNullableOptionals({
         type: 'object',
         properties: {
           tripId: { type: 'string', description: 'The trip id.' },
           include: {
             type: 'array',
-            items: { type: 'string', enum: ['days', 'bookings', 'stops'] },
+            items: { type: 'string', enum: ['days', 'bookings', 'stops', 'saved', 'costs', 'conditions'] },
             description: 'Optional additional sections to include.',
           },
         },
@@ -425,7 +432,7 @@ export function registerReadTools(server, { userId, scopes, appUrl }) {
           if (withStops) {
             // Display order is the order getTripDetail returns; position is the 0-based index in it.
             // coordinateSystem rides with lat/lng because a mainland-China pin may be GCJ-02.
-            // No document facts here (D-37-7).
+            // No document facts here: they are the opt-in conditions section (D-37-7, D-45-7).
             entry.stops = day.stops.map((stop, position) => ({
               id: stop.id,
               position,
@@ -470,8 +477,23 @@ export function registerReadTools(server, { userId, scopes, appUrl }) {
         result.journeys = detail.journeys;
       }
 
+      // Opt-in only: each of these is private to its own section and is read only when it is asked for.
+      let sections = '';
+      if (include.includes('saved')) {
+        result.saved = savedSection({ userId, tripId, days: detail.days });
+        sections += describeSaved(result.saved);
+      }
+      if (include.includes('costs')) {
+        result.costs = await costsSection({ userId, tripId });
+        sections += describeCosts(result.costs);
+      }
+      if (include.includes('conditions')) {
+        result.conditions = conditionsSection({ tripId, days: detail.days });
+        sections += describeConditions(result.conditions);
+      }
+
       const stopCounts = withStops ? ` Stops: ${result.days.map((day) => `${day.date} ${day.stops.length}`).join(', ')}.` : '';
-      const text = `${formatTripLine(result.trip)}${result.days ? `, ${result.days.length} days` : ''}${result.bookings ? `, ${result.bookings.length} bookings, ${result.journeys.length} journey${result.journeys.length === 1 ? '' : 's'}` : ''}.${stopCounts}`;
+      const text = `${formatTripLine(result.trip)}${result.days ? `, ${result.days.length} days` : ''}${result.bookings ? `, ${result.bookings.length} bookings, ${result.journeys.length} journey${result.journeys.length === 1 ? '' : 's'}` : ''}.${stopCounts}${sections}`;
 
       return toolResult({ text, structuredContent: result });
     },
@@ -755,7 +777,8 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
         `${limits.maxOperations} operations per draft. null means the property is absent. add_stop takes ` +
         'dayId, an optional ref, an optional 0-based position (not with an order_day for that day), and ' +
         'either stop { title, type, time, duration, note, locationQuery, lat, lng, photoQuery } or ' +
-        'a placeId from search_places plus the stop\'s title, type, time, note and duration. update_stop ' +
+        'a placeId from search_places or a savedId from get_trip (never both) plus the stop\'s title, type, time, note and duration. ' +
+        'A place\'s category is not a stop type. A saved place counts as planned when a stop\'s title is its name. update_stop ' +
         'takes stopId and fields { title, type, time, note, duration, locationQuery }; "" clears a note or ' +
         'duration, and time "flexible" removes a stop\'s time. move_stop takes stopId, toDayId and an optional position (default: end of the day). ' +
         'remove_stop takes stopId.',
@@ -780,6 +803,7 @@ export function registerWriteTools(server, { userId, tokenId, scopes, appUrl, pu
                 ref: { type: 'string', maxLength: limits.refMax, description: 'add_stop: a label for the new stop so order_day can place it.' },
                 position: { type: 'integer', minimum: 0, description: 'add_stop and move_stop: 0-based position in the day.' },
                 placeId: { type: 'integer', description: 'add_stop: a placeId from search_places; the catalogue place supplies location, photo phrase and duration.' },
+                savedId: { type: 'string', description: 'add_stop: a savedId from get_trip\'s saved section, in place of a placeId.' },
                 stop: {
                   type: 'object',
                   description: 'add_stop: the new stop.',

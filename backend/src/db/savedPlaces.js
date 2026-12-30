@@ -41,6 +41,11 @@ export function listTripSavesOfPlace(db, tripId, { cityKey, countryCode, normali
   `).all({ tripId, cityKey, countryCode, normalizedName });
 }
 
+// One save, when the person who made it is on the trip now.
+export function findTripSave(db, tripId, savedId) {
+  return db.prepare(`${SAVES_BY_TRIP_PEOPLE} AND s.id = @savedId`).get({ tripId, savedId });
+}
+
 export function findOwnSave(db, savedId, userId) {
   return db.prepare('SELECT * FROM saved_places WHERE id = ? AND user_id = ?').get(savedId, userId);
 }

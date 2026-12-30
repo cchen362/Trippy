@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { normalizeName as frontendNormalizeName } from '../../frontend/src/utils/placeNames.js';
+import { normalizeName } from '../src/utils/placeNames.js';
 import { createHash } from 'node:crypto';
 import { BOOKING_DETAILS } from '../src/services/bookingDetails.js';
 
@@ -35,7 +36,7 @@ vi.mock('../src/config.js', () => ({
 const { default: Anthropic } = await import('@anthropic-ai/sdk');
 const {
   extractBookings, discoverDestination, streamCopilotResponse, generatePhotoDescriptor, coerceSceneType,
-  normalizeName, stripEditorialNamePrefix, sanitizeGeneratedAliases,
+  stripEditorialNamePrefix, sanitizeGeneratedAliases,
   MODEL_PROFILES, profileFor, requestSettings, classifyStop, COPILOT_PING_INTERVAL_MS,
   DISCOVERY_SELECTION_RULES, discoverySystemPrompt,
   EXTRACTION_MODEL, PHOTO_DESCRIPTOR_MODEL, COPILOT_MODEL, DISCOVERY_MODEL,

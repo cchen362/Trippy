@@ -106,7 +106,25 @@ describe('no MCP tool reaches Anthropic or starts a Discovery generation', () =>
       };
 
       await call('list_trips', {});
-      await call('get_trip', { tripId: existing.id, include: ['days', 'bookings', 'stops'] });
+      // Plan 45 W2: a save, a cost and an unread document, so each opt-in section has something to read.
+      const savedId = db.prepare(`
+        INSERT INTO saved_places (user_id, city_key, country_code, city_name, normalized_name, name, category, description, provenance, copied_at, created_at)
+        VALUES (?, 'osaka', 'JP', 'Osaka', 'cost saved', 'Cost Saved', 'food', 'A saved place', 'unverified', '2099-01-01T00:00:00.000Z', '2099-01-01T00:00:00.000Z')
+        RETURNING id
+      `).get(owner.id).id;
+      db.prepare(`
+        INSERT INTO expenses (trip_id, booking_id, payer_user_id, title, category, amount, currency, expense_date)
+        VALUES (?, ?, ?, 'Cost dinner', 'food', 9000, 'JPY', '2099-11-02')
+      `).run(existing.id, booking.id, owner.id);
+      db.prepare(`
+        INSERT INTO booking_attachments (booking_id, media_type, filename, size_bytes, content, content_hash, source)
+        VALUES (?, 'application/pdf', 'cost.pdf', 1, ?, 'cost-hash', 'manual')
+      `).run(booking.id, Buffer.from('x'));
+      const read = await call('get_trip', { tripId: existing.id, include: ['days', 'bookings', 'stops', 'saved', 'costs', 'conditions'] });
+      expect(read.structuredContent.saved[0].savedId).toBe(savedId);
+      expect(read.structuredContent.costs.expenses).toHaveLength(1);
+      expect(read.structuredContent.conditions.bookings).toEqual([]);
+      expect(db.prepare('SELECT COUNT(*) AS n FROM document_fact_reads').get().n).toBe(0);
       const stale = await call('search_places', { tripId: existing.id, destination: 'Osaka' });
       expect(stale.structuredContent.catalogueState).toBe('not_generated');
       db.prepare(`
@@ -138,6 +156,7 @@ describe('no MCP tool reaches Anthropic or starts a Discovery generation', () =>
         tripId: existing.id,
         operations: [
           { action: 'add_stop', dayId: costDay, stop: { title: 'Cost Added', type: 'food', locationQuery: 'Dotonbori' } },
+          { action: 'add_stop', dayId: costDay, savedId, stop: { title: 'Cost Saved', type: 'food' } },
           { action: 'update_stop', stopId: costStop, fields: { title: 'Cost Renamed' } },
         ],
       });

@@ -38,7 +38,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getDb } from '../../src/db/database.js';
 import { findDestination, getOrCreateDestination, insertPlaces } from '../../src/db/discoveryCatalogue.js';
-import { normalizeName } from '../../src/services/claude.js';
+import { normalizeName } from '../../src/utils/placeNames.js';
 import { enqueueForVerification, getDiscoveryBudgetStatus } from '../../src/services/discoveryVerify.js';
 import {
   FIXTURES_DIR, RUNS_DIR, latestRunFile, parseArgs, readRunFile,

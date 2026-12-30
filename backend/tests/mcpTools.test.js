@@ -242,8 +242,8 @@ describe('get_trip', () => {
     }
   });
 
-  // Plan 44 §2.8: saves live outside getTripDetail, so neither it nor get_trip carries one.
-  it('holds no saved place, although the trip has one', async () => {
+  // Plan 44 §2.8: saves live outside getTripDetail, so neither it nor get_trip carries one, unless `saved` is asked for (D-45-3).
+  it('holds no saved place unless it is asked for, although the trip has one', async () => {
     const created = await createTrip(owner.id, {
       title: 'Saves Trip', startDate: '2099-05-01', endDate: '2099-05-02',
       destinations: [{ city: 'Kyoto', countryCode: 'JP' }],
@@ -259,8 +259,10 @@ describe('get_trip', () => {
     const { client, server } = await connectClient(authInfoFor(owner.id, ['trips:read']));
     try {
       const result = await client.callTool({
-        name: 'get_trip', arguments: { tripId, include: ['days', 'bookings', 'stops'] },
+        name: 'get_trip', arguments: { tripId, include: ['days', 'bookings', 'stops', 'costs', 'conditions'] },
       });
+      const asked = await client.callTool({ name: 'get_trip', arguments: { tripId, include: ['saved'] } });
+      expect(asked.structuredContent.saved.map((place) => place.name)).toEqual(['MARK_SAVED_NAME']);
       expect(result.structuredContent.trip.id).toBe(tripId);
       for (const text of [
         result.content.map((part) => part.text).join('\n'),

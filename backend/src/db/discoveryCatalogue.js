@@ -11,7 +11,8 @@
 // Nothing trip-specific (trip id, user id, trip preferences) is ever
 // written to either table — this catalogue is destination-scoped only.
 
-import { normalizeName, coerceSceneType, DISCOVERY_CATEGORIES } from '../services/claude.js';
+import { coerceSceneType, DISCOVERY_CATEGORIES } from '../services/claude.js';
+import { normalizeName } from '../utils/placeNames.js';
 import { score } from '../services/discoveryRank.js';
 
 // Gets the destination row for (cityKey, countryCode), creating it if it

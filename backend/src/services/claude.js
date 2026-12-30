@@ -4,6 +4,7 @@ import { PROPOSE_ITINERARY_CHANGES_TOOL, SEARCH_DISCOVERY_CATALOGUE_TOOL, CHECK_
 import { normaliseForMatch } from './documentText.js';
 import { BOOKING_DETAILS } from './bookingDetails.js';
 import { assertAiAllowed } from './aiAccess.js';
+import { normalizeName } from '../utils/placeNames.js';
 
 let _client = null;
 
@@ -718,37 +719,6 @@ function extractionShapeError(reason, rawText) {
     status: 502,
     raw: rawText.slice(0, 2000),
   });
-}
-
-// Strips punctuation and common geographic suffixes so "Dujiangyan & Scenic Area"
-// and "Dujiangyan Scenic Area" collapse to the same canonical key.
-//
-// Mirrored verbatim in THREE places that must stay in sync (Plan 26 W1.3 /
-// F-26-9): this function, and — on the frontend — the copies being
-// consolidated into the single shared module frontend/src/utils/placeNames.js.
-// Any change here must be ported there too.
-//
-// [^\w\s] with no /u flag made \w ASCII-only, so any pure-CJK name (e.g.
-// 北京烤鸭, 故宫博物院) folded to "" — the first such item in a destination
-// claimed normalized_name = '' and every subsequent one was silently skipped
-// as a duplicate by insertPlaces (discoveryCatalogue.js). \p{L}\p{N} with /u
-// keeps any Unicode letter or number instead of only ASCII word characters —
-// canonicalGeoKey (utils/geoIdentity.js) is the fix template. This is
-// forward-only: existing normalized_name values are NOT backfilled (W3 will
-// have evidence about what a rewrite would merge before that's attempted).
-// Deliberately no NFD/diacritic folding here — that would change dedupe for
-// accented Latin names beyond this wave's scope.
-//
-// A name made only of those generic words ("Old Town", "City Centre") keeps
-// them: stripped to nothing, every such name would be the same place.
-export function normalizeName(str) {
-  const collapse = (text) => text.replace(/\s+/g, ' ').trim();
-  const folded = str
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ');
-  const stripped = collapse(folded
-    .replace(/\b(scenic area|& area|& park|national park|historic district|old town|city centre|city center)\b/g, ''));
-  return stripped || collapse(folded);
 }
 
 // D-30-1 (Plan 30 W3 second pass): the two volume/selection lines of the discovery prompt are

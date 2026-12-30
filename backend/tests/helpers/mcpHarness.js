@@ -16,22 +16,28 @@ export async function startHarness() {
   initDb(join(tmpDir, 'test.db'));
   await runMigrations();
   const owner = authService.setup('mcp-owner', 'password123', 'MCP Owner').user;
-  const scopes = ['trips:read', 'trips:write', 'documents:write'];
-  const tokenId = createToken(owner.id, { name: 'harness', scopes }).record.id;
-  const server = createTrippyMcpServer({
-    authInfo: { token: 'test', clientId: tokenId, scopes, extra: { userId: owner.id, tokenId } },
-    appUrl: 'http://localhost:5174',
-    publicUrl: 'http://localhost:3002/mcp',
-  });
-  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  const client = new Client({ name: 'harness', version: '1.0.0' });
-  await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
+  const open = [];
+  const connectAs = async (userId, scopes = ['trips:read', 'trips:write', 'documents:write']) => {
+    const tokenId = createToken(userId, { name: 'harness', scopes }).record.id;
+    const server = createTrippyMcpServer({
+      authInfo: { token: 'test', clientId: tokenId, scopes, extra: { userId, tokenId } },
+      appUrl: 'http://localhost:5174',
+      publicUrl: 'http://localhost:3002/mcp',
+    });
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const connected = new Client({ name: 'harness', version: '1.0.0' });
+    await Promise.all([server.connect(serverTransport), connected.connect(clientTransport)]);
+    open.push(connected, server);
+    return connected;
+  };
+  const client = await connectAs(owner.id);
 
   let keys = 0;
   const call = (name, args) => client.callTool({ name, arguments: args });
   return {
     owner,
     client,
+    connectAs,
     call,
     // Prepares with a fresh key; the caller's own idempotencyKey wins.
     prepare: async (args) => (await call('prepare_draft', { idempotencyKey: `key-${keys += 1}`, ...args })).structuredContent,
@@ -40,8 +46,7 @@ export async function startHarness() {
       title: 'Porto in May', startDate: '2099-05-10', endDate: '2099-05-14', destinations: [{ city: 'Porto', countryCode: 'PT' }], ...overrides,
     }, { prewarmDiscovery: false }).trip,
     async stop() {
-      await client.close();
-      await server.close();
+      for (const end of open) await end.close();
       getDb().close();
       rmSync(tmpDir, { recursive: true });
     },

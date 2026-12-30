@@ -14,7 +14,8 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DISCOVERY_CATEGORIES, normalizeName, stripEditorialNamePrefix } from '../../../../src/services/claude.js';
+import { DISCOVERY_CATEGORIES, stripEditorialNamePrefix } from '../../../../src/services/claude.js';
+import { normalizeName } from '../../../../src/utils/placeNames.js';
 import { EVAL_DATA_DIR } from '../runner.mjs';
 import { max, median } from './common.mjs';
 

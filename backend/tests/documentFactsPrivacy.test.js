@@ -14,8 +14,8 @@ import { copilotTripContext } from '../src/services/copilotTools.js';
 import { createTrippyMcpServer } from '../src/services/mcp/server.js';
 
 // D-37-7 (Plan 37): facts are private trip data. A fact row with a distinctive quote must not appear in
-// the public share payload, in MCP get_trip, or in the co-pilot's trip context. (The /detail payload is
-// held by tests/documentFactsRoute.test.js.)
+// the public share payload, in the co-pilot's trip context, or in MCP get_trip unless its `conditions` section is
+// asked for (D-45-7, Plan 45). (The /detail payload is held by tests/documentFactsRoute.test.js.)
 
 const SECRET_QUOTE = 'Zebra-7731 cancellation lines must stay private';
 const SECRET_LABEL = 'Zebra-7731 label';
@@ -67,7 +67,7 @@ describe('facts stay out of every other payload (D-37-7)', () => {
     expectNoFacts(getSharedTrip(token));
   });
 
-  it('MCP get_trip, with every optional section included', async () => {
+  it('MCP get_trip, with every optional section but conditions, which alone carries them', async () => {
     const server = createTrippyMcpServer({
       authInfo: { token: 'test', clientId: 'test-client-id', scopes: ['trips:read'], extra: { userId: owner.id } },
       appUrl: 'http://localhost:5174',
@@ -77,9 +77,15 @@ describe('facts stay out of every other payload (D-37-7)', () => {
     const client = new Client({ name: 'test-client', version: '1.0.0' });
     await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
     try {
-      const result = await client.callTool({ name: 'get_trip', arguments: { tripId, include: ['days', 'bookings'] } });
+      const get = (include) => client.callTool({ name: 'get_trip', arguments: { tripId, include } });
+      const result = await get(['days', 'bookings', 'stops', 'saved', 'costs']);
       expect(result.structuredContent.bookings).toHaveLength(1);
       expectNoFacts(result);
+      expectNoFacts(await get(undefined));
+
+      const { conditions, ...rest } = (await get(['days', 'bookings', 'stops', 'saved', 'costs', 'conditions'])).structuredContent;
+      expect(conditions.bookings[0].facts[0].quote).toBe(SECRET_QUOTE);
+      expectNoFacts(rest);
     } finally {
       await client.close();
       await server.close();

@@ -11,6 +11,7 @@ import {
   previewStopLocation,
 } from './stops.js';
 import { buildTripScopes, listTripScopes } from './trips.js';
+import { findSavedPlaceForTrip } from './savedPlaces.js';
 
 // Plan 11 Wave 2 — the rules every itinerary change goes through, whoever proposes it.
 //
@@ -63,7 +64,8 @@ export const MCP_RULES = Object.freeze({
   stopTypes: Object.freeze(['experience', 'food', 'explore']),
   actions: Object.freeze(['add_stop', 'remove_stop', 'move_stop', 'update_stop', 'order_day']),
   opKeys: Object.freeze({
-    add_stop: Object.freeze(['dayId', 'stop', 'placeId', 'placeVerified', 'ref', 'position']),
+    // D-45-3 (Plan 45): savedId is an MCP input only; the co-pilot's rules do not list it.
+    add_stop: Object.freeze(['dayId', 'stop', 'placeId', 'savedId', 'placeVerified', 'ref', 'position']),
     remove_stop: Object.freeze(['stopId']),
     move_stop: Object.freeze(['stopId', 'toDayId', 'position']),
     update_stop: Object.freeze(['stopId', 'fields']),
@@ -262,6 +264,18 @@ function firstOperationIssue(op, label, tripId, rules) {
         return { code: 'place_out_of_scope', message: `${label} (add_stop) references a place outside this trip's destinations.` };
       }
     }
+    if ('savedId' in op) {
+      if (typeof op.savedId !== 'string' || !op.savedId) {
+        return { code: 'invalid_saved_id', message: `${label} (add_stop) savedId must be non-empty text.` };
+      }
+      const lookup = findSavedPlaceForTrip(tripId, op.savedId);
+      if (lookup.kind === 'unknown') {
+        return { code: 'saved_place_unknown', message: `${label} (add_stop) references a saved place that nobody on this trip holds.` };
+      }
+      if (lookup.kind === 'out_of_scope') {
+        return { code: 'saved_place_out_of_scope', message: `${label} (add_stop) references a place saved for ${lookup.cityName}, which is not one of this trip's cities.` };
+      }
+    }
   } else if (op.action === 'remove_stop') {
     return requireInTripStop(label, 'remove_stop', op.stopId, tripId, rules).issue ?? null;
   } else if (op.action === 'move_stop') {
@@ -363,13 +377,19 @@ function mcpOperationIssues(op, label, index, limits) {
       checkLength(stop.duration, limits.durationMax, 'stop.duration', 'stop.duration');
       checkLength(stop.locationQuery, limits.locationQueryMax, 'stop.locationQuery', 'stop.locationQuery');
       checkLength(stop.photoQuery, limits.photoQueryMax, 'stop.photoQuery', 'stop.photoQuery');
-      if ('placeId' in op) {
+      if ('placeId' in op || 'savedId' in op) {
+        const [code, cited, supplier] = 'placeId' in op
+          ? ['place_id_conflicts_with_stop_field', 'placeId', 'catalogue place']
+          : ['saved_id_conflicts_with_stop_field', 'savedId', 'saved place'];
         for (const key of ['locationQuery', 'lat', 'lng', 'photoQuery']) {
           if (stop[key] != null) {
-            add('place_id_conflicts_with_stop_field', `${label} (add_stop) stop.${key} cannot be combined with a placeId; the catalogue place supplies it.`);
+            add(code, `${label} (add_stop) stop.${key} cannot be combined with a ${cited}; the ${supplier} supplies it.`);
           }
         }
       }
+    }
+    if ('placeId' in op && 'savedId' in op) {
+      add('place_id_conflicts_with_saved_id', `${label} (add_stop) has both a placeId and a savedId; a stop comes from one place.`);
     }
   } else if (op.action === 'update_stop' && isPlainObject(op.fields)) {
     const fields = op.fields;
@@ -661,8 +681,9 @@ export function judgeOperations(operations, tripId, rules) {
 // from the caller. Catalogue coordinates are trusted only for provenance === 'verified' rows
 // — the same line serializePlaceRow draws (routes/discovery.js:47) — because those came
 // through our own resolver pipeline; any other row gets no coordinate fields at all, so
-// resolveCreateStopData's normal resolver runs against the location hints below.
-function buildGroundedStopInput(op, place, destinationRow) {
+// resolveCreateStopData's normal resolver runs against the location hints below. `place` is a catalogue
+// row or a saved place's copy of one: the two tables share these column names.
+function buildGroundedStopInput(op, place, { cityName, countryCode }) {
   const stop = op.stop;
   const aliases = JSON.parse(place.aliases_json || '[]');
   const base = {
@@ -671,8 +692,8 @@ function buildGroundedStopInput(op, place, destinationRow) {
     time: stop.time ?? null,
     note: stop.note ?? null,
     locationQuery: place.name,
-    locationCity: destinationRow.display_name,
-    locationCountry: destinationRow.country_code || null,
+    locationCity: cityName,
+    locationCountry: countryCode || null,
     localName: place.local_name,
     locationAliases: [place.local_name, ...aliases].filter(Boolean),
     duration: stop.duration ?? place.estimated_duration,
@@ -735,9 +756,22 @@ function buildAddStopInput(op, tripId, rules) {
   if (Number.isInteger(op.placeId)) {
     // Validation already confirmed this resolves 'ok' (active, in-scope).
     const { place, destinationRow } = lookupGroundedPlace(op.placeId, tripId);
-    return buildGroundedStopInput(op, place, destinationRow);
+    return buildGroundedStopInput(op, place, { cityName: destinationRow.display_name, countryCode: destinationRow.country_code });
+  }
+  if (typeof op.savedId === 'string') {
+    const saved = findSavedPlaceForTrip(tripId, op.savedId);
+    // A person can remove a save between the last validation and here.
+    if (saved.kind !== 'ok') {
+      throw Object.assign(new Error('A saved place in this draft was removed from the saves while it was being applied.'), { code: 'stale', status: 409 });
+    }
+    return buildGroundedStopInput(op, saved.place, saved);
   }
   return enrichStop(op.stop, rules.coordinateTag);
+}
+
+// The name an add_stop's pin is looked up by, for a message about that lookup.
+export function lookupNameOf(op, tripId, rules) {
+  return buildAddStopInput(op, tripId, rules).locationQuery;
 }
 
 function cancelled() {
@@ -764,10 +798,12 @@ export async function resolveOperations({ userId, tripId, operations, rules, sig
     if (onProgress) await onProgress({ done, total });
   };
 
+  // Built before the first await, so a place that changes during the lookups cannot change what is added.
+  const addInputs = addOps.map((op) => buildAddStopInput(op, tripId, rules));
   const resolvedAdds = [];
-  for (const op of addOps) {
+  for (const [index, op] of addOps.entries()) {
     if (signal?.aborted) throw cancelled();
-    const data = await resolveCreateStopData(userId, op.dayId, buildAddStopInput(op, tripId, rules), photoOptions);
+    const data = await resolveCreateStopData(userId, op.dayId, addInputs[index], photoOptions);
     resolvedAdds.push({ data, ref: op.ref ?? null, dayId: op.dayId, position: op.position ?? null });
     await step();
   }
@@ -791,17 +827,18 @@ export async function previewPins({ userId, tripId, operations, rules, signal, o
   const targets = operations
     .map((op, operationIndex) => ({ op, operationIndex }))
     .filter(({ op }) => op.action === 'add_stop'
-      || (op.action === 'update_stop' && ('locationQuery' in op.fields || 'title' in op.fields)));
+      || (op.action === 'update_stop' && ('locationQuery' in op.fields || 'title' in op.fields)))
+    // Built before the first await, as resolveOperations does.
+    .map((target) => (target.op.action === 'add_stop' ? { ...target, input: buildAddStopInput(target.op, tripId, rules) } : target));
   const pins = [];
   // A starting {done: 0} call lets the caller send its first progress notification before the first lookup.
   if (onProgress) await onProgress({ done: 0, total: targets.length });
-  for (const { op, operationIndex } of targets) {
+  for (const { op, operationIndex, input } of targets) {
     if (signal?.aborted) throw cancelled();
     let location;
     let lookup;
     let title;
     if (op.action === 'add_stop') {
-      const input = buildAddStopInput(op, tripId, rules);
       location = await previewStopLocation(userId, { dayId: op.dayId, input });
       title = op.stop.title;
       // A verified catalogue place carries trusted coordinates, so no provider request is made for it.
