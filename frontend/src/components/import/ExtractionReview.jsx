@@ -23,7 +23,7 @@ export default function ExtractionReview({
         <p className="font-body text-lg mb-6" style={{ color: 'var(--cream-dim)' }}>
           {extraction.summary}
         </p>
-        {/* Q-47-16 (Plan 47) is open: until it is ruled, a plan's places reach an existing trip through the co-pilot. */}
+        {/* D-47-28 (Plan 47): Import will read a plan's places too. Until W5 is built, the co-pilot is their way into a trip. */}
         {extraction.isTravelRelated && (
           <p className="font-body text-lg mb-6" style={{ color: 'var(--cream-dim)' }}>
             Import takes bookings only. If there are places in it for your days, paste them to the co-pilot.

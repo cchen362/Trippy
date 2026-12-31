@@ -1,6 +1,6 @@
 # Implementation Plan 47 — Paste a Plan
 
-**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 COMPLETE 2026-12-31 (§5, "W1 Part B result"); its live check on three plans passed. W2 COMPLETE 2026-12-31 (§5, "W2 result").** **W3 COMPLETE 2026-12-31 (§5, "W3 result"): New Trip reads a pasted plan, walks through it in four steps and saves it.** **W4 COMPLETE 2026-12-31 (§5, "W4 result"): one box takes text, screenshots, PDF, Word and Excel, in New Trip and Import, and a picture can be pasted into a booking. W0 to W4 DEPLOYED 2026-12-31 at `ad2530a` (§5, "W6 result"); the owner's pass on production is open. Next: W5, once Q-47-16 is ruled.** A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-27 on 2026-12-31 (§3).
+**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 COMPLETE 2026-12-31 (§5, "W1 Part B result"); its live check on three plans passed. W2 COMPLETE 2026-12-31 (§5, "W2 result").** **W3 COMPLETE 2026-12-31 (§5, "W3 result"): New Trip reads a pasted plan, walks through it in four steps and saves it.** **W4 COMPLETE 2026-12-31 (§5, "W4 result"): one box takes text, screenshots, PDF, Word and Excel, in New Trip and Import, and a picture can be pasted into a booking. W0 to W4 DEPLOYED 2026-12-31 at `ad2530a` (§5, "W6 result"); the owner's pass on production is open. Next: W5, which is now Import reading a whole plan into a trip (D-47-28); its mockup comes first.** A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-29 on 2026-12-31 (§3).
 
 **Origin.** The session that scoped sign-in for the connector (Plan 46, shelved by the owner 2026-12-31) ended on a different way to lower the barrier for a friend trying Trippy: plan the trip in the assistant they already use, copy the result, paste it into Trippy. No connection, no token.
 
@@ -30,11 +30,11 @@
 | A street stall or a photo spot no map knows | n/a | Kept, shown as having no pin yet, never dropped |
 | A screenshot or PDF of an itinerary | Bookings only | The same full review |
 | A Word or Excel file | Refused: "use an image or PDF" | Read like pasted text (W4, built) |
-| Paste into the co-pilot inside a trip | Works for places, but under half get a map pin | Places get their pin; the box takes several lines (W5) |
+| A plan for a trip you already have | Import keeps its bookings and drops its places | Import reads all of it and lays it onto the trip's own days (W5) |
 
 **Cost.** One new reader (a model call of about 2 to 3 cents per paste, measured on the current reader). One new review screen. One server operation that saves a reviewed plan. Saved learns to hold a place Discovery never listed. Two new dependencies for Word and Excel (W4 only). Probably no migration (F-47-12); the next free number is 046.
 
-**What it cannot do.** It does not check that a pasted place exists: an assistant's invented café arrives as a place with no pin. It does not read a plan while the person's AI is paused. It does not merge a paste into a trip that already has a plan, except through the co-pilot (W5).
+**What it cannot do.** It does not check that a pasted place exists: an assistant's invented café arrives as a place with no pin. It does not read a plan while the person's AI is paused. Inside a trip a paste only adds; it never changes or removes what the trip holds (W5).
 
 ---
 
@@ -92,7 +92,7 @@ The screen's layout is not designed here. W3 starts with a mockup the owner appr
 
 The reader's API accepts neither Word nor Excel: its documentation says to convert both to text or PDF first (checked 2026-12-31). The conversion runs **in the browser**. The file becomes a `text` input with its file name, which `validateInputs` already accepts, so the upload API, the stored artifact and the measured prompt do not change, and the pictures, comments and author details inside a file never leave the person's device. No model call is added.
 
-**2.8 Inside a trip (W5).** The co-pilot's `add_stop` gains the place name as its own field, its message box takes several lines, and its instructions gain a short section for a plan the traveller brings: use the traveller's places as given, do not search the catalogue for them, name what was left out, and never say a stop has no pin. The co-pilot still creates no booking and still changes nothing without an applied proposal.
+**2.8 Inside a trip (W5).** Import reads a whole plan with New Trip's reader, and a review lays it onto the trip's own days before anything is saved (D-47-28). It only adds. The co-pilot is not part of this plan any more (D-47-29).
 
 ---
 
@@ -105,7 +105,7 @@ The reader's API accepts neither Word nor Excel: its documentation says to conve
 - **D-47-5: a vague or unfindable place is kept**, shown as having no pin, never dropped and never given a guessed pin.
 - **D-47-6: while AI is paused the paste box is the existing paused notice.** Nothing new is built for it.
 - **D-47-7: every test plan, booking and file is invented, and a cheaper model writes them.** The owner makes no fictitious booking by hand. No real booking, name or reference enters a fixture.
-- **D-47-8: pasting inside an existing trip is done by improving the co-pilot**, as the last build wave.
+- **D-47-8: pasting inside an existing trip is done by improving the co-pilot**, as the last build wave. *Replaced by D-47-28.*
 - **D-47-9: the plan is number 47.** 46 stays with the shelved sign-in.
 - **D-47-10: the review screen is approved as a mockup before it is built** (was Q-47-1). W3 starts with it.
 - **D-47-11: a pasted save shows to everyone on the trip, with the saver's name,** the same rule as every other save (D-44-1; was Q-47-2).
@@ -127,6 +127,8 @@ The reader's API accepts neither Word nor Excel: its documentation says to conve
 - **D-47-25: four things at a time stays the limit** (was Q-47-13). Raising it means measuring both readers again.
 - **D-47-26: New Trip and Import handle an upload the same way** (was Q-47-14, from the owner's "both should do the same job"): one box, the same files, the same refusals. A Word or Excel file is not listed under the booking's Documents, because only its words are kept.
 - **D-47-27: a phone gets a Paste button, as long as it stays small** (was Q-47-15). It uses the same hook as every other way in. If it needs more than the button and one clipboard read, it is left out and the result says so.
+- **D-47-28: inside a trip, Import reads the whole plan** (was Q-47-16; replaces D-47-8 and the old W5). It uses New Trip's reader and review, and lays the plan onto the trip's own days. The reason: after W4 the co-pilot is the weakest way in. It takes text only, no bookings, leaves out places without a day (F-47-6), and got a pin for 10 of 23 stops (F-47-9), while New Trip has all of it, measured.
+- **D-47-29: the co-pilot gets a plan of its own, after W5.** Its findings, direction and order are in `docs/superpowers/reviews/2026-12-31-copilot-review.md`: first what it can see, then suggestions that can be judged, then one-tap jobs. The two useful parts of the old W5, a place name on `add_stop` and a message box of several lines, move there.
 
 W1 stamps D-47-12, D-47-13 and D-47-14 (`planRules.js`) and D-47-5 (`planImport.js`), W2 stamped D-47-3 (`savedPlaces.js`, `planImport.js`) and added the Plan 44 amendment to `docs/DECISIONS.md`, and W3 stamped D-47-2, D-47-15 to D-47-21 (`utils/planReview.js`, `components/planReview/`, `planImport.js`). W4 stamped D-47-22 and D-47-24 to D-47-27 (`clipboardPaste.js`, `useSheetIntake.js`, `useCaptureInputs.js`, `captureFile.js`, `CaptureInput.jsx`, `PastedDocument.jsx`).
 
@@ -134,11 +136,9 @@ W1 stamps D-47-12, D-47-13 and D-47-14 (`planRules.js`) and D-47-5 (`planImport.
 
 ## 4. Owner questions
 
-Open, before W5 (it does not block W4):
+None open. W5's own questions are listed in W5 and are settled with its mockup.
 
-- **Q-47-16: should Import, inside a trip, also read the places and the days of a plan?** Today only New Trip does. Import reads bookings alone, and drops a plan's places without a word (F-47-3). D-47-8 gives that job to the co-pilot, which takes pasted text but no files, so an Excel itinerary has no way into an existing trip except by copying its cells. The other way is to give Import New Trip's reader and a review that lays the plan onto the trip's own days. That is a wave of its own, larger than W5. Recommended: build W4 first and rule this before W5, because it could change or replace W5.
-
-Answered: Q-47-12 to Q-47-15 were answered on 2026-12-31 and are D-47-24 to D-47-27. Q-47-10 and Q-47-11 were answered on 2026-12-31 with the approval of the mockup and are D-47-20 and D-47-21. Q-47-7, Q-47-8 and Q-47-9 were answered on 2026-12-31 and are D-47-16, D-47-17 and D-47-18. Q-47-6 was answered on 2026-12-31 and is D-47-15. Q-47-5 was answered on 2026-12-31 and is D-47-14. Q-47-4 was answered on 2026-12-31 and is D-47-13. Q-47-3 was answered on 2026-12-31 and is D-47-12. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
+Answered: Q-47-16 was answered on 2026-12-31 and is D-47-28. Q-47-12 to Q-47-15 were answered on 2026-12-31 and are D-47-24 to D-47-27. Q-47-10 and Q-47-11 were answered on 2026-12-31 with the approval of the mockup and are D-47-20 and D-47-21. Q-47-7, Q-47-8 and Q-47-9 were answered on 2026-12-31 and are D-47-16, D-47-17 and D-47-18. Q-47-6 was answered on 2026-12-31 and is D-47-15. Q-47-5 was answered on 2026-12-31 and is D-47-14. Q-47-4 was answered on 2026-12-31 and is D-47-13. Q-47-3 was answered on 2026-12-31 and is D-47-12. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
 
 ---
 
@@ -512,14 +512,32 @@ A save cut off between lookups left no trip, day, booking or stop behind, on all
 
 **Not verified.** The other pastes were made-up clipboard events: a file copied in Explorer and a picture from the screenshot key were not tried for real. Import's reading of such files, because the scratch server refuses that model call; its reader and its request are unchanged. A HEIC photo in Safari. **For the owner:** the Paste button on a real iPhone.
 
-### W5 — Pasting inside a trip (the co-pilot)
+### W5 — Import reads a whole plan into a trip
 
-**Orchestrator:** Opus 5.6 at high effort, coding it itself. A change to the co-pilot's instructions moves every reply, so it is measured, not judged by eye.
+**Status:** NOT STARTED. The direction is approved (D-47-28); the mockup and the questions below come before any code.
 
-- The place name on `add_stop` (tool schema, `COPILOT_RULES`), the several-line message box, the instructions of §2.8.
-- The 20 existing co-pilot scenarios show no regression; three paste scenarios are added.
+**Orchestrator:** Opus 5.6 at high effort. It designs, draws the mockup and writes the save itself, because a save into a trip that already holds things is where a silent fault costs most. The review screen can go to a Sonnet subagent once the mockup is approved.
 
-**Verification:** the harness results before and after; in a browser, paste the Lisbon places into an existing trip, apply, and count the pins against F-47-9.
+**What the person gets.** In a trip, Import takes the same box as today. A booking confirmation works as it does now. A plan also shows its places, laid onto the trip's own days, with the places without a day going to Saved. One review, one save.
+
+**What exists to build on.**
+- The reader and its rules (`readPlan`, `planRules.js`), the map check (`checkPlanPins`), the review's parts (`components/planReview/`, `utils/planReview.js`) and one-transaction saving (`savePlan`).
+- `savePlan` makes a new trip and works out its days by building it once and rolling back. A trip that exists has real days, stops, bookings and towns, so the save needs its own path that shares the pieces.
+- Import's warnings for a booking the trip already holds, and its offer to extend the trip's dates (`CaptureFlow.jsx`, `ExtractionReview.jsx`).
+- `daysHoldingPlace` (`utils/placeInTrip.js`, mirrored in the backend): whether a place is already in the plan.
+
+**To settle first, with the mockup** (owner questions where the answer changes what a person sees):
+1. **One reader or two.** Import uses `extractBookings` and one request; `readPlan` sends two. Whether the plan reader reads a plain booking confirmation as well is measured on the extraction fixtures before it takes Import over. A worse read of bookings is not accepted for the sake of one reader.
+2. **Which day is which.** A plan with the trip's dates, with other dates, with day numbers only, and with more days than the trip has.
+3. **What the trip already holds.** A place already in the plan, a booking already held, a second hotel for the same night.
+4. **A day's town.** A pasted night's town must not overwrite a town the trip's bookings or the person already gave that day.
+5. **The trip changes while the review is open,** by a collaborator or in another tab.
+6. **The same upload twice.** An artifact becomes one trip today (`savedTripOf`); here it is added to a trip that exists.
+7. **How the review looks** when the trip step and "about you" fall away, and when an upload holds bookings alone.
+
+**Rules that stand.** Only adds, never changes or removes (§ "Not in scope"). D-47-2, D-47-3, D-47-5, D-47-12 to D-47-16, D-47-18, D-47-26. No model call in the save. No booking or place is dropped without a word. Collaborators may use it as they use Import today; while AI is paused the box is the paused notice (D-47-6).
+
+**Verification.** The extraction and plan fixtures before and after, if the reader changes. Tests for each case in 2 to 6. In a browser at 375px and desktop, on an invented trip that already has stops, bookings and a day's town of its own: a dated plan, a plan with day numbers only, an Excel plan, and a lone booking confirmation. Then compare the trip row by row: what it held before is unchanged. Ask before spending clearly more than $1 on model calls.
 
 ### W6 — Deploy and the owner's pass
 
