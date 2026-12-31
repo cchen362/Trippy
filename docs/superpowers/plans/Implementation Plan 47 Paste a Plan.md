@@ -136,7 +136,7 @@ W1 stamps D-47-12, D-47-13 and D-47-14 (`planRules.js`) and D-47-5 (`planImport.
 
 ## 4. Owner questions
 
-Open, both from W5 and explained there: **Q-47-17**, is what the trip already has left out of a paste unless the person adds it, and **Q-47-18**, does Plan get an Import button too.
+Open, both from W5 and explained there: **Q-47-17**, is what the trip already has left out of a paste unless the person adds it, and **Q-47-18**, does Plan's Add Place button become a “+ Add” menu that also holds Import (the owner's idea, redrawn 2026-12-31).
 
 Answered: Q-47-16 was answered on 2026-12-31 and is D-47-28. Q-47-12 to Q-47-15 were answered on 2026-12-31 and are D-47-24 to D-47-27. Q-47-10 and Q-47-11 were answered on 2026-12-31 with the approval of the mockup and are D-47-20 and D-47-21. Q-47-7, Q-47-8 and Q-47-9 were answered on 2026-12-31 and are D-47-16, D-47-17 and D-47-18. Q-47-6 was answered on 2026-12-31 and is D-47-15. Q-47-5 was answered on 2026-12-31 and is D-47-14. Q-47-4 was answered on 2026-12-31 and is D-47-13. Q-47-3 was answered on 2026-12-31 and is D-47-12. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
 
@@ -528,10 +528,10 @@ A save cut off between lookups left no trip, day, booking or stop behind, on all
 - *Gain and cost:* no doubles after a paste, and pasting a newer version of the same plan adds only what is new. If you do want a place on both days, that is one tap. It goes by name, so "Belém Tower" and "Torre de Belém" count as two places and both would show.
 - *Recommendation:* yes, leave them out. A double is easy to miss and has to be found and removed later.
 
-**Q-47-18. An Import button in Plan as well?**
-- *In plain words:* Import is only in Logistics today, where it reads "Import confirmations". A plan is mostly places, and you look for those in Plan.
+**Q-47-18. Import in Plan too, inside a “+ Add” menu?** The first drawing had a third button in Plan. The owner found a menu neater and asked for it to be drawn (2026-12-31). The new drawing waits for approval.
+- *In plain words:* there is one Import, with two ways to it. In Plan, “+ Add Place” becomes “+ Add” and opens two choices: “A place”, which is today's Add Place for the open day, and “Import”, for the whole trip. In Logistics the button reads “Import” instead of “Import confirmations”.
 - *Example:* you are on an empty Friday in Plan with a list from a friend. Today you would have to know that Logistics is the way in.
-- *Gain and cost:* the new ability is found. Plan's row of buttons gets a third one, which still fits on one line on a phone. The Logistics button becomes "Import".
+- *Gain and cost:* the new ability is found, and Plan keeps two buttons. Adding one place takes two taps instead of one.
 - *Recommendation:* yes. Without it most of this wave stays hidden.
 
 #### What was measured (question 1: one reader or two)
@@ -595,6 +595,8 @@ A save cut off between lookups left no trip, day, booking or stop behind, on all
 
 **7. The review.** Steps: Dates, Booked, Days. "You" falls away. "Add it now" stands on the first step (D-47-21), and the last button is "Add to trip" with a line that counts what is added. Bookings alone show one screen and "Add 2 bookings". After a plan the person lands in Plan on the first day that got something; after bookings alone they stay in Logistics. Import's empty screen no longer points to the co-pilot.
 
+**The “+ Add” menu in Plan** (Q-47-18). It has the look and the behaviour of Discovery's “Add to day” list (`DayPicker.jsx`): obsidian, rows of at least 48px, opened below or above the button, closed by Escape, a tap outside or the button itself, with the focus back on the button after Escape. The two share that behaviour in one component; it is not copied. “A place” is off while no day is open, as Add Place is today; “Import” is not. While AI is paused, “Import” opens the paused notice (D-47-6). “Enter manually” in the box opens the same booking form over Plan.
+
 **The order of a day.** The trip's stops and the plan's places each keep their own order. Each row counts from the last stated time before it in its own list, and on a tie the trip's stop goes first. A place the day already holds stands for the trip's row, so the places after it follow it. A pasted booking's row then goes in by `orderDay`'s rule.
 
 **The save** is its own function, `addPlanToTrip` in `services/planIntoTrip.js`, and shares `savePlan`'s parts. It makes no model call.
@@ -614,7 +616,7 @@ It serves bookings alone too. **F-47-55. Today's Import is not all or nothing:**
 
 1. **Rules and reader (Opus):** the pure rules (held things, day order, first day, `basis`) in `services/planIntoTrip.js` and mirrored in `frontend/src/utils/planInTrip.js`, held equal by a test as `layBooking` is; the three requests and their merge.
 2. **Save (Opus):** `addPlanToTrip`, the routes, the tests against a trip that holds things.
-3. **Screens (one Sonnet subagent, after 1 and the shape of 2):** the calendar, the held rows and cards, `CaptureFlow` on New Trip's review parts, the button in Plan. `ExtractionReview` and `ExtractedBookingCard` go. It touches no backend file.
+3. **Screens (one Sonnet subagent, after 1 and the shape of 2):** the calendar, the held rows and cards, `CaptureFlow` on New Trip's review parts, the “+ Add” menu in Plan. `ExtractionReview` and `ExtractedBookingCard` go. It touches no backend file.
 4. **Check (Opus):** the measurements, the browser pass, the row-by-row comparison.
 
 No migration is needed: `import_artifacts` already holds a trip.
@@ -626,6 +628,7 @@ No migration is needed: `import_artifacts` already holds a trip.
 - **Held:** each rule in 3, and what must not be held: a return leg, two travellers on one flight with two references, one route with two flight numbers.
 - **Towns:** override, hotel and landing are kept; seed and previous are filled; the later day with stops keeps its town; an empty later day follows; a hotel booked afterwards still moves it.
 - **Save:** a failure at any point leaves the trip byte for byte as it was; a change before the lookups and one during them both give `trip_changed`; a second save adds nothing; a collaborator can save; someone not on the trip cannot.
+- **The menu:** both choices open what they name; “A place” is off without a day; Escape, a tap outside and the button close it; Discovery's day list still passes its own tests.
 - **Unchanged:** `mcpCostBoundary.test.js` and `sharePrivacy.test.js` untouched.
 
 #### Verification
