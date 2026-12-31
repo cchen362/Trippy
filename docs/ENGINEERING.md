@@ -343,6 +343,7 @@ Never call work complete from a build alone when behavior, data migration, or a 
 - **A deleted or renamed file** is corrected where it is claimed.
 - **A new stop** also needs a place (`at`, `label`). The same check refuses a name on a line, a stop or another name, a stop on a line that does not call there, two lines on top of each other, a stop, its name or a band's words less than 7.5 units inside their band, two bands that overlap, anything past the edge, and more line crossings than `crossings` allows. Move the stop, its label side or the line's points. Raise the budget only when no route avoids the crossing, and look at the page before committing.
 - **When what a stop does has changed, correct its `blurb` too.** No check can see that.
+- **When something new travels through Trippy, or takes a new path, draw it (owner rule, 2026-12-31).** Add the leg to a line's `branches` and correct the line's `story`, in the same commit as the code. No check can see this either: a commit passes once its files are claimed. At the end of a wave, follow what it added from where a person starts it to where they see the result, and compare that with the lines. All eight colours are in use, so a new journey joins the line whose stops it shares.
 
 Stage `docs/map/map.json` and commit again: the hook reads what is staged, not what is on disk. Never pass `--no-verify`; it also skips the secrets check. To check by hand, run `python ops/map/build_map.py --check`; without the flag it draws the page.
 
