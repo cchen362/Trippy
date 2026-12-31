@@ -1,6 +1,6 @@
 # Implementation Plan 47 — Paste a Plan
 
-**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 COMPLETE 2026-12-31 (§5, "W1 Part B result"); its live check on three plans passed. W2 COMPLETE 2026-12-31 (§5, "W2 result").** **W3 COMPLETE 2026-12-31 (§5, "W3 result"): New Trip reads a pasted plan, walks through it in four steps and saves it.** **W4 COMPLETE 2026-12-31 (§5, "W4 result"): one box takes text, screenshots, PDF, Word and Excel, in New Trip and Import, and a picture can be pasted into a booking. W0 to W4 DEPLOYED 2026-12-31 at `ad2530a` (§5, "W6 result"); the owner's pass on production is open. Next: W5, which is now Import reading a whole plan into a trip (D-47-28). It is DESIGNED and drawn (2026-12-31), not built: it waits for the owner's approval of the mockup and answers to Q-47-17 and Q-47-18.** A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-29 on 2026-12-31 (§3).
+**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 COMPLETE 2026-12-31 (§5, "W1 Part B result"); its live check on three plans passed. W2 COMPLETE 2026-12-31 (§5, "W2 result").** **W3 COMPLETE 2026-12-31 (§5, "W3 result"): New Trip reads a pasted plan, walks through it in four steps and saves it.** **W4 COMPLETE 2026-12-31 (§5, "W4 result"): one box takes text, screenshots, PDF, Word and Excel, in New Trip and Import, and a picture can be pasted into a booking. W0 to W4 DEPLOYED 2026-12-31 at `ad2530a` (§5, "W6 result"); the owner's pass on production is open. Next: W5, which is now Import reading a whole plan into a trip (D-47-28). Its design and mockup are APPROVED (2026-12-31, D-47-30 to D-47-32); it is not built.** A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-32 on 2026-12-31 (§3).
 
 **Origin.** The session that scoped sign-in for the connector (Plan 46, shelved by the owner 2026-12-31) ended on a different way to lower the barrier for a friend trying Trippy: plan the trip in the assistant they already use, copy the result, paste it into Trippy. No connection, no token.
 
@@ -129,6 +129,9 @@ The reader's API accepts neither Word nor Excel: its documentation says to conve
 - **D-47-27: a phone gets a Paste button, as long as it stays small** (was Q-47-15). It uses the same hook as every other way in. If it needs more than the button and one clipboard read, it is left out and the result says so.
 - **D-47-28: inside a trip, Import reads the whole plan** (was Q-47-16; replaces D-47-8 and the old W5). It uses New Trip's reader and review, and lays the plan onto the trip's own days. The reason: after W4 the co-pilot is the weakest way in. It takes text only, no bookings, leaves out places without a day (F-47-6), and got a pin for 10 of 23 stops (F-47-9), while New Trip has all of it, measured.
 - **D-47-29: the co-pilot gets a plan of its own, after W5.** Its findings, direction and order are in `docs/superpowers/reviews/2026-12-31-copilot-review.md`: first what it can see, then suggestions that can be judged, then one-tap jobs. The two useful parts of the old W5, a place name on `add_stop` and a message box of several lines, move there.
+- **D-47-30: Import leaves out what the trip already has, and says so** (was Q-47-17). Each place or booking left out has one tap to add it all the same. What counts as already there is in W5, design 3. Places go by name, so two spellings of one place both go in.
+- **D-47-31: in Plan, Add Place and Import share a “+ Add” menu** (was Q-47-18, the owner's idea in place of a third button). There is one Import; in Logistics its button reads “Import”.
+- **D-47-32: a plan lands on the trip through a calendar, and new places go among the ones already there by time** (approved with W5's mockup). Tapping a day puts day 1 there. Trip dates change only when the person chooses it, and only with the save.
 
 W1 stamps D-47-12, D-47-13 and D-47-14 (`planRules.js`) and D-47-5 (`planImport.js`), W2 stamped D-47-3 (`savedPlaces.js`, `planImport.js`) and added the Plan 44 amendment to `docs/DECISIONS.md`, and W3 stamped D-47-2, D-47-15 to D-47-21 (`utils/planReview.js`, `components/planReview/`, `planImport.js`). W4 stamped D-47-22 and D-47-24 to D-47-27 (`clipboardPaste.js`, `useSheetIntake.js`, `useCaptureInputs.js`, `captureFile.js`, `CaptureInput.jsx`, `PastedDocument.jsx`).
 
@@ -136,9 +139,9 @@ W1 stamps D-47-12, D-47-13 and D-47-14 (`planRules.js`) and D-47-5 (`planImport.
 
 ## 4. Owner questions
 
-Open, both from W5 and explained there: **Q-47-17**, is what the trip already has left out of a paste unless the person adds it, and **Q-47-18**, does Plan's Add Place button become a “+ Add” menu that also holds Import (the owner's idea, redrawn 2026-12-31).
+None open.
 
-Answered: Q-47-16 was answered on 2026-12-31 and is D-47-28. Q-47-12 to Q-47-15 were answered on 2026-12-31 and are D-47-24 to D-47-27. Q-47-10 and Q-47-11 were answered on 2026-12-31 with the approval of the mockup and are D-47-20 and D-47-21. Q-47-7, Q-47-8 and Q-47-9 were answered on 2026-12-31 and are D-47-16, D-47-17 and D-47-18. Q-47-6 was answered on 2026-12-31 and is D-47-15. Q-47-5 was answered on 2026-12-31 and is D-47-14. Q-47-4 was answered on 2026-12-31 and is D-47-13. Q-47-3 was answered on 2026-12-31 and is D-47-12. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
+Answered: Q-47-17 and Q-47-18 were answered on 2026-12-31 with the approval of W5's mockup and are D-47-30 and D-47-31. Q-47-16 was answered on 2026-12-31 and is D-47-28. Q-47-12 to Q-47-15 were answered on 2026-12-31 and are D-47-24 to D-47-27. Q-47-10 and Q-47-11 were answered on 2026-12-31 with the approval of the mockup and are D-47-20 and D-47-21. Q-47-7, Q-47-8 and Q-47-9 were answered on 2026-12-31 and are D-47-16, D-47-17 and D-47-18. Q-47-6 was answered on 2026-12-31 and is D-47-15. Q-47-5 was answered on 2026-12-31 and is D-47-14. Q-47-4 was answered on 2026-12-31 and is D-47-13. Q-47-3 was answered on 2026-12-31 and is D-47-12. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
 
 ---
 
@@ -514,13 +517,13 @@ A save cut off between lookups left no trip, day, booking or stop behind, on all
 
 ### W5 — Import reads a whole plan into a trip
 
-**Status:** DESIGNED 2026-12-31, NOT BUILT. The mockup is `docs/superpowers/mockups/plan47-w5-into-a-trip.html`. No product code until the owner approves it and answers Q-47-17 and Q-47-18 (below).
+**Status:** APPROVED 2026-12-31, NOT BUILT. The owner approved the mockup, `docs/superpowers/mockups/plan47-w5-into-a-trip.html`, and both recommendations (D-47-30 to D-47-32). Ready to build. The build stamps the three decisions in the code.
 
 **Orchestrator:** Opus 5.6 at high effort. It writes the reader's merge and the save itself, because a save into a trip that already holds things is where a silent fault costs most. The review screens go to one Sonnet subagent once the pure rules and the server's answers exist (work split below).
 
 **What the person gets.** In a trip, Import takes the same box as today. A confirmation works as it does now, on one screen. A plan also shows where its days land in the trip, what is booked, and each day with the new places among the ones already there. One review, one save. It only adds.
 
-#### Owner questions
+#### Owner questions, both answered yes on 2026-12-31
 
 **Q-47-17. Leave out what the trip already has?**
 - *In plain words:* when the plan names something your trip already holds, Trippy leaves it out and says so, with one tap to add it all the same.
@@ -528,7 +531,7 @@ A save cut off between lookups left no trip, day, booking or stop behind, on all
 - *Gain and cost:* no doubles after a paste, and pasting a newer version of the same plan adds only what is new. If you do want a place on both days, that is one tap. It goes by name, so "Belém Tower" and "Torre de Belém" count as two places and both would show.
 - *Recommendation:* yes, leave them out. A double is easy to miss and has to be found and removed later.
 
-**Q-47-18. Import in Plan too, inside a “+ Add” menu?** The first drawing had a third button in Plan. The owner found a menu neater and asked for it to be drawn (2026-12-31). The new drawing waits for approval.
+**Q-47-18. Import in Plan too, inside a “+ Add” menu?** The first drawing had a third button in Plan. The owner found a menu neater and asked for it to be drawn, and approved the new drawing (2026-12-31).
 - *In plain words:* there is one Import, with two ways to it. In Plan, “+ Add Place” becomes “+ Add” and opens two choices: “A place”, which is today's Add Place for the open day, and “Import”, for the whole trip. In Logistics the button reads “Import” instead of “Import confirmations”.
 - *Example:* you are on an empty Friday in Plan with a list from a friend. Today you would have to know that Logistics is the way in.
 - *Gain and cost:* the new ability is found, and Plan keeps two buttons. Adding one place takes two taps instead of one.
@@ -571,7 +574,7 @@ A save cut off between lookups left no trip, day, booking or stop behind, on all
 - New trip dates are written only in the save. Today's Import writes them at once, even when the import is then thrown away. A trip made longer shows New Trip's line about AI pausing (D-43-15) when one applies.
 - A single booking outside the trip keeps its note and "End the trip on …", on the Booked step and in an upload with bookings alone.
 
-**3. What the trip already holds** (Q-47-17).
+**3. What the trip already holds** (D-47-30).
 - **A place** is held when its title or its name is a stop's title on any day, compared as `daysHoldingPlace` compares (D-44-12). On the same day it is shown as one row, the trip's own.
 - **A place without a day** is held when a stop or a save on the trip has its name.
 - **A booking** is held when the trip has one of the same type and any of these is true:
@@ -595,7 +598,7 @@ A save cut off between lookups left no trip, day, booking or stop behind, on all
 
 **7. The review.** Steps: Dates, Booked, Days. "You" falls away. "Add it now" stands on the first step (D-47-21), and the last button is "Add to trip" with a line that counts what is added. Bookings alone show one screen and "Add 2 bookings". After a plan the person lands in Plan on the first day that got something; after bookings alone they stay in Logistics. Import's empty screen no longer points to the co-pilot.
 
-**The “+ Add” menu in Plan** (Q-47-18). It has the look and the behaviour of Discovery's “Add to day” list (`DayPicker.jsx`): obsidian, rows of at least 48px, opened below or above the button, closed by Escape, a tap outside or the button itself, with the focus back on the button after Escape. The two share that behaviour in one component; it is not copied. “A place” is off while no day is open, as Add Place is today; “Import” is not. While AI is paused, “Import” opens the paused notice (D-47-6). “Enter manually” in the box opens the same booking form over Plan.
+**The “+ Add” menu in Plan** (D-47-31). It has the look and the behaviour of Discovery's “Add to day” list (`DayPicker.jsx`): obsidian, rows of at least 48px, opened below or above the button, closed by Escape, a tap outside or the button itself, with the focus back on the button after Escape. The two share that behaviour in one component; it is not copied. “A place” is off while no day is open, as Add Place is today; “Import” is not. While AI is paused, “Import” opens the paused notice (D-47-6). “Enter manually” in the box opens the same booking form over Plan.
 
 **The order of a day.** The trip's stops and the plan's places each keep their own order. Each row counts from the last stated time before it in its own list, and on a tie the trip's stop goes first. A place the day already holds stands for the trip's row, so the places after it follow it. A pasted booking's row then goes in by `orderDay`'s rule.
 
