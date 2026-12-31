@@ -1,6 +1,6 @@
 # Implementation Plan 47 — Paste a Plan
 
-**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 COMPLETE 2026-12-31 (§5, "W1 Part B result"); its live check on three plans passed. W2 COMPLETE 2026-12-31 (§5, "W2 result").** **W3 COMPLETE 2026-12-31 (§5, "W3 result"): New Trip reads a pasted plan, walks through it in four steps and saves it.** **W4 COMPLETE 2026-12-31 (§5, "W4 result"): one box takes text, screenshots, PDF, Word and Excel, in New Trip and Import, and a picture can be pasted into a booking. W0 to W4 DEPLOYED 2026-12-31 at `ad2530a` (§5, "W6 result"); the owner's pass on production is open. W5, Import reading a whole plan into a trip (D-47-28, D-47-30 to D-47-33), is DEPLOYED 2026-12-31 at `28cd02e` (§5, "W5 result" and "W6 result"); the owner's pass on it is open.** A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-33 on 2026-12-31 (§3).
+**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 COMPLETE 2026-12-31 (§5, "W1 Part B result"); its live check on three plans passed. W2 COMPLETE 2026-12-31 (§5, "W2 result").** **W3 COMPLETE 2026-12-31 (§5, "W3 result"): New Trip reads a pasted plan, walks through it in four steps and saves it.** **W4 COMPLETE 2026-12-31 (§5, "W4 result"): one box takes text, screenshots, PDF, Word and Excel, in New Trip and Import, and a picture can be pasted into a booking. W0 to W4 DEPLOYED 2026-12-31 at `ad2530a` (§5, "W6 result"); W5, Import reading a whole plan into a trip (D-47-28, D-47-30 to D-47-33), is DEPLOYED 2026-12-31 at `28cd02e` (§5, "W5 result" and "W6 result"); there is no scripted pass on production (owner, 2026-12-31): the owner uses it on real trips and reports what they find.** A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-33 on 2026-12-31 (§3).
 
 **Origin.** The session that scoped sign-in for the connector (Plan 46, shelved by the owner 2026-12-31) ended on a different way to lower the barrier for a friend trying Trippy: plan the trip in the assistant they already use, copy the result, paste it into Trippy. No connection, no token.
 
@@ -518,7 +518,7 @@ A save cut off between lookups left no trip, day, booking or stop behind, on all
 
 ### W5 — Import reads a whole plan into a trip
 
-**Status:** BUILT and DEPLOYED 2026-12-31 at `28cd02e`. The owner's pass on production is open. The mockup is `docs/superpowers/mockups/plan47-w5-into-a-trip.html`.
+**Status:** BUILT and DEPLOYED 2026-12-31 at `28cd02e`. The mockup is `docs/superpowers/mockups/plan47-w5-into-a-trip.html`.
 
 **Orchestrator:** Opus 5.6 at high effort. It writes the reader's merge and the save itself, because a save into a trip that already holds things is where a silent fault costs most. The review screens go to one Sonnet subagent once the pure rules and the server's answers exist (work split below).
 
@@ -706,12 +706,11 @@ No migration. D-47-30 is stamped in `planInTripRules.js` and on the cards, D-47-
 - **No migration.** `045` stays the highest applied.
 - **Checked:** the health check answers with the database connected, both containers are up, the startup log is clean, the public address serves the same bundle that was built and tested here, and `POST /api/import/plans` answers 401 without a sign-in. Before the push: frontend 1,299 tests, backend 2,124 tests (10 skipped), the build, the map check, and a secrets scan of the 17 commits.
 - **One test was fixed before the deploy.** "a quiet job keeps its response alive" raced a 60 ms job against two 15 ms pings and lost on a busy computer. The job now ends after its second ping.
-- **Open:** the owner's pass on production.
 
 **W5, second deploy (2026-12-31)**
 - **Deployed:** `28cd02e`, on the owner's go-ahead. **Rollback point:** `4586398`. **Backup:** `trippy-2026-12-30-200056.db` in `~/backups` (server clock), logged `OK`. No migration.
 - **Checked:** the health check answers with the database connected, both containers are up, the startup log is clean, the public address serves the same bundle that was built and tested here, and `POST /api/import/plans/:id/add` answers 401 without a sign-in. The two commits passed a secrets scan.
-- **Open:** the owner's pass, which is also the first real read through the new screens, the first look at the photos of added places, and the first look on an iPhone.
+- **No scripted pass, for W0 to W5 (owner, 2026-12-31).** The owner uses it on real trips and reports what they find. Still unseen until then: a real read through W5's screens, the photos of places it adds, and those screens on an iPhone.
 - **For the next release:** take out `POST /api/import/artifacts`, `/extract` and `/confirm`, which now serve only a tab still open on the version before W5.
 
 ---
