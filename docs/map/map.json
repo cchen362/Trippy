@@ -50,7 +50,7 @@
       "branches": [
         ["addbooking", "reader", "bookingdesk", "logistics"],
         ["newtrip", [60, 865], [60, 500], [90, 470], "addbooking"],
-        ["reader", [700, 410], [1040, 410], "stopdesk"],
+        ["reader", [700, 410], "rules", "stopdesk"],
         ["addbooking", [210, 470], [310, 370], [790, 370], [860, 300], "search", "bookingdesk"],
         ["bookingdesk", "stopdesk", "plan"],
         ["bookingdesk", "documents:dh", "docreader", "today"]
@@ -71,13 +71,13 @@
       "story": "You ask about your trip and get an answer, or a change that waits for your tap.",
       "branches": [
         ["ask", "turn", "checkup", "copilot"],
-        ["turn", "proposal:dh", "rules", "stopdesk", "plan"]
+        ["turn", "proposal:dh", [1055, 805], [1124.5, 735.5], "rules:vd", "stopdesk", "plan"]
       ] },
     { "id": "assistant", "name": "Assistant", "color": "orange", "plate": [520, 735],
       "story": "Another assistant hands Trippy bookings and stops, and nothing is saved before you have seen a preview.",
       "branches": [
         ["helper", "door", "preview", "apply", "bookingdesk", "logistics"],
-        ["apply", "rules", "stopdesk", "plan"]
+        ["apply", [1075, 735], [1115.5, 694.5], "rules:vd", "stopdesk", "plan"]
       ] },
     { "id": "money", "name": "Money", "color": "teal", "plate": [330, 255],
       "story": "Something you paid is written down, shared out and added up in one currency.",
@@ -207,7 +207,7 @@
     "apply": { "name": "Apply", "zone": "app", "at": [960, 735], "label": "s",
       "blurb": "Carries out a confirmed preview, all of it or none of it. It refuses when the trip changed in between.",
       "files": ["backend/src/services/mcp/apply.js"] },
-    "rules": { "name": "Itinerary rules", "zone": "app", "at": [1120, 735], "label": "e",
+    "rules": { "name": "Itinerary rules", "zone": "app", "at": [1120, 410], "label": "se",
       "blurb": "The same rules for the co-pilot, for an assistant and for a plan you paste: what may be added, moved or removed, and what you would lose. A booking's own stop cannot be touched from here.",
       "files": ["backend/src/services/itineraryOps.js"],
       "checks": ["backend/tests/itineraryOps.test.js"] },
