@@ -293,6 +293,10 @@ NODE_ENV=test node scripts/modelEval/planMapTiming.mjs --run <file.jsonl> --plan
 - `fixtures/plan/converted/` holds the words the app makes of each Word and Excel file, written by
   `frontend/src/utils/officeToText.test.js`. `--office` reads those, as ids `docx-<id>` and `xlsx-<id>`. `expected.hiddenOnly` names
   places that stand only on a hidden sheet and must appear nowhere.
+- `planOnImports.mjs` (W5) compares the two readers. By default it sends Import's confirmations through the plan reader and
+  writes them in the extraction scorer's shape (`score.mjs extraction --profile control,plan-reader`); `--import-reader` sends
+  six plans through Import's reader; `--plans` checks that knowing the trip's dates does not date a plan that has none. Its
+  spend is not counted in the wave budget above, so pass `--max-usd`. Results: Plan 47, W5, F-47-49 to F-47-52.
 - `planMapTiming.mjs` makes no model call. It works on a database copy, empties the Google key and refuses any
   host but Nominatim, which allows one request a second.
 
