@@ -10,9 +10,8 @@
 // trip's dates does not make the reader date a plan that has none.
 // --import-reader is the other way round: Import's own reader (extractBookings) on the plans of IMPORT_READER_ON, to see
 // whether each booking it finds can be matched with the one the plan reader found (runs/plan/control holds those).
-//
-// The live reader is not told which trip a plan goes into. Import's reader is, and a date without a year rests on it, so the
-// trip is added here to the request's first line (TRIP_LINE). claude.js is unchanged.
+// --upload sends the input through the finished reader (readUpload: all three requests and their merge), as the app does for
+// a trip: the confirmations, or with --plans the plans of PLANS_IN_A_TRIP and IMPORT_READER_ON.
 //
 // D-30-7: the only database opened is a throwaway copy of the dev DB, read to name the actor.
 
@@ -25,14 +24,8 @@ import { adminActor, makeCopy, removeCopy } from './lib/dbCopy.mjs';
 import { assertControlIsLive, getProfile, toServiceProfile } from './profiles.mjs';
 import { config } from '../../src/config.js';
 import { assertAiAllowed } from '../../src/services/aiAccess.js';
-import { PLAN_PARTS, buildPlanRequest, classifyPlanResponse, extractBookings } from '../../src/services/claude.js';
+import { PLAN_PARTS, buildPlanRequest, classifyPlanResponse, extractBookings, readUpload } from '../../src/services/claude.js';
 import { toPlan } from '../../src/services/planRules.js';
-
-const cities = (destinations) => destinations.map((d) => (d.countryCode ? `${d.city} (${d.countryCode})` : d.city)).join(', ');
-
-const TRIP_LINE = ({ startDate, endDate, destinations }) => `This goes into a trip the traveller already has, from ${startDate} to ${endDate}: ${cities(destinations)}. `
-  + 'Use the trip only to settle a date the input prints without a year, or one that can be read day first or month first: take the reading that falls inside the trip. '
-  + "The trip's dates are not the plan's. When the input prints no dates, leave them empty as rule 2 says.";
 
 const PLANS_IN_A_TRIP = {
   'kyoto-day-numbers-no-dates': { startDate: '2027-04-06', endDate: '2027-04-12', destinations: [{ city: 'Kyoto', countryCode: 'JP' }] },
@@ -67,12 +60,13 @@ async function main() {
   const args = parseArgs();
   const plans = args.flags.has('plans');
   const importReader = args.flags.has('import-reader');
+  const upload = args.flags.has('upload');
   const parts = args.flags.has('bookings-only') ? ['bookings'] : Object.keys(PLAN_PARTS);
   const profile = toServiceProfile(getProfile('plan', 'control'));
   assertControlIsLive('plan');
 
   const items = filterItems(importReader ? load('plan', IMPORT_READER_ON) : plans
-    ? load('plan', Object.keys(PLANS_IN_A_TRIP)).map((f) => ({ ...f, tripContext: PLANS_IN_A_TRIP[f.id] }))
+    ? load('plan', [...Object.keys(PLANS_IN_A_TRIP), ...(upload ? IMPORT_READER_ON : [])]).map((f) => ({ ...f, tripContext: PLANS_IN_A_TRIP[f.id] }))
     : load('extraction'), args);
   if (!items.length) throw new Error('no fixtures selected');
 
@@ -84,13 +78,11 @@ async function main() {
 
   async function ask(part, { files, tripContext }) {
     assertAiAllowed(actor);
-    const request = buildPlanRequest(profile, { part, today, files });
-    const [message] = request.messages;
-    if (tripContext) message.content[0] = { type: 'text', text: `${message.content[0].text} ${TRIP_LINE(tripContext)}` };
+    const request = buildPlanRequest(profile, { part, today, files, trip: tripContext ?? null });
     return { part, ...classifyPlanResponse(await client.messages.stream(request).finalMessage(), { part, fileCount: files.length }) };
   }
 
-  const profileName = importReader ? 'import-reader-plans' : plans ? 'plan-reader-plans' : 'plan-reader';
+  const profileName = upload ? `upload${plans ? '-plans' : ''}` : importReader ? 'import-reader-plans' : plans ? 'plan-reader-plans' : 'plan-reader';
   const runFile = openRunFile('extraction', profileName);
   async function runImportReader(item) {
     const recorded = await recordFixture(() => extractBookings({ actor, files: item.files, contextText: null, tripContext: null }));
@@ -101,7 +93,20 @@ async function main() {
     runFile.write(record);
     return record;
   }
+  // A confirmation that names no trip goes into an invented long one, because without a trip every input is taken for a plan.
+  async function runUpload(item) {
+    const trip = item.tripContext ?? { startDate: `${today.slice(0, 4)}-01-01`, endDate: `${Number(today.slice(0, 4)) + 2}-12-31`, destinations: [] };
+    const recorded = await recordFixture(() => readUpload({ actor, files: item.files, trip, today }));
+    const { plan, extraction } = recorded.result ?? {};
+    const record = buildRecord({
+      workload: 'extraction', profileName, profile, fixtureId: item.id, recorded, output: (plan ? { isTravelRelated: true, ...plan } : extraction) ?? null,
+      extra: { private: false, tags: item.tags ?? [], expected: item.expected, asPlan: Boolean(plan), importRead: extraction?.bookings },
+    });
+    runFile.write(record);
+    return record;
+  }
   async function runOne(item) {
+    if (upload) return runUpload(item);
     if (importReader) return runImportReader(item);
     const recorded = await recordFixture(() => Promise.all(parts.map((part) => ask(part, item))));
     const answers = recorded.result ?? [];

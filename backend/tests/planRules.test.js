@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  finishPlan, keepsBooking, keepsPlace, layBooking, lookupNames, orderDay, placeSearches, toPlan,
+  finishPlan, keepsBooking, keepsPlace, layBooking, lookupNames, orderDay, placeSearches, toPlan, withImportDetails,
 } from '../src/services/planRules.js';
 import {
   NO_NIGHT, lisbonHalves, planBooking, planDay, planNight, planPlace,
@@ -220,5 +220,57 @@ describe('where a place is searched', () => {
     expect(searches.get('a')).toMatchObject({ city: 'Lugano', country: 'CH' });
     expect(searches.get('b')).toMatchObject({ city: 'Como', country: 'IT' });
     expect(searches.get('c')).toMatchObject({ city: 'Milan', country: 'IT' });
+  });
+});
+
+// F-47-49 (Plan 47 W5): the plan reader decides which bookings there are, Import's reader what each one holds.
+describe('withImportDetails', () => {
+  const planWith = (...bookings) => {
+    const halves = lisbonHalves();
+    halves.bookings.result.bookings = bookings;
+    return read(halves);
+  };
+  const train = (overrides) => planBooking({
+    type: 'train', title: 'Train', confirmationRef: 'DEMO05', startDatetime: '2099-05-14T09:15', startDay: '3', endDay: '3', ...overrides,
+  });
+  const imported = (overrides) => ({
+    type: 'train', title: 'IC 523', confirmationRef: 'DEMO05', bookingSource: 'Example Agency', startDatetime: '2099-05-14T09:15', endDatetime: null,
+    origin: 'Lisbon', destination: 'Porto', details: { agentRef: 'DEMO77' }, confidence: { overall: 'medium', fields: { origin: 'low' } }, assumptions: ['x'], filePositions: [1], ...overrides,
+  });
+  const merge = (plan, ...bookings) => withImportDetails(plan, { bookings }).bookings;
+
+  it('takes every field Import read, fills a gap from the plan, and keeps the plan\'s own day', () => {
+    const [booking] = merge(planWith(train({ endDatetime: '2099-05-14T12:00', details: { trainNumber: '523' } })), imported());
+    expect(booking).toMatchObject({
+      title: 'IC 523', bookingSource: 'Example Agency', origin: 'Lisbon', endDatetime: '2099-05-14T12:00', startDay: '3', endDay: '3', assumed: 'no',
+      details: { trainNumber: '523', agentRef: 'DEMO77' }, confidence: { overall: 'medium', fields: { origin: 'low' } }, filePositions: [1],
+    });
+    expect(booking).not.toHaveProperty('lodgingName');
+  });
+
+  it('pairs two travellers on one departure by their references', () => {
+    const plan = planWith(train({ confirmationRef: 'DEMO05' }), train({ confirmationRef: 'DEMO06' }));
+    const merged = merge(plan, imported({ confirmationRef: 'DEMO06', title: 'Second' }), imported({ confirmationRef: 'DEMO 05', title: 'First' }));
+    expect(merged.map((b) => b.title)).toEqual(['First', 'Second']);
+  });
+
+  it.each([
+    ['an assumed stay', planBooking({ lodgingName: 'Hotel Example', startDatetime: '2099-05-12T15:00', assumed: 'yes' }), { type: 'hotel', startDatetime: '2099-05-12T15:00', confirmationRef: null }],
+    ['a booking without a printed date', train({ startDatetime: null, startTime: '09:15' }), {}],
+  ])('never pairs %s, and never adds it a second time', (_name, booking, overrides) => {
+    const merged = merge(planWith(booking), imported(overrides));
+    expect(merged.map((b) => b.title)).toEqual([booking.title]);
+  });
+
+  it('adds what only Import found when it has a printed reference: the other leg of a ticket, and nothing without one', () => {
+    const merged = withImportDetails(planWith(train()), {
+      bookings: [imported(), imported({ title: 'IC 528 back', startDatetime: '2099-05-14T18:34' }), imported({ title: 'No reference', confirmationRef: null, startDatetime: '2099-05-15T10:00' })],
+    });
+    expect(merged.bookings.map((b) => [b.title, b.startDay, b.assumed])).toEqual([['IC 523', '3', 'no'], ['IC 528 back', '', 'no']]);
+    expect(merged.summary).toContain('2 trains');
+  });
+
+  it('does not double a booking the two readers date differently', () => {
+    expect(merge(planWith(train({ startDatetime: '2099-06-05T09:15' })), imported({ startDatetime: '2099-05-06T09:15' }))).toHaveLength(1);
   });
 });

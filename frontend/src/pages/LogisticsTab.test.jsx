@@ -2,7 +2,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor, act, within } from '@testing-library/react';
 import '@testing-library/jest-dom/vitest';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import LogisticsTab from './LogisticsTab.jsx';
 import { factsApi } from '../services/factsApi.js';
 import { bookingsApi } from '../services/bookingsApi.js';
@@ -256,11 +256,11 @@ describe('LogisticsTab — the reading indicator after an attach (D-37-15)', () 
     factsApi.list.mockResolvedValueOnce({ bookings: [], readsPending: 0 });
     renderTab();
     await waitFor(() => expect(factsApi.list).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole('button', { name: 'Import confirmations' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
 
     const held = deferred();
     factsApi.list.mockReturnValueOnce(held.promise);
-    await act(async () => { await globalThis.__captureProps.onConfirmed([{ id: 'b-flight' }]); });
+    await act(async () => { await globalThis.__captureProps.onAdded({ bookings: [{ bookingId: 'b-flight' }], firstDate: null, isPlan: false }); });
     expect(factsApi.list).toHaveBeenLastCalledWith('trip-1', { wait: true });
 
     fireEvent.click(screen.getByText('flight:SQ 12'));
@@ -296,7 +296,7 @@ describe('LogisticsTab — a document waiting for AI (Plan 43)', () => {
   it('opens the booking form from the paused import sheet', async () => {
     renderTab();
     await waitFor(() => expect(factsApi.list).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole('button', { name: 'Import confirmations' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
     globalThis.__addBookingOpen = false;
     act(() => { globalThis.__captureProps.onEnterManually(); });
     expect(globalThis.__addBookingOpen).toBe(true);
@@ -356,5 +356,42 @@ describe('LogisticsTab — a document pasted into the booking sheet (D-47-22, Pl
     expect(screen.queryByText(/^Add /, { selector: 'p' })).toBeNull();
     await paste([new File(['x'], 'plan.docx')]);
     expect(screen.getByText('"plan.docx" cannot be kept with a booking. Use a picture or a PDF.')).toBeInTheDocument();
+  });
+});
+
+describe('LogisticsTab — after an import (Plan 47 W5)', () => {
+  function Where() {
+    return <p>{`at ${useLocation().pathname}`}</p>;
+  }
+  const mount = () => {
+    render(
+      <MemoryRouter initialEntries={['/trips/trip-1/logistics']}>
+        <LogisticsTab />
+        <Where />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    factsApi.list.mockResolvedValue({ facts: [], reading: [] });
+    mockContext.days = [{ id: 'day-1', date: '2099-05-12' }, { id: 'day-2', date: '2099-05-13' }];
+    mockContext.setActiveDayId = vi.fn();
+  });
+
+  it('lands in Plan on the first day that got something, after a plan', async () => {
+    mount();
+    await act(async () => globalThis.__captureProps.onAdded({ bookings: [{ bookingId: 'b9' }], firstDate: '2099-05-13', isPlan: true }));
+    expect(mockContext.refresh).toHaveBeenCalled();
+    expect(mockContext.setActiveDayId).toHaveBeenCalledWith('day-2');
+    expect(screen.getByText('at /trips/trip-1/plan')).toBeInTheDocument();
+  });
+
+  it('stays in Logistics after bookings alone', async () => {
+    mount();
+    await act(async () => globalThis.__captureProps.onAdded({ bookings: [{ bookingId: 'b9' }], firstDate: '2099-05-13', isPlan: false }));
+    expect(screen.getByText('at /trips/trip-1/logistics')).toBeInTheDocument();
+    expect(mockContext.setActiveDayId).not.toHaveBeenCalled();
   });
 });

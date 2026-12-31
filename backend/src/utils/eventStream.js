@@ -5,6 +5,9 @@
 // in front of production cuts a response that sends nothing for 100 s.
 const GENERIC = 'Something went wrong. Please try again.';
 
+// What an error made for the client may carry besides its words: `ai` with ai_paused, `trip` with trip_changed.
+const CLIENT_FIELDS = ['code', 'ai', 'trip'];
+
 /**
  * Runs job({ send, signal }) and answers with its events, then { type: 'done', ...result }, or { type: 'error', … } when it
  * fails after the stream has opened. `signal` aborts when the client goes away. An error before that goes to `next`.
@@ -38,7 +41,7 @@ export async function streamJob(res, next, job, { keepAliveMs = 8000 } = {}) {
       if (!err.status || err.status >= 500) console.error('[stream] job failed:', err);
       // Only an error made for the client (it carries a status) tells its own words and code.
       send(err.status
-        ? { type: 'error', message: err.message, ...(err.code ? { code: err.code } : {}), ...(err.ai ? { ai: err.ai } : {}) }
+        ? { type: 'error', message: err.message, ...Object.fromEntries(CLIENT_FIELDS.filter((key) => err[key]).map((key) => [key, err[key]])) }
         : { type: 'error', message: GENERIC });
       res.end();
     }

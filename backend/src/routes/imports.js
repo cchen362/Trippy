@@ -11,6 +11,7 @@ import {
   deleteArtifact,
 } from '../services/importer.js';
 import { checkPlanPins, readPlanUpload, savePlan } from '../services/planImport.js';
+import { addPlanToTrip } from '../services/planIntoTrip.js';
 import { streamJob } from '../utils/eventStream.js';
 
 const router = Router();
@@ -38,9 +39,9 @@ router.post('/import/artifacts/:id/confirm', (req, res, next) => {
 
 // A whole plan (Plan 47). Each answers as an event stream: progress as it goes, then `done` with the result.
 router.post('/import/plans', (req, res, next) => {
-  const { inputs, force } = req.body || {};
+  const { inputs, tripId, force } = req.body || {};
   streamJob(res, next, ({ send }) => readPlanUpload(req.user.id, {
-    inputs, force: Boolean(force), onProgress: (progress) => send({ type: 'progress', ...progress }),
+    inputs, tripId: tripId || null, force: Boolean(force), onProgress: (progress) => send({ type: 'progress', ...progress }),
   }));
 });
 
@@ -54,6 +55,13 @@ router.post('/import/plans/:id/pins', (req, res, next) => {
 
 router.post('/import/plans/:id/save', (req, res, next) => {
   streamJob(res, next, ({ send, signal }) => savePlan(req.user.id, req.params.id, req.body, {
+    signal, onProgress: (progress) => send({ type: 'progress', ...progress }),
+  }));
+});
+
+// The same upload into the trip it was read for (Plan 47 W5).
+router.post('/import/plans/:id/add', (req, res, next) => {
+  streamJob(res, next, ({ send, signal }) => addPlanToTrip(req.user.id, req.params.id, req.body, {
     signal, onProgress: (progress) => send({ type: 'progress', ...progress }),
   }));
 });

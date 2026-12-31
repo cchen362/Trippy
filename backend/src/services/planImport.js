@@ -1,4 +1,5 @@
-// A whole plan a traveller brings (Plan 47): read and stored, checked on the map for the review screen, and saved as a trip.
+// A whole plan a traveller brings (Plan 47): read and stored, checked on the map for the review screen, and saved as a trip of
+// its own. Saving one into a trip that exists already is planIntoTrip.js; what both saves share is planSave.js.
 //
 // The upload is an import artifact like any other (importer.js), so a booking made from it still shows the file it came from
 // (D-38-1). What was read is stored on it as { isTravelRelated, summary, language, bookings, plan: { kind, trip, days,
@@ -7,35 +8,31 @@
 // plan states. One the plan places by its day number gets a date from the trip's first day (layBooking), in the review and
 // again in the save, so moving that first day moves it. What counts as a booking or a place is ruled in planRules.js. Only
 // readPlanUpload makes a model call; saving never does (F-47-8).
+//
+// An upload read for a trip also carries `plan.readFor`, the dates and towns it was read against. When it holds bookings
+// alone, its bookings are Import's reader's as they came and `plan.kind` is 'bookings', without a trip or a day.
 import { getDb } from '../db/database.js';
 import { scopesMatch } from '../utils/geoIdentity.js';
-import { isRealDate } from '../utils/wallClock.js';
 import { assertAiAllowed } from './aiAccess.js';
 import { writeBookingRow } from './bookings.js';
-import { DISCOVERY_CATEGORIES, readPlan } from './claude.js';
-import { prewarmTripScopes } from './discoveryPrewarm.js';
+import { readUpload } from './claude.js';
 import { toDisplayCoordinates } from './coordinates.js';
-import { kickDocumentReads } from './documentFacts.js';
-import { artifactFileKey, importFileRowsOf } from './documents.js';
+import { prewarmTripScopes } from './discoveryPrewarm.js';
 import {
-  IS_PLAN_SQL, artifactWithSameFiles, assertArtifactAccess, filesForReader, getArtifactDetail, markArtifactFailed,
-  normalizeExtractedBooking, storeArtifact, validateInputs,
+  IS_PLAN_SQL, artifactWithSameFiles, filesForReader, getArtifactDetail, markArtifactFailed, normalizeExtractedBooking, storeArtifact,
+  validateInputs,
 } from './importer.js';
-import { PLAN_RULES, judgeOperations, resolveOperations, writeOperations } from './itineraryOps.js';
+import { PLAN_RULES } from './itineraryOps.js';
 import { normalizeFlightDetails, validCarrierCode, validFlightNumber } from './lookups.js';
 import { getMapConfigForCountry } from './mapConfig.js';
 import { addDays, layBooking, orderDay, placeSearches } from './planRules.js';
-import { savePastedPlaces } from './savedPlaces.js';
-import { previewStopLocation, reorderStops, resolveBookingStopData, writeBookingStop } from './stops.js';
+import {
+  assertTripDates, bad, cancelled, dryRun, isObject, lookUpPlan, markSaved, ownPlan, readDocumentsOf, reviewedBookings, reviewedDays,
+  reviewedDestinations, reviewedUndated, savedTripOf, searchInput, standInDay, text, writePlanStops, writeUndated,
+} from './planSave.js';
+import { readTripState, tripContextOf } from './planTripState.js';
+import { previewStopLocation, reorderStops } from './stops.js';
 import { createTrip, getDayGeo, listTripScopes, writeDayCityOverride } from './trips.js';
-
-const MAX_TRIP_DAYS = 366;
-const MAX_PLAN_BOOKINGS = 60;
-const CLOCK_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
-
-const bad = (message) => Object.assign(new Error(message), { status: 400 });
-const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
-const text = (value) => (typeof value === 'string' ? value.trim() : '');
 
 // ---------------------------------------------------------------------------
 // Reading
@@ -56,34 +53,34 @@ function checkedFlight(raw) {
   };
 }
 
-// One booking of readPlan() in the shape an import's bookings have, plus its `plan` part.
-function storedBooking(raw, stamp) {
-  const booking = normalizeExtractedBooking({
-    ...checkedFlight(raw),
-    confidence: { overall: raw.confidence.overall, fields: {} },
-    filePositions: raw.sourceFiles.map((n) => n - 1),
-  }, stamp);
-  return {
-    ...booking,
-    plan: {
-      startDay: raw.startDay ? Number(raw.startDay) : null,
-      endDay: raw.endDay ? Number(raw.endDay) : null,
-      startTime: raw.startTime,
-      endTime: raw.endTime,
-      assumed: raw.assumed === 'yes',
-      assumedFrom: raw.assumedFrom,
-    },
-  };
-}
+// A booking's `plan` part; a booking of a confirmation has nothing in it.
+const planPart = ({ startDay = '', endDay = '', startTime = '', endTime = '', assumed = 'no', assumedFrom = '' }) => ({
+  startDay: startDay ? Number(startDay) : null,
+  endDay: endDay ? Number(endDay) : null,
+  startTime,
+  endTime,
+  assumed: assumed === 'yes',
+  assumedFrom,
+});
 
-function storedExtraction(plan, stamp) {
+// What readUpload answered, as it is stored and as the review takes it. readFor: see the head of this file.
+function storedExtraction({ plan, extraction }, stamp, readFor) {
+  if (!plan) {
+    const { bookings, ...head } = extraction;
+    const nothingFound = extraction.isTravelRelated ? 'travel_no_plan' : 'not_travel';
+    return {
+      ...head,
+      bookings: bookings.map((raw) => ({ ...normalizeExtractedBooking(raw, stamp), plan: planPart({}) })),
+      plan: { kind: bookings.length > 0 ? 'bookings' : nothingFound, trip: null, days: [], undated: [], readFor },
+    };
+  }
   const { kind, summary, language, trip, days, undated } = plan;
   return {
     isTravelRelated: kind !== 'not_travel',
     summary,
     language,
-    bookings: plan.bookings.map((booking) => storedBooking(booking, stamp)),
-    plan: { kind, trip, days, undated },
+    bookings: plan.bookings.map((raw) => ({ ...normalizeExtractedBooking(checkedFlight(raw), stamp), plan: planPart(raw) })),
+    plan: { kind, trip, days, undated, ...(readFor ? { readFor } : {}) },
   };
 }
 
@@ -95,21 +92,23 @@ function writeExtraction(artifactId, { model, extraction }) {
   `).run(model, JSON.stringify(extraction), artifactId);
 }
 
-// An upload identical to one this person already had read is not read again, whatever trip that one became. One that became a
-// trip is copied, because an artifact belongs to the trip it was saved as.
-function reusePlan(userId, validated) {
+// An upload identical to one this person already had read is not read again, whatever trip that one became. One that was saved
+// is copied, because an artifact belongs to the trip it was saved as. A reading leans on the trip it was made for (its dates
+// settle a date without a year), so it serves again only for the same trip with the same dates and towns.
+function reusePlan(userId, validated, readFor) {
   const stored = getDb().prepare(`
     SELECT id, status, model FROM import_artifacts
     WHERE user_id = ? AND status IN ('extracted', 'confirmed') AND ${IS_PLAN_SQL}
+      AND json_extract(extracted_json, '$.plan.readFor') IS ?
     ORDER BY created_at DESC, rowid DESC
-  `).all(userId);
+  `).all(userId, readFor && JSON.stringify(readFor));
   const match = artifactWithSameFiles(stored, validated.map((f) => f.contentHash));
   if (!match) return null;
   if (match.status === 'extracted') return getArtifactDetail(userId, match.id);
 
   const { extraction } = getArtifactDetail(userId, match.id);
   const copyId = getDb().transaction(() => {
-    const id = storeArtifact(userId, { validated });
+    const id = storeArtifact(userId, { tripId: readFor?.tripId ?? null, validated });
     // The same files can have been uploaded in another order, so a file is matched by what it holds.
     const positions = getDb().prepare('SELECT position, content_hash FROM import_artifact_files WHERE artifact_id = ?').all(match.id);
     const newPosition = new Map(positions.map((row) => [row.position, validated.findIndex((f) => f.contentHash === row.content_hash)]));
@@ -128,18 +127,26 @@ function reusePlan(userId, validated) {
 const runningReads = new Map();
 
 /**
- * Reads an uploaded plan and stores what it holds. inputs: as an import's. Returns { artifact, extraction, cached }.
- * onProgress({ places, bookingsRead }) is called as it is read. A read is never stopped half-way: it is paid for, and its
- * answer is there when the same upload comes again. `force` reads an upload again that was read before.
+ * Reads an upload and stores what it holds. inputs: as an import's. tripId: the trip it goes into, or null for one that
+ * becomes a trip of its own. Returns { artifact, extraction, cached }, and for a trip also `trip`, what the review relies on
+ * (readTripState), read when the answer is there. onProgress({ places, bookingsRead }) is called as it is read. A read is
+ * never stopped half-way: it is paid for, and its answer is there when the same upload comes again. `force` reads an
+ * upload again that was read before.
  */
-export async function readPlanUpload(userId, { inputs, force = false, onProgress = () => {} }) {
+export async function readPlanUpload(userId, { inputs, tripId = null, force = false, onProgress = () => {} }) {
+  const readFor = tripId ? { tripId, ...tripContextOf(readTripState(userId, tripId)) } : null;
   const validated = validateInputs(inputs);
+  const answer = await storedOrRead(userId, validated, { readFor, force, onProgress });
+  return tripId ? { ...answer, trip: readTripState(userId, tripId) } : answer;
+}
+
+async function storedOrRead(userId, validated, { readFor, force, onProgress }) {
   if (!force) {
-    const stored = reusePlan(userId, validated);
+    const stored = reusePlan(userId, validated, readFor);
     if (stored) return { ...stored, cached: true };
   }
 
-  const key = [userId, ...validated.map((f) => f.contentHash)].join(':');
+  const key = [userId, JSON.stringify(readFor), ...validated.map((f) => f.contentHash)].join(':');
   const running = runningReads.get(key);
   if (running) {
     running.listeners.add(onProgress);
@@ -149,18 +156,18 @@ export async function readPlanUpload(userId, { inputs, force = false, onProgress
   // After the reuse above, which makes no model call, and before anything is stored.
   assertAiAllowed(userId);
   const listeners = new Set([onProgress]);
-  const promise = readAndStore(userId, validated, (progress) => listeners.forEach((listener) => listener(progress)))
+  const promise = readAndStore(userId, validated, readFor, (progress) => listeners.forEach((listener) => listener(progress)))
     .finally(() => runningReads.delete(key));
   runningReads.set(key, { promise, listeners });
   return promise;
 }
 
-async function readAndStore(userId, validated, onProgress) {
-  const artifactId = storeArtifact(userId, { validated, extractedJson: JSON.stringify({ plan: null }) });
+async function readAndStore(userId, validated, readFor, onProgress) {
+  const artifactId = storeArtifact(userId, { tripId: readFor?.tripId ?? null, validated, extractedJson: JSON.stringify({ plan: null }) });
   try {
-    const { plan, model } = await readPlan({ actor: userId, files: filesForReader(validated), onProgress });
-    const stamp = { artifactId, model, extractedAt: new Date().toISOString(), fileCount: validated.length };
-    writeExtraction(artifactId, { model, extraction: storedExtraction(plan, stamp) });
+    const answer = await readUpload({ actor: userId, files: filesForReader(validated), trip: readFor, onProgress });
+    const stamp = { artifactId, model: answer.model, extractedAt: new Date().toISOString(), fileCount: validated.length };
+    writeExtraction(artifactId, { model: answer.model, extraction: storedExtraction(answer, stamp, readFor) });
     return { ...getArtifactDetail(userId, artifactId), cached: false };
   } catch (err) {
     markArtifactFailed(artifactId, err);
@@ -169,93 +176,8 @@ async function readAndStore(userId, validated, onProgress) {
 }
 
 // ---------------------------------------------------------------------------
-// The reviewed plan, as the client sends it back
+// The save as a trip of its own
 // ---------------------------------------------------------------------------
-
-function ownPlan(userId, artifactId) {
-  const row = assertArtifactAccess(userId, artifactId);
-  // A collaborator can open the upload of a shared trip, but only the person who pasted a plan can save it.
-  if (row.user_id !== userId || !JSON.parse(row.extracted_json ?? '{}').plan) {
-    throw Object.assign(new Error('Plan not found'), { status: 404 });
-  }
-  return row;
-}
-
-// One place, on a day or on none; `where` is how a refusal names that. seenRefs holds the refs of the whole plan.
-function reviewedPlace(place, where, seenRefs) {
-  const title = text(place.title) || text(place.name);
-  if (!title) throw bad(`A place ${where} has no name.`);
-  const ref = text(place.ref);
-  if (!ref || seenRefs.has(ref)) throw bad(`"${title}" ${where} needs a ref of its own.`);
-  seenRefs.add(ref);
-  if (text(place.time) && !CLOCK_RE.test(text(place.time))) throw bad(`"${title}" ${where} has a time that is not a clock time.`);
-  return {
-    ref,
-    title,
-    name: text(place.name) || title,
-    type: place.type,
-    time: text(place.time),
-    note: text(place.note),
-    city: text(place.city),
-    category: place.category,
-    photoQuery: text(place.photoQuery),
-  };
-}
-
-function reviewedUndated(value, seenRefs) {
-  if (!Array.isArray(value) || !value.every(isObject)) throw bad('undated must be a list');
-  const { limits } = PLAN_RULES;
-  if (value.length > limits.maxOperations) throw bad(`A plan can hold at most ${limits.maxOperations} places without a day.`);
-  return value.map((entry) => {
-    const place = reviewedPlace(entry, 'without a day', seenRefs);
-    if (!DISCOVERY_CATEGORIES.includes(place.category)) throw bad(`"${place.title}" has no usable category.`);
-    if (place.name.length > limits.locationQueryMax || place.title.length > limits.titleMax || place.note.length > limits.noteMax) {
-      throw bad(`"${place.title.slice(0, 80)}" ${ISSUE_TEXT.too_long}.`);
-    }
-    return place;
-  });
-}
-
-function reviewedDays(value, seenRefs) {
-  if (!Array.isArray(value) || !value.every(isObject)) throw bad('days must be a list');
-  const seenDays = new Set();
-  return value.map((entry) => {
-    const day = entry.day;
-    if (!Number.isInteger(day) || day < 1 || seenDays.has(day)) throw bad('Each day needs its own number, counted from 1.');
-    seenDays.add(day);
-    const night = isObject(entry.night) && text(entry.night.city)
-      ? { city: text(entry.night.city), countryCode: text(entry.night.countryCode).toUpperCase() || null }
-      : null;
-    if (!Array.isArray(entry.places) || !entry.places.every(isObject)) throw bad(`Day ${day} needs a list of places.`);
-    const places = entry.places.map((place) => reviewedPlace(place, `on day ${day}`, seenRefs));
-    return { day, night, places };
-  }).sort((a, b) => a.day - b.day);
-}
-
-// `kind`, `placeId` and `bounds` come with a destination the traveller picked in the review, as in the trip form.
-const reviewedDestinations = (value) => (Array.isArray(value) ? value : [])
-  .filter((d) => isObject(d) && text(d.city))
-  .map((d) => ({
-    city: text(d.city),
-    countryCode: text(d.countryCode).toUpperCase() || null,
-    kind: text(d.kind) || null,
-    placeId: text(d.placeId) || null,
-    bounds: isObject(d.bounds) ? d.bounds : null,
-  }));
-
-function reviewedBookings(value, stamp) {
-  if (!Array.isArray(value) || !value.every(isObject)) throw bad('bookings must be a list');
-  if (value.length > MAX_PLAN_BOOKINGS) throw bad(`A plan can hold at most ${MAX_PLAN_BOOKINGS} bookings.`);
-  const dayNumber = (day) => (Number.isInteger(day) && day >= 1 ? day : null);
-  const clock = (time) => (CLOCK_RE.test(text(time)) ? text(time) : '');
-  return value.map((raw) => {
-    const plan = isObject(raw.plan) ? raw.plan : {};
-    return {
-      ...normalizeExtractedBooking(raw, stamp),
-      plan: { startDay: dayNumber(plan.startDay), endDay: dayNumber(plan.endDay), startTime: clock(plan.startTime), endTime: clock(plan.endTime) },
-    };
-  });
-}
 
 // The whole reviewed plan, checked before anything is looked up. Days are numbers here and nowhere dates, so changing the
 // trip's first day moves every place with it.
@@ -264,8 +186,7 @@ function reviewedPlan(row, body) {
   const { startDate, endDate } = body.trip;
   const title = text(body.trip.title);
   if (!title) throw bad('The trip needs a title.');
-  if (!isRealDate(startDate) || !isRealDate(endDate) || endDate < startDate) throw bad('The trip needs a start date and an end date, in order.');
-  if (endDate >= addDays(startDate, MAX_TRIP_DAYS)) throw bad(`A trip can hold at most ${MAX_TRIP_DAYS} days.`);
+  assertTripDates(startDate, endDate);
 
   const seenRefs = new Set();
   const days = reviewedDays(body.days, seenRefs);
@@ -273,10 +194,6 @@ function reviewedPlan(row, body) {
   const outside = days.find((d) => d.places.length > 0 && addDays(startDate, d.day - 1) > endDate);
   if (outside) throw bad(`"${outside.places[0].title}" is on day ${outside.day}, after the trip's last day.`);
 
-  const { fileCount } = getDb().prepare('SELECT COUNT(*) AS fileCount FROM import_artifact_files WHERE artifact_id = ?').get(row.id);
-  const bookings = reviewedBookings(body.bookings, {
-    artifactId: row.id, model: row.model || 'unknown', extractedAt: new Date().toISOString(), fileCount,
-  });
   return {
     trip: {
       title,
@@ -287,7 +204,7 @@ function reviewedPlan(row, body) {
       ...(text(body.trip.pace) ? { pace: text(body.trip.pace) } : {}),
       ...(Array.isArray(body.trip.interestTags) ? { interestTags: body.trip.interestTags } : {}),
     },
-    bookings: bookings.map((booking) => layBooking(booking, startDate)),
+    bookings: reviewedBookings(body.bookings, row).map((booking) => layBooking(booking, startDate)),
     days: days.filter((d) => addDays(startDate, d.day - 1) <= endDate),
     undated,
   };
@@ -296,18 +213,6 @@ function reviewedPlan(row, body) {
 // ---------------------------------------------------------------------------
 // The map check of the review screen
 // ---------------------------------------------------------------------------
-
-// A day that exists only in the plan, as the stop lookups take one.
-const standInDay = ({ city, countryCode, date = null }) => ({ id: null, trip_id: null, date, city, city_country: countryCode });
-
-const searchInput = (search) => ({
-  locationQuery: search.query,
-  locationAliases: search.aliases,
-  ...(search.city ? { locationCity: search.city } : {}),
-  ...(search.country ? { locationCountry: search.country } : {}),
-});
-
-const cancelled = () => Object.assign(new Error('Stopped before anything was saved'), { code: 'cancelled', status: 499 });
 
 /**
  * D-47-5 (Plan 47): which places of a plan under review Trippy finds on the map, one by one: onPin({ ref, pin: 'pinned' |
@@ -318,9 +223,9 @@ const cancelled = () => Object.assign(new Error('Stopped before anything was sav
  * except that the trip needs no dates yet.
  */
 export async function checkPlanPins(userId, artifactId, body, { onMaps = () => {}, onPin, signal }) {
-  ownPlan(userId, artifactId);
+  const { readFor } = ownPlan(userId, artifactId);
   const days = reviewedDays(body?.days, new Set());
-  const trip = { destinations: reviewedDestinations(body.trip?.destinations) };
+  const trip = { destinations: [...reviewedDestinations(body.trip?.destinations), ...(readFor?.destinations ?? [])] };
   const bookings = (Array.isArray(body.bookings) ? body.bookings : []).filter((b) => isObject(b) && isObject(b.detailsJson));
   const places = days.flatMap(({ day, places: onDay }) => onDay.map((place) => ({ ...place, day })));
   if (places.length > PLAN_RULES.limits.maxOperations) throw bad(`A plan can hold at most ${PLAN_RULES.limits.maxOperations} places.`);
@@ -369,28 +274,6 @@ function writeNightTowns(tripId, days, dateOf) {
   }
 }
 
-// A saved place in the plan's words: its own name is the save's, so what the plan calls the visit ("Dinner at …") and a
-// time without a day are kept in front of its note.
-const savedDescription = ({ title, name, time, note }) => [time, title === name ? '' : title, note].filter(Boolean).join(' · ');
-
-// D-47-3 (Plan 47): the plan's places without a day go to the traveller's saves. A name in two scripts is filed as the
-// catalogue files one, a name and a local name (F-47-19). Nothing is looked up: the pin is found when a day takes the place.
-function writeUndated(userId, tripId, plan, searches) {
-  const saves = savePastedPlaces(tripId, userId, plan.undated.map((place) => {
-    const { query, aliases, city, country } = searches.get(place.ref);
-    return {
-      name: query,
-      localName: aliases[0] ?? null,
-      description: savedDescription(place),
-      category: place.category,
-      photoQuery: place.photoQuery,
-      city,
-      countryCode: country,
-    };
-  }));
-  return plan.undated.map(({ ref }, i) => ({ ref, ...saves[i] }));
-}
-
 // The trip with its bookings, its days' cities and its places without a day, but without a stop. Runs twice: once inside a
 // transaction that always rolls back, to know the days before anything is looked up, and once for good.
 function writeTripFrame(userId, plan, searches, dateOf) {
@@ -399,63 +282,9 @@ function writeTripFrame(userId, plan, searches, dateOf) {
   const bookingRows = plan.bookings.map((booking) => writeBookingRow(trip.id, booking));
   writeNightTowns(trip.id, plan.days, dateOf);
   // After the bookings and the nights, which decide the trip's cities.
-  const saved = writeUndated(userId, trip.id, plan, searches);
+  const saved = writeUndated(userId, trip.id, plan.undated, searches);
   const dayRows = getDb().prepare('SELECT * FROM days WHERE trip_id = ? ORDER BY date').all(trip.id);
   return { tripId: trip.id, bookingRows, dayRows, saved };
-}
-
-const stopOperations = (plan, searches, dayIdOf) => plan.days.flatMap(({ day, places }) => places.map((place) => ({
-  action: 'add_stop',
-  dayId: dayIdOf(day),
-  ref: place.ref,
-  stop: {
-    title: place.title,
-    type: place.type,
-    time: place.time || null,
-    note: place.note || null,
-    ...(place.photoQuery ? { photoQuery: place.photoQuery } : {}),
-    ...searchInput(searches.get(place.ref)),
-  },
-})));
-
-const ISSUE_TEXT = {
-  too_long: 'has a name or a note that is too long',
-  invalid_type: 'has no usable type',
-  too_many_operations: null,
-};
-
-function assertPlacesFit(operations, validation) {
-  if (validation.ok) return;
-  const [issue] = validation.issues;
-  console.warn('[plan] save refused: %s', issue.message);
-  if (issue.operationIndex === null) throw bad(`A plan can hold at most ${PLAN_RULES.limits.maxOperations} places.`);
-  throw bad(`"${operations[issue.operationIndex].stop.title.slice(0, 80)}" ${ISSUE_TEXT[issue.code] ?? 'cannot be saved as it is'}.`);
-}
-
-function dryRun(userId, plan, searches, dateOf) {
-  const rollback = new Error('dry run only');
-  let frame;
-  try {
-    getDb().transaction(() => {
-      const { tripId, bookingRows, dayRows } = writeTripFrame(userId, plan, searches, dateOf);
-      const days = new Map(dayRows.map((row) => {
-        const geo = getDayGeo(row.id);
-        return [row.date, { id: row.id, day: standInDay({ date: row.date, city: geo.city, countryCode: geo.countryCode }) }];
-      }));
-      const operations = stopOperations(plan, searches, (day) => days.get(dateOf(day)).id);
-      if (operations.length > 0) assertPlacesFit(operations, judgeOperations(operations, tripId, PLAN_RULES).validation);
-      frame = { bookingRows, days, operations };
-      throw rollback;
-    })();
-  } catch (error) {
-    if (error !== rollback) throw error;
-  }
-  return frame;
-}
-
-function savedTripOf(artifactId) {
-  const row = getDb().prepare("SELECT trip_id FROM import_artifacts WHERE id = ? AND status = 'confirmed'").get(artifactId);
-  return row?.trip_id ?? null; // null again once that trip is deleted, and then the plan can be saved again
 }
 
 function writeDayOrder(userId, dayId, places, bookings) {
@@ -484,103 +313,40 @@ function writeDayOrder(userId, dayId, places, bookings) {
  * own list of saves leaves it out.
  */
 export async function savePlan(userId, artifactId, body, { onProgress = () => {}, signal } = {}) {
-  const artifact = ownPlan(userId, artifactId);
+  const { row, readFor } = ownPlan(userId, artifactId);
+  if (readFor) throw bad('This plan was read for a trip you already have. Add it there, or paste it into New trip.');
   const savedAs = savedTripOf(artifactId);
   if (savedAs) return { tripId: savedAs, alreadySaved: true };
 
-  const plan = reviewedPlan(artifact, body);
+  const plan = reviewedPlan(row, body);
   const placeCount = plan.days.reduce((n, d) => n + d.places.length, 0);
   if (placeCount === 0 && plan.undated.length === 0 && plan.bookings.length === 0) throw bad('There is nothing left in this plan to save.');
   const dateOf = (day) => addDays(plan.trip.startDate, day - 1);
   const searches = placeSearches(plan);
-  const { bookingRows, days, operations } = dryRun(userId, plan, searches, dateOf);
-
-  const total = plan.bookings.length + operations.length;
-  onProgress({ done: 0, total });
-
-  // Nothing here is written yet, so every lookup is told the photos the earlier ones took.
-  const claimedPhotoIds = [];
-  const resolvedBookings = [];
-  for (const row of bookingRows) {
-    if (signal?.aborted) throw cancelled();
-    const day = days.get(row.start_datetime?.slice(0, 10))?.day ?? null;
-    // The dry run's row and day are gone, so the booking is looked up as one that does not exist yet.
-    resolvedBookings.push(await resolveBookingStopData({ ...row, id: null, trip_id: null }, {
-      actor: userId, day, photoDescriptor: false, claimedPhotoIds,
-    }));
-    onProgress({ done: resolvedBookings.length, total });
-  }
-  const standIns = new Map([...days.values()].map(({ id, day }) => [id, day]));
-  const resolved = await resolveOperations({
-    userId, tripId: null, operations, rules: PLAN_RULES, signal, days: standIns, claimedPhotoIds,
-    onProgress: ({ done }) => onProgress({ done: bookingRows.length + done, total }),
-  });
-  if (signal?.aborted) throw cancelled();
+  const writeFrame = () => writeTripFrame(userId, plan, searches, dateOf);
+  const dry = dryRun({ plan, searches, dateOf, writeFrame });
+  const lookups = await lookUpPlan(userId, dry, { onProgress, signal });
 
   const result = getDb().transaction(() => {
     // Asked again here: a second request for the same plan can have finished its lookups first.
     const already = savedTripOf(artifactId);
     if (already) return { tripId: already, alreadySaved: true };
 
-    const frame = writeTripFrame(userId, plan, searches, dateOf);
-    const dayRowOf = new Map(frame.dayRows.map((row) => [row.date, row]));
-    const dayOfStandIn = new Map([...days].map(([date, { id }]) => [id, dayRowOf.get(date)]));
-
-    // Places first, so an `other` booking finds the place of the same name on its day and does not repeat it.
-    for (const add of resolved.resolvedAdds) {
-      const day = dayOfStandIn.get(add.dayId);
-      add.dayId = day.id;
-      add.data = { ...add.data, dayId: day.id, day };
-    }
-    const { createdStops } = writeOperations(getDb(), userId, resolved);
-    const stopOf = new Map(createdStops.map((stop) => [stop.ref, stop]));
-
-    const bookingStops = new Map();
-    const bookings = frame.bookingRows.map((row, i) => {
-      const stopData = resolvedBookings[i];
-      if (!stopData.ok) {
-        const reason = stopData.reason === 'not_shown_in_itinerary' && row.show_in_itinerary ? 'no_time' : stopData.reason;
-        return { bookingId: row.id, stopId: null, stopReason: reason };
-      }
-      const day = dayRowOf.get(stopData.inferred.date);
-      const stop = writeBookingStop({ ...stopData, booking: row, day });
-      const details = plan.bookings[i].detailsJson;
-      if (!bookingStops.has(day.date)) bookingStops.set(day.date, []);
-      bookingStops.get(day.date).push({
-        id: stop.id,
-        type: row.type,
-        time: stopData.inferred.time,
-        city: row.type === 'hotel' ? details.city : details.destinationCity,
-        fromCity: details.originCity,
-      });
-      return { bookingId: row.id, stopId: stop.id };
-    });
-
+    const frame = writeFrame();
+    const { stops, bookings, rowsOn } = writePlanStops(userId, { plan, frame, days: dry.days, ...lookups });
+    const stopOf = new Map(stops.map((stop) => [stop.ref, stop.stopId]));
     const placesOn = new Map(plan.days.map(({ day, places }) => [dateOf(day), places]));
-    for (const [date, own] of bookingStops) {
-      const places = (placesOn.get(date) ?? []).map(({ ref, time, city }) => ({ stopId: stopOf.get(ref).stopId, time, city }));
-      writeDayOrder(userId, dayRowOf.get(date).id, places, own);
+    for (const { id, date } of frame.dayRows.filter((row) => rowsOn.has(row.date))) {
+      const places = (placesOn.get(date) ?? []).map(({ ref, time, city }) => ({ stopId: stopOf.get(ref), time, city }));
+      writeDayOrder(userId, id, places, rowsOn.get(date));
     }
-
-    getDb().prepare(`
-      UPDATE import_artifacts
-      SET trip_id = ?, created_booking_ids = ?, status = 'confirmed', confirmed_at = datetime('now')
-      WHERE id = ?
-    `).run(frame.tripId, JSON.stringify(bookings.map((b) => b.bookingId)), artifactId);
-
-    return {
-      tripId: frame.tripId,
-      alreadySaved: false,
-      bookings,
-      stops: createdStops.map(({ ref, stopId, pinned }) => ({ ref, stopId, pinned })),
-      saved: frame.saved,
-    };
+    markSaved(artifactId, frame.tripId, bookings);
+    return { tripId: frame.tripId, alreadySaved: false, bookings, stops, saved: frame.saved };
   })();
 
   if (!result.alreadySaved) {
     // Work of its own, started once the trip is there: the bookings' documents are read (D-37-3) and Discovery is warmed (D-35-3).
-    const files = new Set(plan.bookings.flatMap((b) => importFileRowsOf(b.detailsJson)).map((file) => artifactFileKey(file.id)));
-    kickDocumentReads([...files]);
+    readDocumentsOf(plan.bookings);
     prewarmTripScopes(getDb(), listTripScopes(result.tripId), { tripId: result.tripId, actor: userId });
     console.log('[plan] saved trip=%s bookings=%d stops=%d undated=%d', result.tripId, result.bookings.length, result.stops.length, result.saved.length);
   }

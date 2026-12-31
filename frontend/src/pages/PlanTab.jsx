@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Plus } from 'lucide-react';
+import AddMenu from '../components/timeline/AddMenu.jsx';
 import AddPlaceModal from '../components/timeline/AddPlaceModal.jsx';
+import AddBookingModal from '../components/logistics/AddBookingModal.jsx';
+import CaptureFlow from '../components/import/CaptureFlow.jsx';
 import DayHeader from '../components/timeline/DayHeader.jsx';
 import DayTabs from '../components/timeline/DayTabs.jsx';
 import PlanSavedBlock from '../components/timeline/PlanSavedBlock.jsx';
@@ -12,7 +14,9 @@ import DiscoveryPanel from '../components/discovery/DiscoveryPanel.jsx';
 import { tripsApi } from '../services/tripsApi.js';
 import { bookingsApi } from '../services/bookingsApi.js';
 import { useMapData } from '../hooks/useMapData.js';
+import { useSelectDate } from '../hooks/useSelectDate.js';
 import { useStops } from '../hooks/useStops.js';
+import { currencyForCountry } from '../utils/currency.js';
 import { dayDisplayLabel } from '../utils/dayGeo.js';
 import { SAVED_TAB_KEY, savesWaitingForDay, stopFromSave } from '../utils/savedPlaces.js';
 import { useTripContext } from './TripPage.jsx';
@@ -32,6 +36,7 @@ export default function PlanTab() {
     bookings,
     journeys,
     saved,
+    bookingActions,
   } = useTripContext();
   const plan = useMemo(() => planTimeline({ days, bookings: bookings || [], journeys: journeys || [] }), [days, bookings, journeys]);
   const { mapConfig, mapConfigByDay } = useMapData(trip?.id);
@@ -50,6 +55,9 @@ export default function PlanTab() {
     return () => { openViewRef.current = null; };
   }, [discoveryView]);
   const [addPlaceOpen, setAddPlaceOpen] = useState(false);
+  const [captureOpen, setCaptureOpen] = useState(false);
+  const [addBookingOpen, setAddBookingOpen] = useState(false);
+  const selectDate = useSelectDate(days, setActiveDayId);
   // Held here, not in the block: switching day remounts the block and would offer Add again mid-add.
   const [addingSavedKey, setAddingSavedKey] = useState(null);
 
@@ -110,6 +118,12 @@ export default function PlanTab() {
     }
   };
 
+  const handleImported = async ({ firstDate }) => {
+    await refresh();
+    setCaptureOpen(false);
+    if (firstDate) selectDate(firstDate);
+  };
+
   const handleCityOverride = async (date, cityOverride) => {
     await tripsApi.patchDayCityOverride(trip.id, date, cityOverride);
     await refresh();
@@ -122,30 +136,7 @@ export default function PlanTab() {
 
         {/* Discover button with pulsing dot when loading in background */}
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            onClick={() => setAddPlaceOpen(true)}
-            disabled={!activeDay}
-            style={{
-              fontFamily: "'DM Mono', monospace",
-              fontSize: '11px',
-              letterSpacing: '0.18em',
-              textTransform: 'uppercase',
-              color: 'var(--gold)',
-              border: '1px solid rgba(201,168,76,0.4)',
-              borderRadius: '999px',
-              padding: '5px 14px',
-              background: 'transparent',
-              cursor: activeDay ? 'pointer' : 'not-allowed',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '7px',
-              opacity: activeDay ? 1 : 0.45,
-            }}
-          >
-            <Plus size={13} />
-            ADD PLACE
-          </button>
+          <AddMenu day={activeDay} onAddPlace={() => setAddPlaceOpen(true)} onImport={() => setCaptureOpen(true)} />
           <button
             type="button"
             onClick={() => setDiscoveryView({})}
@@ -247,6 +238,29 @@ export default function PlanTab() {
           />
         )}
       </AnimatePresence>
+
+      {captureOpen && (
+        <CaptureFlow
+          open
+          onClose={() => setCaptureOpen(false)}
+          onEnterManually={() => { setCaptureOpen(false); setAddBookingOpen(true); }}
+          tripId={trip.id}
+          onAdded={handleImported}
+        />
+      )}
+      {addBookingOpen && (
+        <AddBookingModal
+          open
+          onClose={() => setAddBookingOpen(false)}
+          onSubmit={bookingActions.createBooking}
+          saving={bookingActions.saving}
+          lookupHotels={bookingActions.lookupHotels}
+          lookupHotelDetails={bookingActions.lookupHotelDetails}
+          lookupFlight={bookingActions.lookupFlight}
+          lookupCities={bookingActions.lookupCities}
+          defaultCostCurrency={currencyForCountry(activeDay?.resolvedCountry) || 'SGD'}
+        />
+      )}
     </>
   );
 }

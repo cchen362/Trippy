@@ -24,7 +24,7 @@ export function layBooking(booking, startDate) {
 const daysBetween = (from, to) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
 
 // A date field reports half-typed years, which parse but name no day of any trip.
-const isDate = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
+export const isDate = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00Z`));
 
 const dateText = (date, options) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { ...options, timeZone: 'UTC' });
 
@@ -40,7 +40,7 @@ const timeOfIso = (iso) => (iso ? iso.slice(11, 16) : '');
 export const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 const NUMBER_WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 const counted = (n) => NUMBER_WORDS[n] ?? String(n);
-const joinWords = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
+export const joinWords = (words) => (words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`);
 const capital = (text) => text.charAt(0).toUpperCase() + text.slice(1);
 
 // ---------------------------------------------------------------------------
@@ -339,7 +339,7 @@ export function outsideTrip(draft, place) {
 // What is sent
 // ---------------------------------------------------------------------------
 
-const bookingPayload = ({ data }) => ({ ...toBookingConfirmPayload(data), plan: data.plan });
+export const bookingPayload = ({ data }) => ({ ...toBookingConfirmPayload(data), plan: data.plan });
 
 /** The map check's body: the plan as it was read. */
 export function pinsBody(extraction) {

@@ -1,6 +1,11 @@
 // The footer of every review step: why it cannot go on, then Back and the way forward.
-export default function ReviewFooter({ reason, empty, saveError, next, onBack, onNext, onSave }) {
-  const message = reason || saveError || (empty ? 'There is nothing left to save.' : '');
+// `line`, when given, is what the last step counts, and the steps before it say nothing of their own.
+export default function ReviewFooter({
+  reason, empty, saveError, next, onBack, onNext, onSave, line, saveLabel = 'Save trip', againLabel = 'Save again',
+}) {
+  let standing = empty ? 'There is nothing left to save.' : '';
+  if (line !== undefined) standing = next ? '' : line;
+  const message = reason || saveError || standing;
   return (
     <>
       {message && (
@@ -12,7 +17,7 @@ export default function ReviewFooter({ reason, empty, saveError, next, onBack, o
           <button type="button" className="plan-walk-btn is-gold" onClick={onNext} disabled={Boolean(reason)}>{next}</button>
         ) : (
           <button type="button" className="plan-walk-btn is-gold" onClick={onSave} disabled={Boolean(reason) || empty}>
-            {saveError ? 'Save again' : 'Save trip'}
+            {saveError ? againLabel : saveLabel}
           </button>
         )}
       </div>

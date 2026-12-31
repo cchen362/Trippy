@@ -178,6 +178,63 @@ export function finishPlan(raw) {
   return { ...plan, summary: planSummary(plan) };
 }
 
+const NO_PLAN_PART = Object.freeze({ startDay: '', endDay: '', startTime: '', endTime: '', assumed: 'no', assumedFrom: '' });
+
+const referenceOf = (booking) => (booking.confirmationRef ?? '').replace(/\s+/g, '').toUpperCase();
+
+/**
+ * Whether an upload read for a trip is a plan, and not bookings alone (Plan 47 W5): it names a place, a stay worked out from the
+ * plan, or a booking the plan only gives a day number. One more case counts: Import's reader found no booking and the
+ * plan reader did, such as a train written down with its time but no reference, which would otherwise be lost.
+ */
+export function isWholePlan(plan, extraction) {
+  if (plan.kind !== 'plan') return false;
+  return plan.undated.length > 0 || plan.days.some((d) => d.places.length > 0)
+    || plan.bookings.some((b) => b.assumed === 'yes' || (!b.startDatetime && b.startDay !== ''))
+    || (extraction.bookings.length === 0 && plan.bookings.length > 0);
+}
+
+/**
+ * The plan with its bookings as Import's reader read them (F-47-49, Plan 47). The plan reader decides which bookings there
+ * are. Two are the same one when the type and the stated start minute are equal, the same reference first. An assumed stay
+ * and a booking without a printed date are never paired. A paired booking takes every field Import's reader gives and keeps
+ * its own day of the plan. One that only Import's reader found is added when it has a printed reference (D-47-13), but not
+ * when the plan holds the same one under another date: the same reference, with the same type or the same start.
+ * plan: finishPlan()'s. extraction: extractBookings()'s. Its bookings come out in Import's shape, plus their plan part.
+ */
+export function withImportDetails(plan, extraction) {
+  if (plan.kind !== 'plan') return plan;
+  const left = new Set(extraction.bookings);
+  const minute = (b) => (b.startDatetime ?? '').slice(0, 16);
+  const canPair = (b) => b.assumed !== 'yes' && Boolean(b.startDatetime);
+  const pairs = new Map();
+  const pair = (same) => plan.bookings.filter((b) => canPair(b) && !pairs.has(b)).forEach((b) => {
+    const match = [...left].find((i) => i.type === b.type && minute(i) === minute(b) && same(b, i));
+    if (!match) return;
+    pairs.set(b, match);
+    left.delete(match);
+  });
+  pair((a, b) => referenceOf(a) !== '' && referenceOf(a) === referenceOf(b));
+  pair(() => true);
+
+  // What both readers read under different dates is one booking, matched one for one because two legs can share a reference.
+  plan.bookings.filter((b) => !pairs.has(b) && referenceOf(b)).forEach((b) => {
+    const same = [...left].find((i) => referenceOf(i) === referenceOf(b) && (i.type === b.type || (minute(b) && minute(i) === minute(b))));
+    if (same) left.delete(same);
+  });
+
+  const given = (fields) => Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== null && value !== ''));
+  const bookings = plan.bookings.map(({ sourceFiles, lodgingName: _name, reserved: _reserved, ...booking }) => ({
+    ...booking, confidence: { overall: booking.confidence.overall, fields: {} }, filePositions: sourceFiles.map((n) => n - 1),
+  })).map((booking, i) => {
+    const match = pairs.get(plan.bookings[i]);
+    return match ? { ...booking, ...given(match), details: { ...booking.details, ...match.details } } : booking;
+  });
+  const added = [...left].filter((b) => referenceOf(b)).map((b) => ({ ...b, ...NO_PLAN_PART }));
+  const merged = { ...plan, bookings: [...bookings, ...added] };
+  return { ...merged, summary: planSummary(merged) };
+}
+
 /**
  * A booking with its own dates, for a plan that counts days instead ("Day 2, train at 10:04"): laid from the trip's first
  * day. What the plan or the traveller stated always wins. A stay without a time gets the check-in and check-out hours the

@@ -11,5 +11,8 @@ export function errorHandler(err, req, res, next) {
     return res.status(status).json({ error: message, code: err.code, ai: err.ai });
   }
 
+  // Plan 47 W5: the trip as it is now, so the open review can be marked again.
+  if (err.code === 'trip_changed') return res.status(status).json({ error: message, code: err.code, trip: err.trip });
+
   res.status(status).json({ error: message });
 }

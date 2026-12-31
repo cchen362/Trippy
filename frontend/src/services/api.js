@@ -1,8 +1,10 @@
-// An error answer as an Error. An AI refusal (Plan 43) also carries its `code` and the person's `ai` status object.
+// An error answer as an Error. An AI refusal (Plan 43) also carries its `code` and the person's `ai` status object;
+// `trip_changed` (Plan 47 W5) carries the trip as it is now.
 function refusal(res, body) {
   const err = Object.assign(new Error(body.error || 'Request failed'), { status: res.status });
   if (body.code) err.code = body.code;
   if (body.ai) err.ai = body.ai;
+  if (body.trip) err.trip = body.trip;
   return err;
 }
 

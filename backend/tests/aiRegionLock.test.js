@@ -40,8 +40,9 @@ import { initDb, getDb } from '../src/db/database.js';
 import { runMigrations } from '../src/db/migrations.js';
 import * as authService from '../src/services/auth.js';
 import { createTrip, getTripDetail } from '../src/services/trips.js';
+import { readTripState } from '../src/services/planTripState.js';
 import {
-  extractBookings, discoverDestination, generatePhotoDescriptor, readDocumentFacts, readPlan, streamCopilotResponse,
+  extractBookings, discoverDestination, generatePhotoDescriptor, readDocumentFacts, readPlan, readUpload, streamCopilotResponse,
 } from '../src/services/claude.js';
 import { searchDiscoveryCatalogue } from '../src/services/copilotGrounding.js';
 import { createProposal } from '../src/services/copilotProposals.js';
@@ -168,6 +169,15 @@ const destinationCount = () => count('SELECT COUNT(*) AS n FROM discovery_destin
 const namedPhotoStops = () => count("SELECT COUNT(*) AS n FROM stops WHERE unsplash_photo_url = 'https://images.example/by-name.jpg'");
 
 // Every job of F-43-8. `drive` is the user's action; `done` proves the part that is not AI happened (D-43-6).
+const HOTEL_WITH_FILE = { type: 'hotel', title: 'Hotel Nara', startDatetime: '2099-05-01T15:00', endDatetime: '2099-05-02T11:00', detailsJson: { importedFrom: { filePositions: [0] } } };
+
+function addPlanFile(artifactId) {
+  getDb().prepare(`
+    INSERT INTO import_artifact_files (artifact_id, position, kind, media_type, filename, size_bytes, content_hash, content)
+    VALUES (?, 0, 'pdf', 'application/pdf', 'p.pdf', ?, 'hash-plan', ?)
+  `).run(artifactId, PDF.length, PDF);
+}
+
 const JOBS = [
   {
     name: 'a co-pilot turn',
@@ -197,21 +207,51 @@ const JOBS = [
     },
   },
   {
+    name: 'reading an import for a trip',
+    drive: (trip) => api('POST', '/api/import/plans', { tripId: trip.id, inputs: [{ kind: 'text', content: 'Day 1: Kyoto' }] }),
+    done: (result) => {
+      expect(result.status).toBe(423);
+      expect(result.json.code).toBe('ai_paused');
+      expect(count('SELECT COUNT(*) AS n FROM import_artifacts')).toBe(0);
+    },
+  },
+  {
+    // Read before the lock, added during it: the place goes in, and nothing is read or warmed (D-43-6).
+    name: 'adding a pasted plan to a trip',
+    prepare: (trip) => {
+      const artifactId = getDb().prepare(`
+        INSERT INTO import_artifacts (user_id, trip_id, status, extracted_json) VALUES (?, ?, 'extracted', ?) RETURNING id
+      `).get(user.id, trip.id, JSON.stringify({ plan: { kind: 'plan', readFor: { tripId: trip.id, destinations: [] } } })).id;
+      addPlanFile(artifactId);
+      return { artifactId };
+    },
+    drive: (trip, { artifactId }) => {
+      const { basis, startDate } = readTripState(user.id, trip.id);
+      return api('POST', `/api/import/plans/${artifactId}/add`, {
+        basis, startDate, destinations: [], undated: [], bookings: [HOTEL_WITH_FILE],
+        days: [{ day: 1, night: null, places: [{ ref: 'p1', name: 'Example Park', title: 'Example Park', type: 'explore', city: 'Nara' }] }],
+      });
+    },
+    done: (result) => {
+      expect(result.events.at(-1)).toMatchObject({ type: 'done', alreadySaved: false });
+      expect(namedPhotoStops()).toBeGreaterThan(0);
+      expect(count('SELECT COUNT(*) AS n FROM document_fact_reads')).toBe(0);
+      expect(destinationCount()).toBe(0);
+    },
+  },
+  {
     // Read before the lock, saved during it: the trip is made, its file is held and nothing is warmed (D-43-6).
     name: 'saving a pasted plan',
     prepare: () => {
       const artifactId = getDb().prepare(`
         INSERT INTO import_artifacts (user_id, status, extracted_json) VALUES (?, 'extracted', '{"plan":{"kind":"plan"}}') RETURNING id
       `).get(user.id).id;
-      getDb().prepare(`
-        INSERT INTO import_artifact_files (artifact_id, position, kind, media_type, filename, size_bytes, content_hash, content)
-        VALUES (?, 0, 'pdf', 'application/pdf', 'p.pdf', ?, 'hash-plan', ?)
-      `).run(artifactId, PDF.length, PDF);
+      addPlanFile(artifactId);
       return { artifactId };
     },
     drive: (trip, { artifactId }) => api('POST', `/api/import/plans/${artifactId}/save`, {
       trip: { title: 'Nara', startDate: '2099-05-01', endDate: '2099-05-02', destinations: [{ city: 'Nara', countryCode: 'JP' }] },
-      bookings: [{ type: 'hotel', title: 'Hotel Nara', startDatetime: '2099-05-01T15:00', endDatetime: '2099-05-02T11:00', detailsJson: { importedFrom: { filePositions: [0] } } }],
+      bookings: [HOTEL_WITH_FILE],
       days: [{ day: 1, night: null, places: [{ ref: 'p1', name: 'Example Park', title: 'Example Park', type: 'explore', city: 'Nara' }] }],
       undated: [{ ref: 'p2', name: 'Example Lane', title: 'Example Lane', type: 'explore', city: 'Nara', category: 'culture' }],
     }),
@@ -421,6 +461,7 @@ describe('each model function refuses on its own', () => {
   const FUNCTIONS = {
     extractBookings: (actor) => extractBookings({ actor, files: [{ kind: 'text', content: 'Hotel' }] }),
     readPlan: (actor) => readPlan({ actor, files: [{ kind: 'text', content: 'Day 1: Kyoto' }] }),
+    readUpload: (actor) => readUpload({ actor, files: [{ kind: 'text', content: 'Day 1: Kyoto' }] }),
     discoverDestination: (actor) => discoverDestination(actor, 'kyoto', []),
     generatePhotoDescriptor: (actor) => generatePhotoDescriptor({ actor, title: 'Kinkakuji' }),
     readDocumentFacts: (actor) => readDocumentFacts({

@@ -1,25 +1,12 @@
-import { lazy, Suspense } from 'react';
-import ChunkErrorBoundary from '../common/ChunkErrorBoundary.jsx';
+import DayMapBox from './DayMapBox.jsx';
 import PlanPlaceRow from './PlanPlaceRow.jsx';
-import { bookingLines, dateOfDay, dayOf, formatDay, keptPlaces, toggleRemoved, townOfDay } from '../../utils/planReview.js';
-
-// Loaded on its own, so Leaflet stays out of Trips Home.
-const PlanDayMap = lazy(() => import('./PlanDayMap.jsx'));
-
-const FINDING = 'Finding your places…';
+import { bookingLines, dateOfDay, dayOf, formatDay, toggleRemoved, townOfDay } from '../../utils/planReview.js';
 
 export default function PlanDay({ draft, number, check, onChange }) {
   const { places } = dayOf(draft, number);
   const lines = bookingLines(draft, number);
-  const { pins, maps, failed } = check;
-  const kept = keptPlaces(draft, dayOf(draft, number));
-  const checking = !failed && kept.some((place) => !pins[place.ref]);
-  const marks = places.flatMap((place, i) => {
-    const position = pins[place.ref]?.position;
-    return !draft.removed[place.ref] && position ? [{ ref: place.ref, number: i + 1, ...position }] : [];
-  });
-  const map = marks.length > 0 ? maps[marks[0].ref] : null;
-  const placeholder = <div className="plan-walk-map"><em>{FINDING}</em></div>;
+  const { pins, failed } = check;
+  const added = places.flatMap((place, i) => (draft.removed[place.ref] ? [] : [{ ref: place.ref, number: i + 1 }]));
 
   return (
     <>
@@ -32,16 +19,7 @@ export default function PlanDay({ draft, number, check, onChange }) {
       </header>
       {lines.length > 0 && <p className="plan-walk-from">{`${lines.join('. ')}.`}</p>}
 
-      {map ? (
-        <div className="plan-walk-map">
-          <ChunkErrorBoundary variant="inline" resetKey={number}>
-            <Suspense fallback={<em>{FINDING}</em>}>
-              <PlanDayMap key={`${number}:${map.tileProvider}`} config={map} places={marks} />
-              {checking && <em>{FINDING}</em>}
-            </Suspense>
-          </ChunkErrorBoundary>
-        </div>
-      ) : checking && placeholder}
+      <DayMapBox places={added} check={check} resetKey={number} />
 
       {places.length === 0 && <p className="plan-walk-hint">Nothing on this day yet.</p>}
       <ul>

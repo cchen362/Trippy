@@ -1,7 +1,9 @@
 import CaptureThumb from '../import/CaptureThumb.jsx';
 
 // The wait while a plan is read: what was added, as in the box, and what has been found in it so far.
-export default function PlanReading({ items, text, progress }) {
+const LONG_PLAN = 'A long plan takes up to 40 seconds. You can close this: Trippy finishes reading, and the same plan opens at once when you add it again.';
+
+export default function PlanReading({ items, text, progress, hint = LONG_PLAN }) {
   const rows = [
     { name: 'Bookings', value: progress?.bookingsRead ? 'read' : 'reading', done: Boolean(progress?.bookingsRead) },
     { name: 'Places', value: `${progress?.places ?? 0} so far`, done: false },
@@ -23,9 +25,7 @@ export default function PlanReading({ items, text, progress }) {
           </li>
         ))}
       </ul>
-      <p className="plan-walk-hint">
-        A long plan takes up to 40 seconds. You can close this: Trippy finishes reading, and the same plan opens at once when you add it again.
-      </p>
+      <p className="plan-walk-hint">{hint}</p>
     </div>
   );
 }

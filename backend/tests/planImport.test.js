@@ -31,6 +31,8 @@ const {
   NO_NIGHT, lisbonHalves, planBooking, planDay, planNight, planPlace, planStream,
 } = await import('./helpers/planReply.js');
 
+const { extractionReply } = await import('./helpers/extractionReply.js');
+
 const PLAN_TEXT = 'Day 1: Lisbon, an invented plan';
 const count = (table) => getDb().prepare(`SELECT COUNT(*) AS n FROM ${table}`).get().n;
 const rowCounts = () => ['trips', 'days', 'bookings', 'stops', 'trip_scopes', 'saved_places'].map(count);
@@ -71,7 +73,8 @@ beforeEach(async () => {
   user = authService.setup('plan-user', 'password123', 'Plan User').user;
   signIn('token-1', user.id);
   sdk.stream.mockReset().mockImplementation(planStream(lisbonHalves()));
-  sdk.create.mockReset();
+  // Import's own reader, asked beside the plan reader's two halves (Plan 47 W5); here it finds nothing.
+  sdk.create.mockReset().mockResolvedValue(extractionReply({ isTravelRelated: true, bookings: [] }));
   kickDocumentReads.mockClear();
   prewarmTripScopes.mockClear();
   resolvePlace.mockReset().mockImplementation(async ({ queryText, country }) => ({
@@ -355,6 +358,7 @@ describe('the places without a day (D-47-3)', () => {
 describe('saving the reviewed plan', () => {
   it('writes the trip, its bookings and its stops, each day in the order it happens', async () => {
     const { id, review } = await pasted();
+    sdk.create.mockClear();
     const { events, last } = await save(id, review);
 
     expect(events.filter((e) => e.type === 'progress').map((e) => e.done)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);

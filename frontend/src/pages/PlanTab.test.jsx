@@ -60,6 +60,11 @@ vi.mock('../components/discovery/DiscoveryPanel.jsx', () => ({
   ),
 }));
 vi.mock('../components/timeline/DayTabs.jsx', () => ({ default: () => null }));
+vi.mock('../components/import/CaptureFlow.jsx', () => ({
+  default: ({ onAdded }) => (
+    <button type="button" onClick={() => onAdded({ bookings: [], firstDate: '2099-05-13', isPlan: true })}>finish-import</button>
+  ),
+}));
 
 describe('PlanTab — who tells of a failed Discovery add (Plan 21 contract)', () => {
   const err = new Error('Network drop');
@@ -306,5 +311,21 @@ describe('PlanTab saved places', () => {
     setup({ entries: [save('A'), save('B')] });
     fireEvent.click(screen.getByRole('button', { name: 'See all 2 saved →' }));
     expect(screen.getByText(`panel tab: ${SAVED_TAB_KEY}`)).toBeInTheDocument();
+  });
+});
+
+describe('PlanTab — after an import from "+ Add" (Plan 47 W5)', () => {
+  it('reads the trip again and opens the first day that got something', async () => {
+    vi.clearAllMocks();
+    const before = mockContext.days;
+    mockContext.days = [{ id: 'day-1', date: '2099-05-12' }, { id: 'day-2', date: '2099-05-13' }];
+    render(<PlanTab />);
+    fireEvent.click(screen.getByRole('button', { name: 'ADD' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: /^Import/ }));
+    fireEvent.click(screen.getByText('finish-import'));
+    await waitFor(() => expect(mockContext.setActiveDayId).toHaveBeenCalledWith('day-2'));
+    expect(mockContext.refresh).toHaveBeenCalled();
+    expect(screen.queryByText('finish-import')).not.toBeInTheDocument();
+    mockContext.days = before;
   });
 });

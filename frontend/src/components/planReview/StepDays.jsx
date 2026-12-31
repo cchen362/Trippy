@@ -1,3 +1,5 @@
+import MapCheckFailed from './MapCheckFailed.jsx';
+import NextDayButton from './NextDayButton.jsx';
 import PlanDay from './PlanDay.jsx';
 import PlanDayPicker from './PlanDayPicker.jsx';
 import SavedForLater from './SavedForLater.jsx';
@@ -20,18 +22,13 @@ export default function StepDays({ draft, day, check, onSelectDay, onChange }) {
         {selected === 0
           ? <SavedForLater draft={draft} onChange={onChange} />
           : <PlanDay draft={draft} number={selected} check={check} onChange={onChange} />}
-        {check.failed && selected !== 0 && (
-          <p className="plan-walk-status">
-            The map check stopped. Your places are kept either way.{' '}
-            <button type="button" className="plan-walk-fix" onClick={check.retry}>Check again</button>
-          </p>
-        )}
+        {check.failed && selected !== 0 && <MapCheckFailed onRetry={check.retry} />}
         {next !== null && (
-          <button type="button" className="plan-walk-nextday" onClick={() => onSelectDay(next)}>
-            <span>Next</span>
-            <b>{next ? townOfDay(draft, next) : 'Saved for later'}</b>
-            <span>{`${next ? formatDay(dateOfDay(draft, next)) : plural(keptUndated(draft).length, 'place')} ›`}</span>
-          </button>
+          <NextDayButton
+            name={next ? townOfDay(draft, next) : 'Saved for later'}
+            detail={next ? formatDay(dateOfDay(draft, next)) : plural(keptUndated(draft).length, 'place')}
+            onClick={() => onSelectDay(next)}
+          />
         )}
       </div>
     </div>

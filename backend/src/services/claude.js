@@ -4,7 +4,7 @@ import { PROPOSE_ITINERARY_CHANGES_TOOL, SEARCH_DISCOVERY_CATALOGUE_TOOL, CHECK_
 import { normaliseForMatch } from './documentText.js';
 import { BOOKING_DETAILS } from './bookingDetails.js';
 import { assertAiAllowed } from './aiAccess.js';
-import { finishPlan, toPlan } from './planRules.js';
+import { finishPlan, isWholePlan, toPlan, withImportDetails } from './planRules.js';
 import { normalizeName } from '../utils/placeNames.js';
 
 let _client = null;
@@ -621,7 +621,8 @@ const labelledFiles = (files) => files.flatMap((file, index) => [
 // non-streaming Claude call. files: [{ kind: 'text'|'image'|'pdf', mediaType, content }]
 // where content is a UTF-8 string for 'text' and base64 (no data-URI prefix) otherwise.
 // profile (optional): request settings override for the evaluation harness; defaults to live.
-export async function extractBookings({ actor, files, contextText, tripContext, profile = profileFor('extraction') }) {
+// signal (optional) stops the request when a read that needs its answer has already failed (readUpload).
+export async function extractBookings({ actor, files, contextText, tripContext, signal, profile = profileFor('extraction') }) {
   const client = getClient(actor);
 
   const todayIso = new Date().toISOString().slice(0, 10);
@@ -653,7 +654,7 @@ export async function extractBookings({ actor, files, contextText, tripContext, 
     ...requestSettings(profile, { format: EXTRACTION_OUTPUT_FORMAT }),
     system: EXTRACTION_SYSTEM,
     messages: [{ role: 'user', content }],
-  });
+  }, ...(signal ? [{ signal }] : []));
 
   const inTok = response.usage?.input_tokens ?? 0;
   const outTok = response.usage?.output_tokens ?? 0;
@@ -889,14 +890,27 @@ export const PLAN_PARTS = deepFreeze({
   },
 });
 
-// today: 'YYYY-MM-DD'; a plan with no year is read against it.
-export function buildPlanRequest(profile, { part, today, files }) {
+// F-47-52 (Plan 47): what a plan that goes into an existing trip is told of it, to settle a date without a year and nothing
+// else. The words are the ones measured in W5 (scripts/modelEval/planOnImports.mjs).
+const tripCities = (destinations) => destinations.map((d) => (d.countryCode ? `${d.city} (${d.countryCode})` : d.city)).join(', ');
+
+const TRIP_LINE = ({ startDate, endDate, destinations }) => `This goes into a trip the traveller already has, from ${startDate} to ${endDate}${destinations.length ? `: ${tripCities(destinations)}` : ''}. `
+  + 'Use the trip only to settle a date the input prints without a year, or one that can be read day first or month first: take the reading that falls inside the trip. '
+  + "The trip's dates are not the plan's. When the input prints no dates, leave them empty as rule 2 says.";
+
+// today: 'YYYY-MM-DD'; a plan with no year is read against it. trip: { startDate, endDate, destinations: [{ city, countryCode }] },
+// or null for a plan that becomes a trip of its own.
+export function buildPlanRequest(profile, { part, today, files, trip = null }) {
   return {
     ...requestSettings(profile, { format: { type: 'json_schema', schema: PLAN_PARTS[part].schema } }),
     system: PLAN_SYSTEM,
     messages: [{
       role: 'user',
-      content: [{ type: 'text', text: `Today's date: ${today}.` }, ...labelledFiles(files), { type: 'text', text: PLAN_PARTS[part].ask }],
+      content: [
+        { type: 'text', text: `Today's date: ${today}.${trip ? ` ${TRIP_LINE(trip)}` : ''}` },
+        ...labelledFiles(files),
+        { type: 'text', text: PLAN_PARTS[part].ask },
+      ],
     }],
   };
 }
@@ -946,13 +960,15 @@ const mayPass = (err) => !(err?.status >= 400 && err.status < 500) || [408, 409,
  * Reads a whole plan: the trip, its bookings, its places day by day and its undated places (Plan 47 §2.1).
  * files: [{ kind: 'text'|'image'|'pdf', mediaType, content }], as extractBookings takes them.
  * Returns { plan, model, usage } with `plan` as finishPlan() shapes it. onProgress({ places, bookingsRead }) is called as the
- * answer is written: a long plan takes up to 40 s (F-47-22). `today` and `profile` are for the measuring harness and tests.
+ * answer is written: a long plan takes up to 40 s (F-47-22). `trip` is as buildPlanRequest takes it; `signal` stops both
+ * halves. `today` and `profile` are for the measuring harness and tests.
  * Both halves are needed. One that breaks off is asked once more by itself; if it still fails, the read fails with a named
  * 502 and the other half is stopped, because half a plan would look like the whole of one.
  */
-export async function readPlan({ actor, files, onProgress = () => {}, today = new Date().toISOString().slice(0, 10), profile = profileFor('plan') }) {
+export async function readPlan({ actor, files, trip = null, signal, onProgress = () => {}, today = new Date().toISOString().slice(0, 10), profile = profileFor('plan') }) {
   const client = getClient(actor);
   const stopAll = new AbortController();
+  signal?.addEventListener('abort', () => stopAll.abort(), { once: true });
   const progress = { places: 0, bookingsRead: false };
   const started = Date.now();
 
@@ -972,7 +988,7 @@ export async function readPlan({ actor, files, onProgress = () => {}, today = ne
   };
 
   async function ask(part) {
-    const request = buildPlanRequest(profile, { part, today, files });
+    const request = buildPlanRequest(profile, { part, today, files, trip });
     for (let attempt = 1; ; attempt += 1) {
       try {
         // Streamed: 32,000 output tokens is above the non-streaming ceiling (F-30-6).
@@ -1015,6 +1031,44 @@ export async function readPlan({ actor, files, onProgress = () => {}, today = ne
   const plan = finishPlan(toPlan(answers.map((a) => a.value)));
   console.log('[plan] read files=%d kind=%s ms=%d in=%d out=%d', files.length, plan.kind, Date.now() - started, usage.input_tokens, usage.output_tokens);
   return { plan, model: profile.model, usage };
+}
+
+/**
+ * Reads whatever a person adds (Plan 47 W5): the plan reader's two halves and Import's reader side by side, because the plan
+ * reader finds every booking but reads them less fully (F-47-49). files and onProgress are as readPlan takes them.
+ * `trip` ({ startDate, endDate, destinations }) is the trip it goes into, or null when it becomes a trip of its own.
+ * Returns { plan, extraction, model, usage }: `extraction` is Import's own answer as it came. `plan` is the plan with each
+ * booking's details from Import's reader, or null when a trip was given and the input holds bookings alone; then Import's
+ * answer stands whole, so a confirmation reads as it always did (F-47-51).
+ * All three answers are needed. The first one that fails stops the others and fails the read.
+ */
+export async function readUpload({ actor, files, trip = null, onProgress, today }) {
+  const stopAll = new AbortController();
+  const { signal } = stopAll;
+  const reads = [
+    readPlan({ actor, files, trip, onProgress, today, signal }),
+    extractBookings({ actor, files, tripContext: trip, signal }).catch((err) => {
+      // Its own failures are named, and so is a paused AI. Anything else is the provider's text, which no traveller should read.
+      throw err.raw !== undefined || err.code === 'ai_paused' || signal.aborted ? err : planReadError('error', 'import', err.message);
+    }),
+  ];
+  try {
+    const [{ plan, model, usage }, imported] = await Promise.all(reads);
+    const { extraction } = imported;
+    return {
+      plan: !trip || isWholePlan(plan, extraction) ? withImportDetails(plan, extraction) : null,
+      extraction,
+      model,
+      usage: {
+        input_tokens: usage.input_tokens + imported.usage.input_tokens,
+        output_tokens: usage.output_tokens + imported.usage.output_tokens,
+      },
+    };
+  } catch (err) {
+    stopAll.abort();
+    await Promise.allSettled(reads);
+    throw err;
+  }
 }
 
 // D-30-1 (Plan 30 W3 second pass): the two volume/selection lines of the discovery prompt are

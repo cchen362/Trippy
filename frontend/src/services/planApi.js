@@ -2,7 +2,7 @@ import { requestStream } from './api.js';
 
 const dropped = () => Object.assign(new Error('The connection dropped'), { code: 'NETWORK_ERROR' });
 
-// The three plan routes answer as event streams that end in `done` or `error`. requestStream swallows what is thrown
+// The plan routes answer as event streams that end in `done` or `error`. requestStream swallows what is thrown
 // inside its callback, so the end is collected there and thrown or returned once the stream is over.
 async function run(path, body, onEvent, signal) {
   let end = null;
@@ -23,7 +23,8 @@ async function run(path, body, onEvent, signal) {
 }
 
 export const planApi = {
-  read: (inputs, { onProgress, signal } = {}) => run('/api/import/plans', { inputs }, (event) => {
+  /** `tripId`: the trip it goes into (Plan 47 W5). The answer then holds `trip`, what that trip has already. */
+  read: (inputs, { tripId, onProgress, signal } = {}) => run('/api/import/plans', { inputs, ...(tripId ? { tripId } : {}) }, (event) => {
     if (event.type === 'progress') onProgress?.({ places: event.places, bookingsRead: event.bookingsRead });
   }, signal),
   checkPins: (artifactId, body, { onMaps, onPin, signal } = {}) => run(`/api/import/plans/${artifactId}/pins`, body, (event) => {
@@ -31,6 +32,10 @@ export const planApi = {
     if (event.type === 'pin') onPin?.(event);
   }, signal),
   save: (artifactId, body, { onProgress, signal } = {}) => run(`/api/import/plans/${artifactId}/save`, body, (event) => {
+    if (event.type === 'progress') onProgress?.({ done: event.done, total: event.total });
+  }, signal),
+  /** Into the trip it was read for. A trip that changed meanwhile fails with code 'trip_changed' and the new `trip`. */
+  add: (artifactId, body, { onProgress, signal } = {}) => run(`/api/import/plans/${artifactId}/add`, body, (event) => {
     if (event.type === 'progress') onProgress?.({ done: event.done, total: event.total });
   }, signal),
 };

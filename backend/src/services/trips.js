@@ -479,7 +479,7 @@ function transitGeoForDay(date, bookings, tripScopes) {
 // scanning every active hotel and keeping the one with the latest check-in date; a tie on check-in date is
 // broken by the latest createdAt (missing createdAt sorts as '', so it never wins a tie against a real
 // timestamp). Layer 2 of deriveDayGeo and the day's time zone (D-41-2) both read it.
-function activeHotelForNight(bookings, date) {
+export function activeHotelForNight(bookings, date) {
   let activeHotel = null;
   for (const b of bookings) {
     if (b.type !== 'hotel') continue;

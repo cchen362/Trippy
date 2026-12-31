@@ -1173,7 +1173,7 @@ select {
   position: fixed;
   z-index: 9999;
   left: max(calc(var(--safe-left) + 8px),
-            min(var(--day-picker-anchor), calc(100vw - var(--safe-right) - 8px - var(--day-picker-width))));
+            min(var(--anchor-left), calc(100vw - var(--safe-right) - 8px - var(--day-picker-width))));
   display: flex;
   flex-direction: column;
   width: var(--day-picker-width);
@@ -1196,6 +1196,7 @@ select {
   line-height: 1;
   text-transform: uppercase;
 }
+.day-picker > div:first-child { flex-shrink: 0; }
 .day-picker-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .day-picker-row {
   display: flex;
@@ -1233,7 +1234,31 @@ select {
   white-space: nowrap;
 }
 
+/* Plan's "+ Add" (D-47-31, Plan 47), placed by AnchoredList and ending where its button ends. */
+.add-menu {
+  --add-menu-width: 288px;
+  position: fixed;
+  z-index: 9999;
+  left: max(calc(var(--safe-left) + 8px),
+            min(calc(var(--anchor-right) - var(--add-menu-width)), calc(100vw - var(--safe-right) - 8px - var(--add-menu-width))));
+  width: var(--add-menu-width);
+  overflow-y: auto;
+  border: 1px solid var(--obsidian-border);
+  border-radius: 10px;
+  background: var(--obsidian-surface);
+  box-shadow: var(--shadow-deep);
+  animation: fadeUp 0.18s ease both;
+}
+.add-menu button { display: block; width: 100%; min-height: 48px; padding: 13px 18px 14px; text-align: left; transition: background 150ms; }
+.add-menu button + button { border-top: 1px solid var(--obsidian-divider); }
+.add-menu button:hover:not(:disabled), .add-menu button:focus-visible { background: var(--gold-soft); }
+.add-menu button:focus-visible { outline: 1px solid var(--gold); outline-offset: -2px; }
+.add-menu button:disabled { opacity: 0.45; cursor: default; }
+.add-menu b { display: block; color: var(--cream); font: 500 19px/1.2 'Cormorant Garamond', serif; }
+.add-menu span { display: block; margin-top: 3px; color: var(--cream-dim); font: 16px/1.3 'Cormorant Garamond', serif; }
+
 @media (prefers-reduced-motion: reduce) {
+  .add-menu,
   .discovery-card,
   .discovery-tab-btn,
   .day-picker,
@@ -2342,6 +2367,41 @@ button.share-day-row:hover .share-day-chev { color: var(--cream); }
 .plan-walk-status { margin-top: 3px; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.03em; line-height: 1.5; }
 .plan-walk-nextday { display: grid; width: 100%; margin-top: 10px; padding: 14px 0; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 12px; border-top: 1px solid var(--obsidian-divider); color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 11px; letter-spacing: 0.1em; text-align: left; text-transform: uppercase; }
 .plan-walk-nextday b { color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-size: 18px; font-weight: 400; letter-spacing: 0; text-transform: none; }
+/* Import into a trip that holds things (Plan 47 W5). */
+.fit-news { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--gold-line); border-radius: 10px; color: var(--cream); font-size: 17px; line-height: 1.4; }
+.fit-words .plan-walk-intro { margin-bottom: 8px; font-size: 18px; }
+.fit-words .plan-walk-over { margin: 0 0 14px; }
+.fit-lead { margin-bottom: 12px; color: var(--cream); font-size: 19px; line-height: 1.4; }
+.fit-fast { margin-top: 8px; }
+.fit-month { margin: 4px 0 8px; color: var(--cream); font: italic 18px/1.3 'Playfair Display', serif; }
+.fit-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.fit-cal .wd { padding-bottom: 2px; color: var(--cream-mute); font: 11px/1.4 'DM Mono', monospace; text-align: center; }
+.fit-day { display: flex; min-height: 58px; padding: 7px 0 0; flex-direction: column; align-items: center; gap: 3px; border: 1px solid transparent; border-radius: 10px; color: var(--cream-mute); font: 14px/1.3 'DM Mono', monospace; }
+.fit-day:disabled { cursor: default; }
+.fit-day.is-trip { border-color: var(--ink-border); color: var(--cream-dim); }
+.fit-day.is-plan { border-color: var(--gold-line); color: var(--cream); }
+.fit-day.is-first { border-color: var(--gold); }
+.fit-day.is-over { border: 1px dashed var(--cream-mute); color: var(--cream-dim); }
+.fit-mon { margin: -6px 0 -3px; font-size: 9px; line-height: 1; text-transform: uppercase; }
+.fit-new { height: 14px; color: var(--gold); font-size: 11px; line-height: 14px; }
+.fit-day.is-over .fit-new { color: var(--cream-dim); }
+.fit-has { display: flex; height: 4px; gap: 3px; }
+.fit-has b { width: 3px; height: 3px; border-radius: 50%; background: var(--cream-dim); }
+.fit-key { margin-top: 10px; }
+.fit-key em { color: var(--gold); font: 12px 'DM Mono', monospace; }
+.fit-key .fit-has { display: inline-flex; height: auto; margin: 0 2px; vertical-align: middle; }
+.fit-row { display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 12px; align-items: baseline; padding: 5px 0; }
+.fit-row i { width: 5px; height: 5px; margin: 0 auto; align-self: center; border-radius: 50%; background: var(--cream-mute); }
+.fit-row p { color: var(--cream-dim); font-size: 17px; line-height: 1.35; overflow-wrap: anywhere; }
+.fit-row span { margin-right: 9px; font: 13px 'DM Mono', monospace; }
+.plan-walk-place.is-held { grid-template-columns: 26px minmax(0, 1fr) auto; }
+.plan-walk-place.is-held .plan-walk-name { color: var(--cream-dim); }
+.plan-walk-place.is-held .plan-walk-ring { border: 0; color: var(--cream-dim); }
+.fit-held { min-width: 0; padding: 10px 16px 6px; border: 1px dashed var(--ink-border-strong); border-radius: 10px; }
+.fit-held h4 { color: var(--cream-dim); font: italic 18px/1.3 'Playfair Display', serif; overflow-wrap: anywhere; }
+.fit-held p:not(.plan-walk-type) { color: var(--cream-dim); font-size: 16px; line-height: 1.35; }
+.fit-held .plan-walk-act { margin-top: -2px; }
+
 .plan-walk-ready { margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--obsidian-divider); }
 .plan-walk-ready p { color: var(--cream); font-family: 'Playfair Display', serif; font-style: italic; font-size: 24px; line-height: 1.2; }
 .plan-walk-ready p + p { margin-top: 6px; color: var(--cream-dim); font-family: 'DM Mono', monospace; font-size: 12px; font-style: normal; line-height: 1.6; }
@@ -2360,6 +2420,13 @@ button.share-day-row:hover .share-day-chev { color: var(--cream); }
   /* The list may be tighter for a mouse; a finger keeps 44px. */
   @media (hover: hover) and (pointer: fine) { .plan-walk-two .plan-walk-pick button { min-height: 32px; } }
   .plan-walk-map { height: 170px; }
+  .fit-two { display: grid; grid-template-columns: minmax(0, 392px) minmax(0, 1fr); gap: 0 36px; align-items: start; }
+  .fit-two .fit-cal { gap: 5px; }
+  .fit-when { grid-column: 1; grid-row: 1 / 3; }
+  .fit-words, .fit-fast { grid-column: 2; }
+  .fit-words { padding-top: 34px; }
+  .fit-words .plan-walk-intro { margin-bottom: 16px; font-size: 20px; }
+  .fit-held { padding: 14px 16px 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

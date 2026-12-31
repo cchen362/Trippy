@@ -3,17 +3,20 @@ import { createHash } from 'crypto';
 
 // The whole-plan reader's contract (Plan 47): the D-34 rules on its two schemas, its request bodies, and what a read does when a
 // half fails. The provider is the only thing stubbed.
-const sdk = vi.hoisted(() => ({ stream: vi.fn() }));
-vi.mock('@anthropic-ai/sdk', () => ({ default: vi.fn(() => ({ messages: { stream: sdk.stream } })) }));
+const sdk = vi.hoisted(() => ({ stream: vi.fn(), create: vi.fn() }));
+vi.mock('@anthropic-ai/sdk', () => ({ default: vi.fn(() => ({ messages: { stream: sdk.stream, create: sdk.create } })) }));
 vi.mock('../src/services/aiAccess.js', () => ({ assertAiAllowed: vi.fn(), isAiOn: vi.fn(() => true) }));
 
 const {
   PLAN_MODEL, PLAN_PARTS, PLAN_PLACE_TYPES, PLAN_SYSTEM, EXTRACTION_OUTPUT_SCHEMA, buildPlanRequest, classifyPlanResponse,
-  profileFor, readPlan, validateAgainstSchema,
+  extractBookings, profileFor, readPlan, readUpload, validateAgainstSchema,
 } = await import('../src/services/claude.js');
 const { PLAN_RULES } = await import('../src/services/itineraryOps.js');
 const { DISCOVERY_CATEGORIES } = await import('../src/services/claude.js');
-const { lisbonHalves, planMessage, planStream } = await import('./helpers/planReply.js');
+const {
+  NO_NIGHT, lisbonHalves, planBooking, planDay, planMessage, planNight, planPlace, planStream,
+} = await import('./helpers/planReply.js');
+const { extractionReply } = await import('./helpers/extractionReply.js');
 
 const FILES = [{ kind: 'text', content: 'Day 1: Lisbon' }];
 const sha256 = (value) => createHash('sha256').update(value).digest('hex');
@@ -26,6 +29,7 @@ function everyObjectSchema(node, visit) {
 
 beforeEach(() => {
   sdk.stream.mockReset();
+  sdk.create.mockReset();
   for (const method of ['log', 'warn']) vi.spyOn(console, method).mockImplementation(() => {});
 });
 
@@ -142,5 +146,91 @@ describe('readPlan', () => {
     expect(error).toMatchObject({ status: 502, code });
     expect(error.message).toMatch(/plan/);
     expect(sdk.stream).toHaveBeenCalledTimes(2);
+  });
+});
+
+// Plan 47 W5: whatever a person adds is read three ways at once.
+describe('readUpload', () => {
+  const TRIP = { startDate: '2099-05-10', endDate: '2099-05-20', destinations: [{ city: 'Lisbon', countryCode: 'PT' }, { city: 'Porto', countryCode: null }] };
+  const flight = (overrides = {}) => ({
+    type: 'flight', title: 'TP1359 London to Lisbon', confirmationRef: 'DEMO01', startDatetime: '2099-05-12T08:20', endDatetime: '2099-05-12T11:05',
+    origin: 'LHR - London', destination: 'LIS - Lisbon', details: { carrierCode: 'TP', flightNumber: '1359', seat: '14A' },
+    confidence: { overall: 'high', fields: { origin: 'low' } }, ...overrides,
+  });
+  const imported = (...bookings) => sdk.create.mockImplementation(async () => extractionReply({ isTravelRelated: true, bookings }));
+  // One flight and nothing else: no place, no assumed stay, no booking with only a day number.
+  function confirmationHalves() {
+    const halves = lisbonHalves();
+    halves.bookings.result.bookings = halves.bookings.result.bookings.slice(0, 1);
+    halves.places.result.days = [];
+    return halves;
+  }
+  const answers = (halves) => sdk.stream.mockImplementation(planStream(halves));
+
+  it('sends all three, tells both readers of the trip, and leaves the measured text alone without one', async () => {
+    answers(lisbonHalves());
+    imported(flight());
+    await readUpload({ actor: 'u1', files: FILES, trip: TRIP, today: '2026-12-31' });
+    const firstTexts = sdk.stream.mock.calls.map(([request]) => request.messages[0].content[0].text);
+    expect(firstTexts).toEqual(Array(2).fill('Today\'s date: 2026-12-31. This goes into a trip the traveller already has, from 2099-05-10 to 2099-05-20: Lisbon (PT), Porto. '
+      + 'Use the trip only to settle a date the input prints without a year, or one that can be read day first or month first: take the reading that falls inside the trip. '
+      + "The trip's dates are not the plan's. When the input prints no dates, leave them empty as rule 2 says."));
+    expect(sdk.create.mock.calls[0][0].messages[0].content[0].text).toContain('Trip date range: 2099-05-10 to 2099-05-20. Trip destinations: Lisbon (PT), Porto.');
+
+    sdk.stream.mockClear();
+    await readUpload({ actor: 'u1', files: FILES, today: '2026-12-31' });
+    const measured = ['bookings', 'places'].map((part) => JSON.stringify(buildPlanRequest(profileFor('plan'), { part, today: '2026-12-31', files: FILES })));
+    expect(sdk.stream.mock.calls.map(([request]) => JSON.stringify(request)).sort()).toEqual(measured.sort());
+  });
+
+  it('gives bookings alone exactly as Import reads them, and only when they go into a trip (F-47-51)', async () => {
+    answers(confirmationHalves());
+    imported(flight());
+    const { extraction: alone } = await extractBookings({ actor: 'u1', files: FILES, tripContext: TRIP });
+    const { plan, extraction } = await readUpload({ actor: 'u1', files: FILES, trip: TRIP });
+    expect(plan).toBeNull();
+    expect(extraction).toEqual(alone);
+
+    const newTrip = await readUpload({ actor: 'u1', files: FILES });
+    expect(newTrip.plan.bookings).toEqual([expect.objectContaining({ title: 'TP1359 London to Lisbon', startDay: '1' })]);
+  });
+
+  it.each([
+    ['a place', (h) => { h.places.result.days = [planDay(1, planNight('Lisbon'), [planPlace('Museum Example')])]; }],
+    ['a place without a day', (h) => { h.places.result.days = [planDay('', NO_NIGHT, [planPlace('Museum Example')])]; }],
+    ['an assumed stay', (h) => { h.bookings.result.bookings.push(planBooking({ lodgingName: 'Hotel Example', startDatetime: '2099-05-12T15:00', assumed: 'yes' })); }],
+    ['a booking with only a day number', (h) => { h.bookings.result.bookings.push(planBooking({ type: 'train', startDay: '2', startTime: '10:04' })); }],
+  ])('takes %s for a plan', async (_name, add) => {
+    const halves = confirmationHalves();
+    add(halves);
+    answers(halves);
+    imported(flight());
+    expect((await readUpload({ actor: 'u1', files: FILES, trip: TRIP })).plan).not.toBeNull();
+  });
+
+  it('keeps what only the plan reader found, although nothing else says plan', async () => {
+    answers(confirmationHalves());
+    imported();
+    expect((await readUpload({ actor: 'u1', files: FILES, trip: TRIP })).plan.bookings).toHaveLength(1);
+  });
+
+  it.each([
+    ['the plan reader', () => { answers({ ...lisbonHalves(), places: () => { throw Object.assign(new Error('bad'), { status: 400 }); } }); }, 'plan_error'],
+    ['Import\'s reader', () => { answers(lisbonHalves()); sdk.create.mockRejectedValue(Object.assign(new Error('{"type":"error"}'), { status: 529 })); }, 'plan_error'],
+  ])('fails whole when %s fails, in words for a person', async (_name, prepare, code) => {
+    imported(flight());
+    prepare();
+    const error = await readUpload({ actor: 'u1', files: FILES }).catch((err) => err);
+    expect(error).toMatchObject({ status: 502, code });
+    expect(error.message).toMatch(/plan reader/);
+  });
+
+  it('stops the plan reader when Import\'s reader fails', async () => {
+    const signals = [];
+    const wait = (_attempt, { signal }) => new Promise((_resolve, reject) => { signals.push(signal); signal.addEventListener('abort', () => reject(new Error('aborted'))); });
+    answers({ bookings: wait, places: wait });
+    sdk.create.mockImplementation(async () => { await new Promise((r) => { setTimeout(r, 20); }); return { content: [], stop_reason: 'refusal' }; });
+    await expect(readUpload({ actor: 'u1', files: FILES })).rejects.toMatchObject({ status: 502 });
+    expect(signals.map((s) => s.aborted)).toEqual([true, true]);
   });
 });

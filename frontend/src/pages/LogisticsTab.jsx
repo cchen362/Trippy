@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import AddBookingModal from '../components/logistics/AddBookingModal.jsx';
 import FlightBookingCard from '../components/logistics/FlightBookingCard.jsx';
 import TrainBookingCard from '../components/logistics/TrainBookingCard.jsx';
@@ -12,6 +13,7 @@ import DueStrip from '../components/logistics/DueStrip.jsx';
 import { currencyForCountry } from '../utils/currency.js';
 import { useExpenses } from '../hooks/useExpenses.js';
 import { useDocumentFacts } from '../hooks/useDocumentFacts.js';
+import { useSelectDate } from '../hooks/useSelectDate.js';
 import { useWhenAiReturns } from '../hooks/useWhenAiReturns.js';
 import { useTripContext } from './TripPage.jsx';
 
@@ -40,7 +42,9 @@ export default function LogisticsTab() {
     trip,
     bookings,
     journeys = [],
+    days,
     activeDay,
+    setActiveDayId,
     refresh,
     bookingActions,
   } = useTripContext();
@@ -56,6 +60,8 @@ export default function LogisticsTab() {
   const expensesState = useExpenses(trip.id);
   const documentFacts = useDocumentFacts(trip.id);
   useWhenAiReturns(() => documentFacts.awaitReads(documentFacts.heldIds));
+  const navigate = useNavigate();
+  const selectDate = useSelectDate(days, setActiveDayId);
 
   const [addOpen, setAddOpen] = useState(false);
   const [captureOpen, setCaptureOpen] = useState(false);
@@ -73,6 +79,17 @@ export default function LogisticsTab() {
   const sourceCount = new Set(bookings.map((b) => b.bookingSource).filter(Boolean)).size;
 
   const openBooking = (booking) => setSelectedBooking(booking);
+
+  // After a plan the person lands in Plan, on the first day that got something; after bookings alone they stay here.
+  const handleImported = async ({ bookings: added, firstDate, isPlan }) => {
+    await refresh();
+    documentFacts.awaitReads(added.map((b) => b.bookingId));
+    setCaptureOpen(false);
+    if (!isPlan) return;
+    const openPlan = () => navigate(`/trips/${trip.id}/plan`);
+    if (firstDate) selectDate(firstDate, openPlan);
+    else openPlan();
+  };
 
   const handleCreateBooking = async (data) => {
     const result = await createBooking(data);
@@ -111,7 +128,7 @@ export default function LogisticsTab() {
             className="px-5 py-4 rounded-2xl font-mono text-xs tracking-[0.28em] uppercase"
             style={{ background: 'transparent', color: 'var(--gold)', border: '1px solid rgba(201,168,76,0.45)' }}
           >
-            Import confirmations
+            Import
           </button>
           <button
             type="button"
@@ -204,16 +221,7 @@ export default function LogisticsTab() {
           onClose={() => setCaptureOpen(false)}
           onEnterManually={() => { setCaptureOpen(false); setAddOpen(true); }}
           tripId={trip.id}
-          tripDates={{ startDate: trip.startDate, endDate: trip.endDate }}
-          onConfirmed={async (createdBookings) => {
-            await refresh();
-            documentFacts.awaitReads((createdBookings || []).map((b) => b.id));
-            setCaptureOpen(false);
-          }}
-          lookupHotels={lookupHotels}
-          lookupHotelDetails={lookupHotelDetails}
-          lookupFlight={lookupFlight}
-          lookupCities={lookupCities}
+          onAdded={handleImported}
         />
       )}
     </div>
