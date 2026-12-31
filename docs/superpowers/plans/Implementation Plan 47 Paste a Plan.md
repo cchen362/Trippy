@@ -1,6 +1,6 @@
 # Implementation Plan 47 — Paste a Plan
 
-**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 COMPLETE 2026-12-31 (§5, "W1 Part B result"); its live check on three plans passed. W2 COMPLETE 2026-12-31 (§5, "W2 result").** **W3 COMPLETE 2026-12-31 (§5, "W3 result"): New Trip reads a pasted plan, walks through it in four steps and saves it.** **W4 COMPLETE 2026-12-31 (§5, "W4 result"): one box takes text, screenshots, PDF, Word and Excel, in New Trip and Import, and a picture can be pasted into a booking. W0 to W4 DEPLOYED 2026-12-31 at `ad2530a` (§5, "W6 result"); the owner's pass on production is open. W5, Import reading a whole plan into a trip (D-47-28, D-47-30 to D-47-32), is BUILT 2026-12-31 (§5, "W5 result"), not deployed, with one owner question open (Q-47-19).** A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-32 on 2026-12-31 (§3).
+**Status:** **APPROVED 2026-12-31. W0 COMPLETE. W1 COMPLETE 2026-12-31 (§5, "W1 Part B result"); its live check on three plans passed. W2 COMPLETE 2026-12-31 (§5, "W2 result").** **W3 COMPLETE 2026-12-31 (§5, "W3 result"): New Trip reads a pasted plan, walks through it in four steps and saves it.** **W4 COMPLETE 2026-12-31 (§5, "W4 result"): one box takes text, screenshots, PDF, Word and Excel, in New Trip and Import, and a picture can be pasted into a booking. W0 to W4 DEPLOYED 2026-12-31 at `ad2530a` (§5, "W6 result"); the owner's pass on production is open. W5, Import reading a whole plan into a trip (D-47-28, D-47-30 to D-47-33), is BUILT 2026-12-31 (§5, "W5 result"), not deployed.** A town a day ends in no longer comes back as a place (0 of 127 arrivals), and the day's town was right on 230 of 230 nights. The gate "no place is added" is still missed, by rows of other kinds (§5, "W1 Part A result"). The owner ruled the scope and D-47-1 to D-47-33 on 2026-12-31 (§3).
 
 **Origin.** The session that scoped sign-in for the connector (Plan 46, shelved by the owner 2026-12-31) ended on a different way to lower the barrier for a friend trying Trippy: plan the trip in the assistant they already use, copy the result, paste it into Trippy. No connection, no token.
 
@@ -132,18 +132,17 @@ The reader's API accepts neither Word nor Excel: its documentation says to conve
 - **D-47-30: Import leaves out what the trip already has, and says so** (was Q-47-17). Each place or booking left out has one tap to add it all the same. What counts as already there is in W5, design 3. Places go by name, so two spellings of one place both go in.
 - **D-47-31: in Plan, Add Place and Import share a “+ Add” menu** (was Q-47-18, the owner's idea in place of a third button). There is one Import; in Logistics its button reads “Import”.
 - **D-47-32: a plan lands on the trip through a calendar, and new places go among the ones already there by time** (approved with W5's mockup). Tapping a day puts day 1 there. Trip dates change only when the person chooses it, and only with the save.
+- **D-47-33: on an arrival day, the journey goes first** (Q-47-19). A flight, train, bus or ferry already in the trip that brings you to a town goes before the plan's places without a time in that town, as in New Trip. A time the plan states still decides, and what the plan puts in the town you leave stays above the journey. The case: the 07:20 flight to Lisbon stood below "Praça do Comércio, then the castle".
 
-W1 stamps D-47-12, D-47-13 and D-47-14 (`planRules.js`) and D-47-5 (`planImport.js`), W2 stamped D-47-3 (`savedPlaces.js`, `planImport.js`) and added the Plan 44 amendment to `docs/DECISIONS.md`, and W3 stamped D-47-2, D-47-15 to D-47-21 (`utils/planReview.js`, `components/planReview/`, `planImport.js`). W4 stamped D-47-22 and D-47-24 to D-47-27 (`clipboardPaste.js`, `useSheetIntake.js`, `useCaptureInputs.js`, `captureFile.js`, `CaptureInput.jsx`, `PastedDocument.jsx`). W5 stamped D-47-30, D-47-31 and D-47-32 (`planInTripRules.js`, `planIntoTrip.js`, `importReview.js`, `FitBookingCard.jsx`, `StepDates.jsx`, `AddMenu.jsx`).
+W1 stamps D-47-12, D-47-13 and D-47-14 (`planRules.js`) and D-47-5 (`planImport.js`), W2 stamped D-47-3 (`savedPlaces.js`, `planImport.js`) and added the Plan 44 amendment to `docs/DECISIONS.md`, and W3 stamped D-47-2, D-47-15 to D-47-21 (`utils/planReview.js`, `components/planReview/`, `planImport.js`). W4 stamped D-47-22 and D-47-24 to D-47-27 (`clipboardPaste.js`, `useSheetIntake.js`, `useCaptureInputs.js`, `captureFile.js`, `CaptureInput.jsx`, `PastedDocument.jsx`). W5 stamped D-47-30 to D-47-33 (`planInTripRules.js`, `planIntoTrip.js`, `importReview.js`, `FitBookingCard.jsx`, `StepDates.jsx`, `AddMenu.jsx`).
 
 ---
 
 ## 4. Owner questions
 
-**Q-47-19: does a flight already in the trip stand before the places of a plan that have no time?**
-You have the 07:20 flight to Lisbon in your trip and paste a plan whose day 1 says "Praça do Comércio, then the castle", without times. Import puts both above the flight, so the day reads as sightseeing in Lisbon and then landing there. The rule in W5 ("The order of a day") puts a place without a time at the start of the day, and the mockup never showed a day with a landing.
-*Proposed:* a flight, train, bus or ferry in the trip that brings you to a city goes before the first of the plan's places without a time in that city, as New Trip does it. You gain arrival days that read right. You give up nothing but a rare drag, when something in that city really came first. Recommended: yes.
+None open.
 
-Answered: Q-47-17 and Q-47-18 were answered on 2026-12-31 with the approval of W5's mockup and are D-47-30 and D-47-31. Q-47-16 was answered on 2026-12-31 and is D-47-28. Q-47-12 to Q-47-15 were answered on 2026-12-31 and are D-47-24 to D-47-27. Q-47-10 and Q-47-11 were answered on 2026-12-31 with the approval of the mockup and are D-47-20 and D-47-21. Q-47-7, Q-47-8 and Q-47-9 were answered on 2026-12-31 and are D-47-16, D-47-17 and D-47-18. Q-47-6 was answered on 2026-12-31 and is D-47-15. Q-47-5 was answered on 2026-12-31 and is D-47-14. Q-47-4 was answered on 2026-12-31 and is D-47-13. Q-47-3 was answered on 2026-12-31 and is D-47-12. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
+Answered: Q-47-19 (does a flight already in the trip stand before a plan's places without a time?) was answered yes on 2026-12-31 and is D-47-33. Q-47-17 and Q-47-18 were answered on 2026-12-31 with the approval of W5's mockup and are D-47-30 and D-47-31. Q-47-16 was answered on 2026-12-31 and is D-47-28. Q-47-12 to Q-47-15 were answered on 2026-12-31 and are D-47-24 to D-47-27. Q-47-10 and Q-47-11 were answered on 2026-12-31 with the approval of the mockup and are D-47-20 and D-47-21. Q-47-7, Q-47-8 and Q-47-9 were answered on 2026-12-31 and are D-47-16, D-47-17 and D-47-18. Q-47-6 was answered on 2026-12-31 and is D-47-15. Q-47-5 was answered on 2026-12-31 and is D-47-14. Q-47-4 was answered on 2026-12-31 and is D-47-13. Q-47-3 was answered on 2026-12-31 and is D-47-12. Q-47-1 and Q-47-2 were answered on 2026-12-31 and are D-47-10 and D-47-11.
 
 ---
 
@@ -519,7 +518,7 @@ A save cut off between lookups left no trip, day, booking or stop behind, on all
 
 ### W5 — Import reads a whole plan into a trip
 
-**Status:** BUILT 2026-12-31, not deployed. One owner question is open: Q-47-19. The mockup is `docs/superpowers/mockups/plan47-w5-into-a-trip.html`.
+**Status:** BUILT 2026-12-31, not deployed. The mockup is `docs/superpowers/mockups/plan47-w5-into-a-trip.html`.
 
 **Orchestrator:** Opus 5.6 at high effort. It writes the reader's merge and the save itself, because a save into a trip that already holds things is where a silent fault costs most. The review screens go to one Sonnet subagent once the pure rules and the server's answers exist (work split below).
 
@@ -602,7 +601,7 @@ A save cut off between lookups left no trip, day, booking or stop behind, on all
 
 **The “+ Add” menu in Plan** (D-47-31). It has the look and the behaviour of Discovery's “Add to day” list (`DayPicker.jsx`): obsidian, rows of at least 48px, opened below or above the button, closed by Escape, a tap outside or the button itself, with the focus back on the button after Escape. The two share that behaviour in one component; it is not copied. “A place” is off while no day is open, as Add Place is today; “Import” is not. While AI is paused, “Import” opens the paused notice (D-47-6). “Enter manually” in the box opens the same booking form over Plan.
 
-**The order of a day.** The trip's stops and the plan's places each keep their own order. Each row counts from the last stated time before it in its own list, and on a tie the trip's stop goes first. A place the day already holds stands for the trip's row, so the places after it follow it. A pasted booking's row then goes in by `orderDay`'s rule.
+**The order of a day.** The trip's stops and the plan's places each keep their own order. Each row counts from the last stated time before it in its own list, and on a tie the trip's stop goes first. A place the day already holds stands for the trip's row, so the places after it follow it. A place without a time, in the town a journey of the trip lands in that day, counts from that journey (D-47-33). A pasted booking's row then goes in by `orderDay`'s rule.
 
 **The save** is its own function, `addPlanToTrip` in `services/planIntoTrip.js`, and shares `savePlan`'s parts. It makes no model call.
 1. Check the upload, the access and `basis`.
@@ -687,9 +686,11 @@ No migration. D-47-30 is stamped in `planInTripRules.js` and on the cards, D-47-
 
 **Not verified:** a real read through the new screens (the reader was measured on its own), the photos of added places, a real iPhone, the paused notice from Plan in a browser (tests only).
 
-**Suites:** backend 2,200 pass (10 paid live tests skipped; two sign-in limit tests time out when the suites run side by side and pass alone), frontend 1,333, the frontend build and the map check pass.
+**Suites:** backend 2,210 pass (10 paid live tests skipped), frontend 1,333, the frontend build and the map check pass. A few tests with a short wait can time out when the suites run side by side; each passes alone.
 
-**Open: Q-47-19 (§4).** On the day a flight lands, the plan's places without a time stand above that flight.
+**Arrival days (D-47-33), added after the owner's answer.** `readTripState` gives a journey's own stop the towns it leaves and reaches (`journeyTownsOf`, `trips.js`), and `mergeDay` counts an untimed place in the reached town from that journey. A town an earlier journey of the day left from does not count as reached, so the evening train back from a day trip leaves the morning alone. Checked in the browser on the day the question came from, in the review and in the saved trip.
+
+**Also checked in the browser:** a failed read keeps what was pasted; "Enter manually" from Plan opens the booking form there; Stop at 9 of 24 wrote nothing and left the review as it was; New Trip from paste to saved trip.
 
 ### W6 — Deploy and the owner's pass
 

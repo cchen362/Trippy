@@ -425,9 +425,9 @@ export function dayView(fit, number) {
   const placeOf = new Map(places.map((place, i) => [place.ref, { place, number: i + 1, ...marks.get(place.ref) }]));
   const isTwin = ({ held, status }) => status === 'held' && held.date === date;
 
-  const merged = mergeDay(stops, places.map(({ ref, time }) => {
+  const merged = mergeDay(stops, places.map(({ ref, time, city }) => {
     const mark = placeOf.get(ref);
-    return { ref, time, stopId: isTwin(mark) ? mark.held.stopId : undefined, out: mark.status !== 'in' };
+    return { ref, time, city, stopId: isTwin(mark) ? mark.held.stopId : undefined, out: mark.status !== 'in' };
   }));
   const rows = merged.flatMap(({ stopId, ref, refs }) => {
     if (stopId) {

@@ -11,7 +11,7 @@ function tripState({ startDate = '2099-05-10', endDate = '2099-05-18', stops = {
   const days = [];
   for (let date = startDate; date <= endDate; date = addDays(date, 1)) {
     const [city, source, hotel] = date < '2099-05-14' ? ['Lisbon', 'hotel', 'Hotel Avenida'] : date === '2099-05-15' ? ['Sintra', 'override', null] : date > '2099-05-15' ? ['Porto', 'seed', null] : ['Lisbon', 'previous', null];
-    days.push({ date, city, countryCode: 'PT', source, hotel, stops: (stops[date] ?? []).map(([title, time], i) => ({ id: `${date}:${i}`, title, time: time ?? null })) });
+    days.push({ date, city, countryCode: 'PT', source, hotel, stops: (stops[date] ?? []).map(([title, time, towns], i) => ({ id: `${date}:${i}`, title, time: time ?? null, ...towns })) });
   }
   return { tripId: 't1', title: 'Portugal', startDate, endDate, days, bookings, savedNames, savedElsewhere: [], basis };
 }
@@ -121,6 +121,8 @@ describe('what the trip already has (D-47-30)', () => {
     const start = fit(tripState({ stops: STOPS }));
     expect(dayView(start, 1).rows.map(row)).toEqual(['place | Miradouro de Santa Luzia', 'trip | Breakfast', 'held | Castle | Already on this day. Your time stays.']);
     expect(dayView(start, 1).pinned).toEqual([{ ref: 'p1', number: 1 }]);
+    const landing = tripState({ stops: { '2099-05-12': [['TP 1359', '07:20', { from: 'Zurich', to: 'Lisbon' }]] } });
+    expect(dayView(fit(landing), 1).rows.map(row).slice(0, 2)).toEqual(['trip | TP 1359', 'place | Miradouro de Santa Luzia']);
     expect(dayView(start, 2).rows.map(row)).toEqual(['held | The blue wall | Already in your plan on Sun 17 May.']);
     expect(dayView(toggleItem(start, 'p2'), 1).rows.map(row)).toEqual(['place | Miradouro de Santa Luzia', 'trip | Breakfast', 'trip | Castle', 'place | Castle']);
     expect(dayView(toggleItem(start, 'p1'), 1).rows.map(row)).toContain('place | Miradouro de Santa Luzia | true');

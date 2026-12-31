@@ -444,6 +444,17 @@ export function arrivalGeoForBookingRow(row, detailsJson) {
   return { city, countryCode };
 }
 
+/** The towns a transport booking leaves and reaches, { from, to }, each null where the booking does not say. */
+export function journeyTownsOf({ type, origin, destination, detailsJson: d = {} }) {
+  const townOf = (place, city, airport) => extractGeoFromBooking({
+    type, destination: place, detailsJson: { destinationCity: city, providerPayload: { arrival: airport } },
+  }).city;
+  return {
+    from: townOf(origin, d.originCity, d.providerPayload?.departure) ?? null,
+    to: townOf(destination, d.destinationCity, d.providerPayload?.arrival) ?? null,
+  };
+}
+
 // Journeys depend only on the bookings array, and every day of a trip is derived against the same array,
 // so the chains are worked out once per array and not once per day.
 const journeyChainsCache = new WeakMap();

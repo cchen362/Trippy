@@ -50,6 +50,21 @@ describe('mergeDay', () => {
     ['a place that is left out moves nothing', [stop('s1', '12:00')], [row('p1', '15:00', { out: true }), row('p2')], 'p2 s1 p1'],
     ['a time that is no clock time counts for nothing', [stop('s1', 'flexible')], [row('p1')], 's1 p1'],
   ])('%s', (_name, stops, places, expected) => expect(line(stops, places)).toBe(expected));
+
+  const leg = (id, time, from, to) => ({ ...stop(id, time), from, to });
+  const inTown = (city, ref, time, extra) => row(ref, time, { city, ...extra });
+  const FLIGHT = leg('fly', '07:20', 'Zurich', 'Lisbon');
+  it.each([
+    ['a landing goes before the first untimed place in its town', [FLIGHT, stop('hotel', '15:00')], [inTown('Lisbon', 'p1'), inTown('Lisbon', 'p2'), inTown('Lisbon', 'p3', '19:30')], 'fly p1 p2 hotel p3'],
+    ['what is done before leaving stays above it', [FLIGHT], [inTown('Zurich', 'p1'), inTown('lisbon', 'p2')], 'p1 fly p2'],
+    ['a stated time still decides', [FLIGHT], [inTown('Lisbon', 'p1', '06:00'), inTown('Lisbon', 'p2')], 'p1 fly p2'],
+    ['also for the places the plan puts before it', [FLIGHT], [inTown('Lisbon', 'p1'), inTown('Lisbon', 'p2', '06:00'), inTown('Lisbon', 'p3')], 'p1 p2 fly p3'],
+    ['a place left out states nothing', [FLIGHT], [inTown('Lisbon', 'p1'), inTown('Lisbon', 'p2', '06:00', { out: true })], 'fly p1 p2'],
+    ['the last leg of a connection is the one that lands', [leg('one', '07:20', 'Zurich', 'Madrid'), leg('two', '11:00', 'Madrid', 'Lisbon')], [inTown('Lisbon', 'p1')], 'one two p1'],
+    ['a day trip leaves the morning before it alone', [leg('out', '09:00', 'Lisbon', 'Sintra'), leg('back', '18:00', 'Sintra', 'Lisbon')], [inTown('Lisbon', 'p1'), inTown('Sintra', 'p2'), inTown('Lisbon', 'p3')], 'p1 out p2 p3 back'],
+    ['the trip\'s own rows never move for it', [stop('walk'), FLIGHT], [inTown('Lisbon', 'p1')], 'walk fly p1'],
+    ['a journey that names no town moves nothing', [leg('fly', '07:20', null, null)], [inTown('', 'p1')], 'p1 fly'],
+  ])('%s (D-47-33)', (_name, stops, places, expected) => expect(line(stops, places)).toBe(expected));
 });
 
 describe('a booking the trip holds', () => {

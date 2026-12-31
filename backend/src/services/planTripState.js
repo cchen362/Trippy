@@ -4,9 +4,11 @@ import { createHash } from 'crypto';
 import { getDb } from '../db/database.js';
 import { listOwnSaveNames } from '../db/savedPlaces.js';
 import { listSavedPlaces } from './savedPlaces.js';
-import { activeHotelForNight, getTripDetail } from './trips.js';
+import { activeHotelForNight, getTripDetail, journeyTownsOf } from './trips.js';
 
 const HELD_DETAILS = ['originStation', 'destinationStation', 'originCity', 'destinationCity', 'carrierCode', 'flightNumber', 'trainNumber'];
+
+const JOURNEY_TYPES = ['flight', 'train', 'bus', 'ferry'];
 
 const pick = (source, keys) => Object.fromEntries(keys.filter((key) => source[key]).map((key) => [key, source[key]]));
 
@@ -27,7 +29,8 @@ const basisOf = ({ startDate, endDate, days, bookings }) => createHash('sha256')
  * The trip as a review of an import sees it. Throws for a trip this person cannot open.
  * Returns {
  *   tripId, title, startDate, endDate,
- *   days: [{ date, city, countryCode, source, hotel, stops: [{ id, title, time }] }],   source: what decides the town (deriveDayGeo)
+ *   days: [{ date, city, countryCode, source, hotel, stops: [{ id, title, time, from?, to? }] }],   source: what decides the town (deriveDayGeo);
+ *                                             from and to: the towns of a journey, on its own stop
  *   bookings: [{ id, type, title, confirmationRef, startDatetime, endDatetime, origin, destination, detailsJson }],
  *   savedNames: [every name of a place saved on this trip],
  *   savedElsewhere: [{ town, names }],        what this person saved in any town, `town` as canonicalGeoKey writes it
@@ -36,6 +39,7 @@ const basisOf = ({ startDate, endDate, days, bookings }) => createHash('sha256')
  */
 export function readTripState(userId, tripId) {
   const { trip, days, bookings } = getTripDetail(tripId, userId);
+  const townsOf = new Map(bookings.filter((b) => JOURNEY_TYPES.includes(b.type)).map((b) => [b.id, journeyTownsOf(b)]));
   const state = {
     tripId,
     title: trip.title,
@@ -47,7 +51,7 @@ export function readTripState(userId, tripId) {
       countryCode: day.resolvedCountry ?? null,
       source: day.resolvedCitySource ?? null,
       hotel: day.resolvedCitySource === 'hotel' ? activeHotelForNight(bookings, day.date)?.title ?? null : null,
-      stops: day.stops.map(({ id, title, time }) => ({ id, title, time })),
+      stops: day.stops.map(({ id, title, time, bookingId }) => ({ id, title, time, ...townsOf.get(bookingId) })),
     })),
     bookings: bookings.map(({ id, type, title, confirmationRef, startDatetime, endDatetime, origin, destination, detailsJson }) => ({
       id, type, title, confirmationRef, startDatetime, endDatetime, origin, destination, detailsJson: pick(detailsJson ?? {}, HELD_DETAILS),

@@ -44,11 +44,27 @@ export function heldUndated({ days, savedNames, savedElsewhere }, place) {
 
 const clockOf = (time) => (/^\d{2}:\d{2}/.test(time ?? '') ? time.slice(0, 5) : '');
 
+// Where the day's journeys first bring the traveller to a town: Map(town → the journey's place in the day). A town an earlier
+// journey of the day left from was there before, so the train back to it does not count.
+function landingsOf(stops, ats) {
+  const landings = new Map();
+  const left = new Set();
+  stops.forEach((stop, i) => {
+    const [from, to] = [canonicalGeoKey(stop.from), canonicalGeoKey(stop.to)];
+    if (from) left.add(from);
+    if (to && !left.has(to) && !landings.has(to)) landings.set(to, ats[i]);
+  });
+  return landings;
+}
+
 /**
  * D-47-32 (Plan 47): one day's rows, the trip's stops and the pasted places together. Both lists keep their own order. A row
  * counts from the last time stated before it in its own list, and on a tie the trip's stop goes first.
- * stops: [{ id, time }]. places: [{ ref, time, stopId?, out? }]: `stopId` for a place the day already holds, whose row is the
- * trip's own, so the places after it follow it. `out` is a place that is shown and not added; it moves nothing.
+ * D-47-33 (Plan 47): a place without a time, in the town a journey of the trip lands in that day, counts from that journey,
+ * unless the plan states an earlier time after it.
+ * stops: [{ id, time, from?, to? }], the last two for a journey's own stop, the towns it leaves and reaches.
+ * places: [{ ref, time, city, stopId?, out? }]: `stopId` for a place the day already holds, whose row is the trip's own, so
+ * the places after it follow it. `out` is a place that is shown and not added; it moves nothing.
  * Returns [{ stopId, refs }] and [{ ref }], `refs` being the places that stop stands for.
  */
 export function mergeDay(stops, places) {
@@ -59,15 +75,21 @@ export function mergeDay(stops, places) {
     return { at: last, side: 0, row: { stopId: stop.id, refs: [] } };
   });
   const rowOf = new Map(own.map((entry) => [entry.row.stopId, entry]));
+  const landings = landingsOf(stops, own.map((entry) => entry.at));
+  const stated = places.map(({ time, stopId, out }) => rowOf.get(stopId)?.at ?? (out ? '' : clockOf(time)));
+  const landedAt = (city, i) => {
+    const at = landings.get(canonicalGeoKey(city)) ?? '';
+    return stated.slice(i + 1).some((time) => time && time < at) ? '' : at;
+  };
   last = '';
   const added = [];
-  for (const { ref, time, stopId, out } of places) {
+  for (const [i, { ref, time, city, stopId, out }] of places.entries()) {
     const twin = rowOf.get(stopId);
     if (twin) {
       twin.row.refs.push(ref);
       last = later(twin.at);
     } else {
-      const at = later(time);
+      const at = later(clockOf(time) || landedAt(city, i));
       if (!out) last = at;
       added.push({ at, side: 1, row: { ref } });
     }

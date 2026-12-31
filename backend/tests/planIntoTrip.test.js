@@ -226,6 +226,15 @@ describe('adding a plan', () => {
     expect(kickDocumentReads).toHaveBeenCalledTimes(1);
   });
 
+  it('puts the places of an arrival day after the flight the trip has (D-47-33)', async () => {
+    const flight = writeBookingRow(tripId, { type: 'flight', title: 'TP 1359', startDatetime: '2099-05-14T07:20:00', endDatetime: '2099-05-14T09:40:00', origin: 'ZRH - Zurich', destination: 'LIS - Lisbon', detailsJson: {} });
+    getDb().prepare("INSERT INTO stops (day_id, booking_id, title, type, time, sort_order) VALUES ((SELECT id FROM days WHERE trip_id = ? AND date = '2099-05-14'), ?, 'TP 1359', 'transit', '07:20', 1)").run(tripId, flight.id);
+    const { id, body, trip } = await pasted(daysOnly([[2, planNight('Lisbon'), [planPlace('Square Example'), planPlace('Castle Example')]]]));
+    expect(trip.days.find((d) => d.date === '2099-05-14').stops).toEqual([expect.objectContaining({ from: 'Zurich', to: 'Lisbon' })]);
+    await add(id, body);
+    expect(titles('2099-05-14')).toEqual(['TP 1359', 'Square Example', 'Castle Example']);
+  });
+
   it('leaves out what the trip holds, unless the person adds it anyway (D-47-30)', async () => {
     const halves = daysOnly([
       [1, planNight('Lisbon'), [planPlace('Breakfast Example', { time: '08:00' }), planPlace('Tower Example')]],
