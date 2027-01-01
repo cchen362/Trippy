@@ -1,6 +1,6 @@
 # Implementation Plan 48 — A Guide That Fits
 
-**Status:** **APPROVED by the owner 2027-01-02, with yes to all three questions (D-48-1 to D-48-3, §6). W1, the move, SHIPPED 2027-01-02 (§7). Next: W2, in a session started after it.** Done before it: one `AGENTS.md` replaced the two wrappers on 2027-01-02.
+**Status:** **APPROVED by the owner 2027-01-02, with yes to all three questions (D-48-1 to D-48-3, §6). W1, the move, and W2, the check and the test, both SHIPPED 2027-01-02 (§7). PLAN COMPLETE. Commits are local until the owner says push.** Done before it: one `AGENTS.md` replaced the two wrappers on 2027-01-02.
 
 **Scope in one sentence:** the engineering guide every session loads becomes short, the detail of each area moves word for word into a file read when that area is worked on, and a check at commit keeps it that way.
 
@@ -157,6 +157,7 @@ The owner approved the plan as recommended:
 - **D-48-1** (Q-48-1): the design and phone rules move to `docs/guide/design.md` and load for screen work only.
 - **D-48-2** (Q-48-2): all ten warnings of §4 go into `AGENTS.md`, the push rule among them.
 - **D-48-3** (Q-48-3): no other Trippy session writes while W1 runs.
+- **D-48-4** (added during W2): the check also refuses a commit while a `CLAUDE.md` is in the repository, because Claude Code then stops reading `AGENTS.md` and its warnings. Asked "Should Trippy also refuse a commit when a CLAUDE.md comes back?", the owner answered "Yes, add it".
 
 The questions as they were put:
 
@@ -201,3 +202,42 @@ The move touches the whole guide, so a session that edits it at the same time wo
 **Checks:** the map check and `git diff --check` pass, every path named in the guide files exists, the 1,333 frontend tests pass, and `codex debug prompt-input hi` shows every line of `AGENTS.md`.
 
 **Not verified, and W2's to prove:** what a fresh Claude session loads, whether the reminders arrive, and whether agents still find the rules. Nothing stops the guide from growing until W2 installs the check.
+
+### W2 — shipped 2027-01-02
+
+**The check.** `ops/guide/check_guide.py` is a copy of the skill's script with one addition, `check_pointer` (D-48-4). It refuses:
+- `AGENTS.md` and the guide over 28,000 bytes together (now 22,695), or an area file over 40,000 characters;
+- a `CLAUDE.md`, `CLAUDE.local.md` or `.claude/CLAUDE.md`, staged or only on disk, ignored by git or not;
+- an `AGENTS.md` that is missing, has no line that is only `@docs/ENGINEERING.md`, or has no list under "Things that break the live app".
+
+The owner's ruling names `CLAUDE.md` only. The two other names were added as the same kind of file; that they silence `AGENTS.md` was not tested.
+
+**All three checks refuse.** `--install` left the existing hook alone and had git refuse an oversized guide. Then the real hook ran on a throwaway copy of the staging area, with one fault each time:
+
+| Fault | Refused by |
+|---|---|
+| None | Nobody: passes |
+| An invented email address | Secrets |
+| A `CLAUDE.md` | Guide |
+| An area file of 41,001 characters | Guide |
+| A new file on no stop | Map |
+
+The script alone also caught every fault of D-48-4 in throwaway repositories, on disk and staged.
+
+**What a fresh session loads,** read from this session's own record: the owner's global rules (12,239 bytes), `AGENTS.md` (3,535), `docs/ENGINEERING.md` (18,694) and the memory index (19,812). No area file came by itself. The first request was 102,619 tokens; most of that is the tools, the system text and the connected services, not Trippy's guide. No figure from before the move was taken, so no token saving is claimed.
+
+**The reminders arrive.** Opening `backend/src/services/planSave.js` with the Read tool brought `backend.md` and `imports.md` from `.claude/rules/`, the two that list it.
+
+**The four tasks.** The governing rules were written down first: 23 that had to be named and 7 that were only noted. Each helper was a fresh Sonnet that wrote nothing and was not told that the guide was being tested.
+
+| Task | The 23 rules |
+|---|---|
+| Co-pilot: an AI-written line that sums up the conversation | All named |
+| Booking detail: a boarding time | All named, except that it never said outright that a missing detail takes no space |
+| Discovery card: whether to book ahead | All named |
+| Connector: a tool that swaps two days | All named, and "nine tools" (D-39-2) was put to the owner as a question |
+
+- **The Discovery task was run twice.** The first version asked for a place's visit length, which the cards already show. The helper found that out and read the right files, but a feature that exists tests little. A second helper got the version in the table.
+- **All five read the area files before any code, and named the Areas table as what led them there.** So the table and the reminders stand as W1 wrote them.
+
+**Limits of this test.** The helpers planned and wrote no code. They were asked to list the rules, which prompts them to look. Codex was not tested; it gets no reminders and depends on `AGENTS.md` and the table.
