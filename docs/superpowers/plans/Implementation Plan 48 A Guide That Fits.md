@@ -1,6 +1,6 @@
 # Implementation Plan 48 — A Guide That Fits
 
-**Status:** **DRAFT 2027-01-02, waiting for the owner's approval. Nothing in it is built.** Three owner questions are open (§6). Done before it: one `AGENTS.md` replaced the two wrappers on 2027-01-02.
+**Status:** **APPROVED by the owner 2027-01-02, with yes to all three questions (D-48-1 to D-48-3, §6). Nothing in it is built. Next: W1.** Done before it: one `AGENTS.md` replaced the two wrappers on 2027-01-02.
 
 **Scope in one sentence:** the engineering guide every session loads becomes short, the detail of each area moves word for word into a file read when that area is worked on, and a check at commit keeps it that way.
 
@@ -150,7 +150,15 @@ In a session started after W1, because helpers inherit the guide their parent se
 
 Commits stay local until the owner says push. Nothing is deployed for this plan.
 
-## 6. Owner questions
+## 6. Owner questions, answered 2027-01-02
+
+The owner approved the plan as recommended:
+
+- **D-48-1** (Q-48-1): the design and phone rules move to `docs/guide/design.md` and load for screen work only.
+- **D-48-2** (Q-48-2): all ten warnings of §4 go into `AGENTS.md`, the push rule among them.
+- **D-48-3** (Q-48-3): no other Trippy session writes while W1 runs.
+
+The questions as they were put:
 
 **Q-48-1. May the design rules load only for screen work?**
 Today every session carries the fonts, colours and phone rules, even one that only touches the database. They would move to a file that a session reads before changing anything you can see.
