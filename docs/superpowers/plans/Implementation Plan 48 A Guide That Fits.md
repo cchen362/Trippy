@@ -1,6 +1,6 @@
 # Implementation Plan 48 — A Guide That Fits
 
-**Status:** **APPROVED by the owner 2027-01-02, with yes to all three questions (D-48-1 to D-48-3, §6). Nothing in it is built. Next: W1.** Done before it: one `AGENTS.md` replaced the two wrappers on 2027-01-02.
+**Status:** **APPROVED by the owner 2027-01-02, with yes to all three questions (D-48-1 to D-48-3, §6). W1, the move, SHIPPED 2027-01-02 (§7). Next: W2, in a session started after it.** Done before it: one `AGENTS.md` replaced the two wrappers on 2027-01-02.
 
 **Scope in one sentence:** the engineering guide every session loads becomes short, the detail of each area moves word for word into a file read when that area is worked on, and a check at commit keeps it that way.
 
@@ -177,3 +177,27 @@ The move touches the whole guide, so a session that edits it at the same time wo
 *Example:* a feature session adds its paragraph to the old guide while that section is being moved, and the paragraph is lost or lands in the wrong place.
 *What it means:* no other Trippy session writes for the length of one session. Reading is fine.
 ***Recommendation: yes, and run W1 between two features.*** It is the cheapest way to be sure nothing is lost.
+
+## 7. Record
+
+### W1 — shipped 2027-01-02
+
+**What every session loads now:** 22,231 bytes, from 81,059: the guide 18,695 and `AGENTS.md` 3,536. The rest is in eleven files under `docs/guide/`, from `backend.md` (2,123) to `mcp.md` (13,579).
+
+**Nothing was lost.** The comparison script counts the guide at `a7c35a0` and the new set of files as 279 paragraphs, 894 sentences, 215 mentions of decision, finding and plan ids, and 750 names in backticks. It was first shown to catch a dropped sentence, a changed word, a changed id and a doubled sentence. No id and no name is lost. What differs, in full:
+
+- The guide's opening paragraph is rewritten, because the area files now share its job.
+- The source-of-truth list says "this file and the area files".
+- The heading "Current Architecture" is gone; the Areas section stands in its place.
+- `bookings.md` names `docs/guide/access.md` where it said "see Authentication and Sharing".
+- `design.md` and `imports.md` gained a title. Every other area's old heading became its title, and the rulers between sections are gone.
+
+**Reminders.** Eleven files in `.claude/rules/`. Every `paths:` entry matches a tracked file, and every file under `backend/` and `frontend/` has at least one area. `claude.js` belongs to three: imports (the output contract), Discovery (the model settings) and the AI pause.
+
+**The ten warnings** are in `AGENTS.md` (D-48-2), each naming the file with the full rule.
+
+**References corrected:** two comments in `frontend/src/index.css`, one in `fieldTextFloor.test.js`, three rows of `docs/DECISIONS.md`, and the map's off-map list. No code changed.
+
+**Checks:** the map check and `git diff --check` pass, every path named in the guide files exists, the 1,333 frontend tests pass, and `codex debug prompt-input hi` shows every line of `AGENTS.md`.
+
+**Not verified, and W2's to prove:** what a fresh Claude session loads, whether the reminders arrive, and whether agents still find the rules. Nothing stops the guide from growing until W2 installs the check.

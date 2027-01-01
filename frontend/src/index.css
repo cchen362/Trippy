@@ -109,7 +109,7 @@ a {
   color: var(--cream-mute);
 }
 
-/* A field's text is never under 16px (docs/ENGINEERING.md, Mobile-First): iOS zooms the
+/* A field's text is never under 16px (docs/guide/design.md, Mobile-First): iOS zooms the
    page into any focused field whose text is smaller and does not zoom back out. The
    padding is trimmed so the field keeps its old height. */
 .modal-input {
@@ -149,7 +149,7 @@ select.field-well {
 .modal-input:disabled,
 .field-well:disabled { border-color: var(--obsidian-divider); box-shadow: none; }
 
-/* Date and time fields fit their container (docs/ENGINEERING.md, Mobile-First): iOS
+/* Date and time fields fit their container (docs/guide/design.md, Mobile-First): iOS
    draws date, time and datetime-local fields as native controls with their own intrinsic
    width, which ignores width: 100% and runs past the edge of a sheet. Dropping the native
    appearance and the automatic minimum width lets them size like any text field. An empty

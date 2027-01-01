@@ -1,4 +1,4 @@
-// A field's text is never under 16px (docs/ENGINEERING.md, Mobile-First). iOS zooms the
+// A field's text is never under 16px (docs/guide/design.md, Mobile-First). iOS zooms the
 // page into a focused input, textarea or select whose text is smaller, and does not zoom
 // back out. This reads the source, because the size a field gets is decided by its inline
 // style, its Tailwind classes and index.css together, and none of them can be checked by
