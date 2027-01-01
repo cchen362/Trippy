@@ -22,7 +22,7 @@ This document describes the product and architecture that exist in the repositor
 When evidence conflicts, use this order:
 
 1. Live code, database migrations, tests, and runtime configuration.
-2. `AGENTS.md` for engineering constraints and repository conventions.
+2. `docs/ENGINEERING.md`, reached through `AGENTS.md`, for engineering constraints and repository conventions.
 3. This specification for system boundaries and product behavior.
 4. Completed implementation plans for historical decisions and detailed acceptance evidence.
 5. Open plan waves and review documents as future intent only.

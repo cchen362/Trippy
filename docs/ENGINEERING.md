@@ -1,6 +1,6 @@
 # Trippy — Engineering Guidelines
 
-**This is the single authoritative engineering guide for this repository.** It is read by every coding agent: Claude Code loads it via `CLAUDE.md`, Codex via `AGENTS.md`. Edit this file, never a per-tool wrapper — the wrappers exist only so each tool finds its way here.
+**This is the single authoritative engineering guide for this repository.** It is read by every coding agent, through the one `AGENTS.md` at the root: Claude Code loads it from there, Codex is told there to open it. Edit this file, never `AGENTS.md`, which exists only so each tool finds its way here. There is no `CLAUDE.md`, on purpose: with one present, Claude Code would stop reading `AGENTS.md`.
 
 ## What This Is
 

@@ -309,7 +309,7 @@
   "off_map": [
     { "files": ["docs/superpowers/plans/", "docs/superpowers/reviews/"], "reason": "The numbered plans and the reviews behind them: how each part came to be, not a part." },
     { "files": ["docs/superpowers/mockups/", "docs/assets/", ".playwright-mcp/"], "reason": "Sketches, screenshots and saved pages from past work." },
-    { "files": ["docs/ENGINEERING.md", "docs/DECISIONS.md", "docs/mcp.md", "docs/superpowers/specs/", "docs/ops/", ".agents/", "AGENTS.md", "CLAUDE.md", "README.md"], "reason": "The written guide, the design spec, the decisions ledger, the deploy notes, the guide to connecting an assistant and the pointers to them: read by people and agents, never by Trippy." },
+    { "files": ["docs/ENGINEERING.md", "docs/DECISIONS.md", "docs/mcp.md", "docs/superpowers/specs/", "docs/ops/", ".agents/", "AGENTS.md", "README.md"], "reason": "The written guide, the design spec, the decisions ledger, the deploy notes, the guide to connecting an assistant and the pointers to them: read by people and agents, never by Trippy." },
     { "files": ["docs/map/", "ops/map/"], "reason": "The map itself." },
     { "files": [".githooks/", ".gitleaks.toml", ".gitattributes", ".gitignore", ".dockerignore", ".env.example", ".claude/launch.json"], "reason": "The repository's own settings and commit checks, and the list of variables a server needs." },
     { "files": ["backend/package-lock.json", "frontend/package-lock.json", "frontend/postcss.config.js"], "reason": "Which libraries are installed, and a setting of the tool that builds the screens." },
